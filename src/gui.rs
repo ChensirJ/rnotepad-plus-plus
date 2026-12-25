@@ -1,5 +1,5 @@
 use crate::config::Config;
-use crate::editor::EditorState;
+use crate::editor::{CursorSet, EditorState};
 use crate::highlighter;
 use crate::language::Language;
 use crate::plugin::PluginRegistry;
@@ -19,6 +19,7 @@ pub struct RNotepadApp {
     cursor_ranges: String,
     page: usize,
     plugins: PluginRegistry,
+    cursor_set: CursorSet,
     show_plugins: bool,
 }
 impl RNotepadApp {
@@ -46,6 +47,7 @@ impl Default for RNotepadApp {
             cursor_ranges: String::new(),
             page: 0,
             plugins: PluginRegistry::new(),
+            cursor_set: CursorSet::default(),
             show_plugins: false,
         }
     }
