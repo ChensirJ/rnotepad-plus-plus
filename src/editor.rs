@@ -118,6 +118,20 @@ impl EditorState {
             }
         }
     }
+    pub fn replace_all(&mut self, query: &str, replacement: &str) -> usize {
+        if query.is_empty() {
+            return 0;
+        }
+        let count = self.active_document().text.matches(query).count();
+        if count > 0 {
+            self.save_undo();
+            let doc = self.active_document_mut();
+            doc.text = doc.text.replace(query, replacement);
+            doc.dirty = true;
+        }
+        count
+    }
+
     pub fn find_next(&self, query: &str, from: usize) -> Option<usize> {
         if query.is_empty() {
             None

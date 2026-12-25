@@ -1,9 +1,13 @@
+use crate::config::Config;
 use crate::editor::EditorState;
+use crate::highlighter;
 use eframe::egui;
 
 pub struct RNotepadApp {
     state: EditorState,
     search: String,
+    replacement: String,
+    config: Config,
     status: String,
 }
 impl Default for RNotepadApp {
@@ -11,6 +15,8 @@ impl Default for RNotepadApp {
         Self {
             state: EditorState::new(),
             search: String::new(),
+            replacement: String::new(),
+            config: Config::load(),
             status: String::from("Ready"),
         }
     }
@@ -37,6 +43,12 @@ impl eframe::App for RNotepadApp {
                 ui.separator();
                 ui.label("Find:");
                 ui.text_edit_singleline(&mut self.search);
+                ui.label("Replace:");
+                ui.text_edit_singleline(&mut self.replacement);
+                if ui.button("Replace all").clicked() {
+                    let count = self.state.replace_all(&self.search, &self.replacement);
+                    self.status = format!("Replaced {count} match(es)");
+                }
                 if ui.button("Find next").clicked() {
                     self.status = if self.state.find_next(&self.search, 0).is_some() {
                         "Match found"
@@ -64,10 +76,15 @@ impl eframe::App for RNotepadApp {
                 }
             });
             ui.separator();
+            let font_size = self.config.font_size;
+            let dark = self.config.theme == "dark";
             let doc = self.state.active_document_mut();
+            let mut layouter = move |ui: &egui::Ui, text: &str, _wrap_width: f32| {
+                ui.fonts(|fonts| fonts.layout_job(highlighter::layout(text, font_size, dark)))
+            };
             let response = egui::TextEdit::multiline(&mut doc.text)
                 .desired_rows(40)
-                .code_editor()
+                .layouter(&mut layouter)
                 .show(ui);
             if response.response.changed() {
                 doc.dirty = true;

@@ -261,3 +261,7 @@ pub mod editor;
 
 #[cfg(feature = "gui")]
 pub mod gui;
+
+pub mod config;
+#[cfg(feature = "gui")]
+pub mod highlighter;
