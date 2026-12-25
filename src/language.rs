@@ -18,6 +18,9 @@ pub enum Language {
     CSharp,
     Ruby,
     Php,
+    Kotlin,
+    Swift,
+    Lua,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -43,6 +46,9 @@ impl Language {
             "cs" => Self::CSharp,
             "rb" => Self::Ruby,
             "php" => Self::Php,
+            "kt" | "kts" => Self::Kotlin,
+            "swift" => Self::Swift,
+            "lua" => Self::Lua,
             _ => Self::Plain,
         }
     }
@@ -66,6 +72,9 @@ impl Language {
             Self::CSharp => "C#",
             Self::Ruby => "Ruby",
             Self::Php => "PHP",
+            Self::Kotlin => "Kotlin",
+            Self::Swift => "Swift",
+            Self::Lua => "Lua",
         }
     }
 }
@@ -83,6 +92,14 @@ mod tests {
             Language::Json
         );
         assert_eq!(Language::from_path(None), Language::Plain);
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("main.kt"))),
+            Language::Kotlin
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("main.swift"))),
+            Language::Swift
+        );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("main.go"))),
             Language::Go

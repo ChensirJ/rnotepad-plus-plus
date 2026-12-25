@@ -165,6 +165,32 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "true",
                 "false",
             ][..],
+            Language::Kotlin => &[
+                "package",
+                "import",
+                "class",
+                "object",
+                "fun",
+                "val",
+                "var",
+                "interface",
+                "private",
+                "public",
+                "override",
+                "when",
+                "is",
+                "null",
+                "true",
+                "false",
+            ][..],
+            Language::Swift => &[
+                "import", "class", "struct", "enum", "protocol", "func", "let", "var", "guard",
+                "if", "else", "switch", "case", "nil", "true", "false",
+            ][..],
+            Language::Lua => &[
+                "local", "function", "end", "if", "then", "else", "elseif", "for", "in", "while",
+                "do", "repeat", "until", "return", "nil", "true", "false",
+            ][..],
             _ => KEYWORDS,
         };
         let mut i = 0;
