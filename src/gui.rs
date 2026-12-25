@@ -357,12 +357,16 @@ impl eframe::App for RNotepadApp {
                             ui.colored_label(egui::Color32::GRAY, format!("{n:>5}"));
                         }
                     });
-                changed = egui::TextEdit::multiline(&mut doc.text)
+                let output = egui::TextEdit::multiline(&mut doc.text)
                     .desired_rows(40)
                     .layouter(&mut layouter)
-                    .show(ui)
-                    .response
-                    .changed();
+                    .show(ui);
+                changed = output.response.changed();
+                if let Some(range) = output.cursor_range {
+                    self.cursor_set = CursorSet::default();
+                    self.cursor_set
+                        .add_selection(range.secondary.ccursor.index, range.primary.ccursor.index);
+                }
             });
             if changed {
                 doc.dirty = true;
