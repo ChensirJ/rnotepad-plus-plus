@@ -63,10 +63,38 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .get("query")
                 .and_then(Value::as_str)
                 .ok_or("query is required")?;
+            let case_sensitive = args
+                .get("case_sensitive")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let whole_word = args
+                .get("whole_word")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let needle = if case_sensitive {
+                query.to_string()
+            } else {
+                query.to_lowercase()
+            };
             let mut matches = Vec::new();
             for line in 0..file.line_count() {
                 if let Some(text) = file.read_line(line).map_err(|e| e.to_string())? {
-                    if text.contains(query) {
+                    let haystack = if case_sensitive {
+                        text.clone()
+                    } else {
+                        text.to_lowercase()
+                    };
+                    if haystack.match_indices(&needle).any(|(i, _)| {
+                        !whole_word
+                            || ((i == 0
+                                || !haystack[..i].chars().next_back().unwrap().is_alphanumeric())
+                                && (i + needle.len() == haystack.len()
+                                    || !haystack[i + needle.len()..]
+                                        .chars()
+                                        .next()
+                                        .unwrap()
+                                        .is_alphanumeric()))
+                    }) {
                         matches.push(json!({"line": line, "text": text}));
                     }
                 }
