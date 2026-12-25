@@ -105,6 +105,18 @@ impl CursorSet {
     pub fn ranges(&self) -> &[(usize, usize)] {
         &self.positions
     }
+    pub fn move_horizontal(&mut self, delta: isize, text_len: usize, extend: bool) {
+        for (anchor, position) in &mut self.positions {
+            let next = (*position as isize + delta).clamp(0, text_len as isize) as usize;
+            if extend {
+                *position = next;
+            } else {
+                *anchor = next;
+                *position = next;
+            }
+        }
+    }
+
     pub fn collapse_to(&mut self, index: usize, position: usize) {
         if let Some(cursor) = self.positions.get_mut(index) {
             *cursor = (position, position);
@@ -345,9 +357,11 @@ mod tests {
         cursors.add_cursor(5);
         cursors.add_selection(8, 6);
         assert_eq!(cursors.ranges(), &[(2, 2), (5, 5), (6, 8)]);
+        cursors.move_horizontal(2, 12, false);
+        assert_eq!(cursors.ranges()[0], (4, 4));
         cursors.collapse_to(0, 4);
         cursors.extend_to(1, 9);
-        assert_eq!(cursors.ranges(), &[(4, 4), (5, 9), (6, 8)]);
+        assert_eq!(cursors.ranges(), &[(4, 4), (7, 9), (10, 10)]);
         e.replace_selections(&mut selections, "X");
         assert_eq!(e.active_document().text, "X X go");
     }
