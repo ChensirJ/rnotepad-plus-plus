@@ -105,6 +105,28 @@ impl CursorSet {
     pub fn ranges(&self) -> &[(usize, usize)] {
         &self.positions
     }
+    pub fn move_vertical(&mut self, text: &str, delta: isize, extend: bool) {
+        for (anchor, position) in &mut self.positions {
+            let before = &text[..(*position).min(text.len())];
+            let line = before.matches('\n').count() as isize;
+            let column = before.rsplit('\n').next().unwrap_or("").len();
+            let lines: Vec<&str> = text.split('\n').collect();
+            let target = (line + delta).clamp(0, lines.len().saturating_sub(1) as isize) as usize;
+            let offset = lines
+                .iter()
+                .take(target)
+                .map(|l| l.len() + 1)
+                .sum::<usize>()
+                + column.min(lines[target].len());
+            if extend {
+                *position = offset;
+            } else {
+                *anchor = offset;
+                *position = offset;
+            }
+        }
+    }
+
     pub fn move_horizontal(&mut self, delta: isize, text_len: usize, extend: bool) {
         for (anchor, position) in &mut self.positions {
             let next = (*position as isize + delta).clamp(0, text_len as isize) as usize;
@@ -357,6 +379,9 @@ mod tests {
         cursors.add_cursor(5);
         cursors.add_selection(8, 6);
         assert_eq!(cursors.ranges(), &[(2, 2), (5, 5), (6, 8)]);
+        let mut vertical = CursorSet::primary(2);
+        vertical.move_vertical("abc\ndef\nghi", 1, false);
+        assert_eq!(vertical.ranges()[0], (6, 6));
         cursors.move_horizontal(2, 12, false);
         assert_eq!(cursors.ranges()[0], (4, 4));
         cursors.collapse_to(0, 4);
