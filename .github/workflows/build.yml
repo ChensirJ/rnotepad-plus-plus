@@ -1,5 +1,6 @@
 name: Cross-platform build
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
