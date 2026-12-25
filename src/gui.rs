@@ -21,6 +21,7 @@ pub struct RNotepadApp {
     plugins: PluginRegistry,
     cursor_set: CursorSet,
     show_plugins: bool,
+    vim_insert: bool,
 }
 impl RNotepadApp {
     fn with_path(path: Option<std::path::PathBuf>) -> Self {
@@ -49,6 +50,7 @@ impl Default for RNotepadApp {
             plugins: PluginRegistry::new(),
             cursor_set: CursorSet::default(),
             show_plugins: false,
+            vim_insert: true,
         }
     }
 }
@@ -107,6 +109,50 @@ impl eframe::App for RNotepadApp {
             self.cursor_set
                 .move_horizontal(-1, self.state.active_document().text.len(), extend);
             self.status = format!("{} cursor(s) moved left", self.cursor_set.ranges().len());
+        }
+        let keymap = self.config.keymap.clone();
+        if keymap == "vim" && !self.vim_insert {
+            for (key, delta) in [
+                (egui::Key::H, -1isize),
+                (egui::Key::L, 1),
+                (egui::Key::J, 1),
+                (egui::Key::K, -1),
+            ] {
+                if ctx.input(|i| i.key_pressed(key)) {
+                    let vertical = matches!(key, egui::Key::J | egui::Key::K);
+                    if vertical {
+                        self.cursor_set.move_vertical(
+                            &self.state.active_document().text,
+                            delta,
+                            false,
+                        );
+                    } else {
+                        self.cursor_set.move_horizontal(
+                            delta,
+                            self.state.active_document().text.len(),
+                            false,
+                        );
+                    }
+                }
+            }
+            if ctx.input(|i| i.key_pressed(egui::Key::I)) {
+                self.vim_insert = true;
+            }
+        }
+        if keymap == "emacs" {
+            for (key, delta) in [(egui::Key::F, 1isize), (egui::Key::B, -1)] {
+                if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(key)) {
+                    self.cursor_set.move_horizontal(
+                        delta,
+                        self.state.active_document().text.len(),
+                        false,
+                    );
+                }
+            }
+        }
+        if keymap == "vim" && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.vim_insert = false;
+            self.status = "Vim normal mode".into();
         }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -290,6 +336,20 @@ impl eframe::App for RNotepadApp {
             egui::Window::new("Settings").show(ctx, |ui| {
                 ui.add(egui::Slider::new(&mut self.config.font_size, 8.0..=32.0).text("Font size"));
                 ui.checkbox(&mut self.config.word_wrap, "Word wrap");
+                egui::ComboBox::from_label("Keymap")
+                    .selected_text(&self.config.keymap)
+                    .show_ui(ui, |ui| {
+                        for mode in ["default", "vim", "emacs"] {
+                            ui.selectable_value(&mut self.config.keymap, mode.into(), mode);
+                        }
+                    });
+                if self.config.keymap == "vim" {
+                    ui.label(if self.vim_insert {
+                        "Vim insert mode (Esc = normal)"
+                    } else {
+                        "Vim normal mode (i = insert)"
+                    });
+                }
                 let enc = self.state.active_document().encoding.clone();
                 egui::ComboBox::from_label("Encoding")
                     .selected_text(&enc)

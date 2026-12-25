@@ -9,6 +9,7 @@ pub struct Config {
     pub theme: String,
     pub tab_width: usize,
     pub word_wrap: bool,
+    pub keymap: String,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -17,6 +18,7 @@ impl Default for Config {
             theme: "dark".into(),
             tab_width: 4,
             word_wrap: false,
+            keymap: "default".into(),
         }
     }
 }
