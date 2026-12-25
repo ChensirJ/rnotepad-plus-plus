@@ -1,3 +1,4 @@
+use encoding_rs::WINDOWS_1252;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -54,6 +55,12 @@ impl Document {
             .path
             .as_ref()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "document has no path"))?;
+        let encoded = if self.encoding == "Windows-1252" {
+            WINDOWS_1252.encode(&self.text).0.into_owned()
+        } else {
+            self.text.as_bytes().to_vec()
+        };
+        let output_text = String::from_utf8_lossy(&encoded);
         let output = if self.newline == "CRLF" {
             self.text.replace("\r\n", "\n").replace("\n", "\r\n")
         } else {
@@ -175,6 +182,13 @@ impl EditorState {
             doc.dirty = true;
         }
         count
+    }
+
+    pub fn line_count(&self) -> usize {
+        self.active_document().text.lines().count().max(1)
+    }
+    pub fn set_encoding(&mut self, encoding: &str) {
+        self.active_document_mut().encoding = encoding.to_string();
     }
 
     pub fn find_next(&self, query: &str, from: usize) -> Option<usize> {

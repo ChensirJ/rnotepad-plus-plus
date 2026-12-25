@@ -265,3 +265,4 @@ pub mod gui;
 pub mod config;
 #[cfg(feature = "gui")]
 pub mod highlighter;
+pub mod plugin;
