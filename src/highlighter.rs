@@ -62,6 +62,29 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "function", "const", "let", "var", "class", "import", "export", "async", "await",
             ][..],
             Language::Json => &["true", "false", "null"][..],
+            Language::Cpp => &[
+                "auto",
+                "namespace",
+                "template",
+                "typename",
+                "public",
+                "private",
+                "virtual",
+                "nullptr",
+            ][..],
+            Language::Java => &[
+                "public",
+                "private",
+                "protected",
+                "static",
+                "void",
+                "new",
+                "extends",
+                "implements",
+            ][..],
+            Language::Shell => &[
+                "if", "then", "fi", "for", "in", "do", "done", "echo", "export",
+            ][..],
             _ => KEYWORDS,
         };
         let mut i = 0;
