@@ -123,6 +123,40 @@ mod tests {
             serde_json::json!(1)
         );
     }
+    #[cfg(unix)]
+    #[test]
+    fn executes_manifest_command() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("rnp_exec_{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let script = d.join("plugin.sh");
+        fs::write(
+            &script,
+            "#!/bin/sh
+printf '{\"ok\":true}'
+",
+        )
+        .unwrap();
+        let mut perm = fs::metadata(&script).unwrap().permissions();
+        perm.set_mode(0o755);
+        fs::set_permissions(&script, perm).unwrap();
+        let mut r = PluginRegistry::new();
+        let manifest = PluginManifest {
+            name: "demo".into(),
+            version: "1".into(),
+            description: String::new(),
+            tools: vec!["run".into()],
+            command: Some(script.to_string_lossy().into()),
+        };
+        r.manifests.push(manifest);
+        assert_eq!(
+            r.execute_manifest("demo", "run", &serde_json::json!({}))
+                .unwrap()["ok"],
+            true
+        );
+        let _ = fs::remove_dir_all(d);
+    }
+
     #[test]
     fn loads_manifest() {
         let d = std::env::temp_dir().join(format!("rnp_plugins_{}", std::process::id()));
