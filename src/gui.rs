@@ -92,6 +92,22 @@ impl eframe::App for RNotepadApp {
             self.cursor_lines = lines.join(",");
             self.status = "Removed last cursor".into();
         }
+        if ctx.input(|i| {
+            i.modifiers.command && !i.modifiers.alt && i.key_pressed(egui::Key::ArrowRight)
+        }) {
+            let extend = ctx.input(|i| i.modifiers.shift);
+            self.cursor_set
+                .move_horizontal(1, self.state.active_document().text.len(), extend);
+            self.status = format!("{} cursor(s) moved right", self.cursor_set.ranges().len());
+        }
+        if ctx.input(|i| {
+            i.modifiers.command && !i.modifiers.alt && i.key_pressed(egui::Key::ArrowLeft)
+        }) {
+            let extend = ctx.input(|i| i.modifiers.shift);
+            self.cursor_set
+                .move_horizontal(-1, self.state.active_document().text.len(), extend);
+            self.status = format!("{} cursor(s) moved left", self.cursor_set.ranges().len());
+        }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
