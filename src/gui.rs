@@ -136,6 +136,16 @@ impl eframe::App for RNotepadApp {
                 }
             }
             if ctx.input(|i| i.key_pressed(egui::Key::I)) {
+                self.cursor_set.move_line_boundary(
+                    &self.state.active_document().text,
+                    false,
+                    false,
+                );
+                self.vim_insert = true;
+            }
+            if ctx.input(|i| i.key_pressed(egui::Key::A)) {
+                self.cursor_set
+                    .move_line_boundary(&self.state.active_document().text, true, false);
                 self.vim_insert = true;
             }
             if ctx.input(|i| i.key_pressed(egui::Key::X)) {
