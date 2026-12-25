@@ -173,6 +173,19 @@ impl eframe::App for RNotepadApp {
                 }
             }
         }
+        if keymap == "emacs" {
+            if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::A)) {
+                self.cursor_set.move_line_boundary(
+                    &self.state.active_document().text,
+                    false,
+                    false,
+                );
+            }
+            if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::E)) {
+                self.cursor_set
+                    .move_line_boundary(&self.state.active_document().text, true, false);
+            }
+        }
         if keymap == "vim" && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.vim_insert = false;
             self.status = "Vim normal mode".into();

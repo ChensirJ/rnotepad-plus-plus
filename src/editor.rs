@@ -105,6 +105,24 @@ impl CursorSet {
     pub fn ranges(&self) -> &[(usize, usize)] {
         &self.positions
     }
+    pub fn move_line_boundary(&mut self, text: &str, end: bool, extend: bool) {
+        for (anchor, position) in &mut self.positions {
+            let pos = (*position).min(text.len());
+            let start = text[..pos].rfind('\n').map_or(0, |i| i + 1);
+            let target = if end {
+                text[pos..].find('\n').map_or(text.len(), |i| pos + i)
+            } else {
+                start
+            };
+            if extend {
+                *position = target;
+            } else {
+                *anchor = target;
+                *position = target;
+            }
+        }
+    }
+
     pub fn move_vertical(&mut self, text: &str, delta: isize, extend: bool) {
         for (anchor, position) in &mut self.positions {
             let before = &text[..(*position).min(text.len())];
