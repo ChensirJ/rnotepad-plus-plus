@@ -42,9 +42,15 @@ impl PluginRegistry {
             let path = entry?.path();
             if path.extension().and_then(|x| x.to_str()) == Some("json") {
                 if let Ok(data) = fs::read_to_string(path) {
-                    if let Ok(manifest) = serde_json::from_str(&data) {
-                        self.manifests.push(manifest);
-                        loaded += 1;
+                    if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&data) {
+                        if let Some(existing) =
+                            self.manifests.iter_mut().find(|m| m.name == manifest.name)
+                        {
+                            *existing = manifest;
+                        } else {
+                            self.manifests.push(manifest);
+                            loaded += 1;
+                        }
                     }
                 }
             }
@@ -170,7 +176,9 @@ printf '{\"ok\":true}'
         assert_eq!(r.load_manifests(&d).unwrap(), 1);
         assert_eq!(r.manifests()[0].name, "demo");
         fs::write(d.join("broken.json"), "not json").unwrap();
-        assert_eq!(r.load_manifests(&d).unwrap(), 1);
+        assert_eq!(r.load_manifests(&d).unwrap(), 0);
+        assert_eq!(r.load_manifests(&d).unwrap(), 0);
+        assert_eq!(r.manifests().len(), 1);
         let _ = fs::remove_dir_all(d);
     }
 }
