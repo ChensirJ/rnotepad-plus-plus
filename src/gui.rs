@@ -10,6 +10,7 @@ pub struct RNotepadApp {
     search: String,
     replacement: String,
     case_sensitive: bool,
+    whole_word: bool,
     config: Config,
     status: String,
     show_settings: bool,
@@ -36,6 +37,7 @@ impl Default for RNotepadApp {
             search: String::new(),
             replacement: String::new(),
             case_sensitive: false,
+            whole_word: false,
             config: Config::load(),
             status: String::from("Ready"),
             show_settings: false,
@@ -144,6 +146,7 @@ impl eframe::App for RNotepadApp {
                 ui.label("Replace:");
                 ui.text_edit_singleline(&mut self.replacement);
                 ui.checkbox(&mut self.case_sensitive, "Case");
+                ui.checkbox(&mut self.whole_word, "Word");
                 if ui.button("Replace all").clicked() {
                     let count = if self.case_sensitive {
                         self.state.replace_all(&self.search, &self.replacement)
@@ -154,7 +157,11 @@ impl eframe::App for RNotepadApp {
                     self.status = format!("Replaced {count} match(es)");
                 }
                 if ui.button("Find next").clicked() {
-                    self.status = if self.state.find_next(&self.search, 0).is_some() {
+                    self.status = if !self
+                        .state
+                        .find_all(&self.search, self.case_sensitive, self.whole_word)
+                        .is_empty()
+                    {
                         "Match found"
                     } else {
                         "No match"

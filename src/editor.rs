@@ -226,6 +226,36 @@ impl EditorState {
         doc.dirty = true;
     }
 
+    pub fn find_all(&self, query: &str, case_sensitive: bool, whole_word: bool) -> Vec<usize> {
+        if query.is_empty() {
+            return Vec::new();
+        }
+        let text = if case_sensitive {
+            self.active_document().text.clone()
+        } else {
+            self.active_document().text.to_lowercase()
+        };
+        let needle = if case_sensitive {
+            query.to_string()
+        } else {
+            query.to_lowercase()
+        };
+        text.match_indices(&needle)
+            .filter_map(|(i, _)| {
+                if whole_word {
+                    let before = text[..i].chars().next_back();
+                    let after = text[i + needle.len()..].chars().next();
+                    if before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                        || after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                    {
+                        return None;
+                    }
+                }
+                Some(i)
+            })
+            .collect()
+    }
+
     pub fn find_next(&self, query: &str, from: usize) -> Option<usize> {
         if query.is_empty() {
             None
@@ -257,6 +287,7 @@ mod tests {
         let mut cursors = vec![0, 3];
         e.insert_at_cursors(&mut cursors, "!");
         assert_eq!(e.active_document().text, "!go !go go");
+        assert_eq!(e.find_all("go", true, true), vec![1, 5, 8]);
         let mut selections = vec![(0, 3), (4, 7)];
         e.replace_selections(&mut selections, "X");
         assert_eq!(e.active_document().text, "X X go");
