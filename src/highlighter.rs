@@ -125,3 +125,15 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
     }
     job
 }
+
+#[cfg(test)]
+mod tests {
+    use super::layout;
+    #[test]
+    fn lays_out_keywords_strings_and_comments() {
+        let job = layout("fn main() { // comment\n let x = \"ok\"; }", 14.0, true);
+        assert!(job.text.contains("fn main"));
+        assert!(job.text.contains("comment"));
+        assert!(job.text.contains("ok"));
+    }
+}
