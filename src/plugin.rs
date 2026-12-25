@@ -101,10 +101,18 @@ impl PluginRegistry {
             .collect()
     }
     pub fn call(&self, plugin: &str, tool: &str, args: &Value) -> Result<Value, String> {
-        self.plugins
+        let implementation = self
+            .plugins
             .get(plugin)
-            .ok_or_else(|| format!("plugin not found: {plugin}"))?
-            .call(tool, args)
+            .ok_or_else(|| format!("plugin not found: {plugin}"))?;
+        if !implementation
+            .tools()
+            .iter()
+            .any(|candidate| candidate == tool)
+        {
+            return Err(format!("tool not found in plugin {plugin}: {tool}"));
+        }
+        implementation.call(tool, args)
     }
 }
 #[cfg(test)]
@@ -131,6 +139,7 @@ mod tests {
             r.call("test", "echo", &serde_json::json!(1)).unwrap(),
             serde_json::json!(1)
         );
+        assert!(r.call("test", "missing", &serde_json::json!(1)).is_err());
     }
     #[cfg(unix)]
     #[test]
