@@ -335,6 +335,58 @@ impl EditorState {
         count
     }
 
+    pub fn duplicate_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut lines = Vec::new();
+        for (_, position) in &cursors.positions {
+            let position = (*position).min(text.len());
+            let start = text[..position].rfind('\n').map_or(0, |index| index + 1);
+            let end = text[position..]
+                .find('\n')
+                .map_or(text.len(), |index| position + index + 1);
+            if !lines.contains(&(start, end)) {
+                lines.push((start, end));
+            }
+        }
+        if lines.is_empty() {
+            return 0;
+        }
+        let count = lines.len();
+        self.save_undo();
+        lines.sort_unstable_by_key(|(_, end)| *end);
+        let additions: Vec<(usize, usize)> = lines
+            .iter()
+            .map(|(start, end)| (*end, end - start))
+            .collect();
+        let doc = self.active_document_mut();
+        let mut inserted = 0;
+        for (start, end) in lines.into_iter().rev() {
+            let start = start + inserted;
+            let end = end + inserted;
+            let value = doc.text[start..end].to_string();
+            doc.text.insert_str(end, &value);
+            inserted += value.len();
+        }
+        doc.dirty = true;
+        for (anchor, position) in &mut cursors.positions {
+            let old_anchor = *anchor;
+            let old_position = *position;
+            let shift: usize = additions
+                .iter()
+                .filter(|(end, _)| old_position >= *end)
+                .map(|(_, length)| *length)
+                .sum();
+            let anchor_shift: usize = additions
+                .iter()
+                .filter(|(end, _)| old_anchor >= *end)
+                .map(|(_, length)| *length)
+                .sum();
+            *position = old_position + shift;
+            *anchor = old_anchor + anchor_shift;
+        }
+        count
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;
@@ -464,6 +516,9 @@ mod tests {
         let mut backspace = CursorSet::primary(1);
         assert_eq!(e.backspace_at_cursors(&mut backspace), 1);
         assert_eq!(e.active_document().text, "go");
+        let mut duplicate = CursorSet::primary(1);
+        assert_eq!(e.duplicate_lines_at_cursors(&mut duplicate), 1);
+        assert_eq!(e.active_document().text, "gogo");
     }
 
     #[test]

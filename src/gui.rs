@@ -202,6 +202,10 @@ impl eframe::App for RNotepadApp {
             let count = self.state.delete_at_cursors(&mut self.cursor_set);
             self.status = format!("Deleted {count} character(s)");
         }
+        if keymap == "default" && ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::D)) {
+            let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
+            self.status = format!("Duplicated {count} line(s)");
+        }
         if keymap == "vim" && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.vim_insert = false;
             self.status = "Vim normal mode".into();
