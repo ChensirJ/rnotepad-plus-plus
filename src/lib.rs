@@ -256,3 +256,8 @@ mod tests {
 }
 
 pub mod mcp;
+
+pub mod editor;
+
+#[cfg(feature = "gui")]
+pub mod gui;

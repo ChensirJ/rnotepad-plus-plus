@@ -19,10 +19,17 @@ fn parse_u64(value: &str, name: &str) -> Result<u64, String> {
 fn run() -> Result<(), String> {
     let mut args = env::args();
     let program = args.next().unwrap_or_else(|| "rnotepad++".into());
-    if args.next().as_deref() == Some("--mcp") {
+    let first = args.next();
+    if first.as_deref() == Some("--gui") {
+        #[cfg(feature = "gui")]
+        return rnotepad_plus_plus::gui::run().map_err(|e| e.to_string());
+        #[cfg(not(feature = "gui"))]
+        return Err("GUI support is disabled; rebuild with --features gui".into());
+    }
+    if first.as_deref() == Some("--mcp") {
         return rnotepad_plus_plus::mcp::serve().map_err(|e| e.to_string());
     }
-    let path = args.next().ok_or_else(|| {
+    let path = first.ok_or_else(|| {
         usage(&program);
         "missing file path".to_string()
     })?;

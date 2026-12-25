@@ -6,6 +6,8 @@ A fast, cross-platform text editor foundation written in Rust, inspired by Notep
 
 - Rust core with LF/CRLF, UTF-8, and binary-safe line access
 - Sparse indexing for fast random access in very large files
+- Cross-platform CLI and native GUI shell (macOS, Linux, Windows via egui/eframe)
+- Multi-document tabs, editing, save, undo/redo, and basic find
 - Cross-platform CLI (macOS, Linux, Windows through Rust's standard library)
 - MCP stdio server for AI/editor automation
 
@@ -15,6 +17,7 @@ A fast, cross-platform text editor foundation written in Rust, inspired by Notep
 cargo run -- file.txt 42
 cargo run -- file.txt --stats
 cargo run -- file.txt --stride 4096 --chunk-size 65536
+cargo run --features gui -- --gui
 cargo run -- --mcp
 ```
 
