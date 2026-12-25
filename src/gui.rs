@@ -353,7 +353,7 @@ impl eframe::App for RNotepadApp {
                     if let Some(home) = std::env::var_os("HOME") {
                         let count = self
                             .plugins
-                            .load_manifests(
+                            .reload_manifests(
                                 std::path::PathBuf::from(home).join(".rnotepad-plus-plus/plugins"),
                             )
                             .unwrap_or(0);
