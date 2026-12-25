@@ -34,3 +34,7 @@ gui = ["eframe", "rfd"]
 [[bench]]
 name = "large_file"
 harness = false
+
+[[bench]]
+name = "highlighter"
+harness = false
