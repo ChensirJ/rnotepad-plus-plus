@@ -157,6 +157,35 @@ impl CursorSet {
         }
     }
 
+    pub fn move_word(&mut self, text: &str, forward: bool, extend: bool) {
+        for (anchor, position) in &mut self.positions {
+            let pos = (*position).min(text.len());
+            let target = if forward {
+                let rest = &text[pos..];
+                let skip = rest
+                    .char_indices()
+                    .find(|(_, ch)| !ch.is_alphanumeric() && *ch != '_')
+                    .map_or(rest.len(), |(i, _)| i);
+                pos + rest[skip..]
+                    .char_indices()
+                    .find(|(_, ch)| ch.is_alphanumeric() || *ch == '_')
+                    .map_or(rest[skip..].len(), |(i, _)| i)
+            } else {
+                text[..pos]
+                    .char_indices()
+                    .rev()
+                    .find(|(_, ch)| ch.is_alphanumeric() || *ch == '_')
+                    .map_or(0, |(i, _)| i)
+            };
+            if extend {
+                *position = target;
+            } else {
+                *anchor = target;
+                *position = target;
+            }
+        }
+    }
+
     pub fn collapse_to(&mut self, index: usize, position: usize) {
         if let Some(cursor) = self.positions.get_mut(index) {
             *cursor = (position, position);
