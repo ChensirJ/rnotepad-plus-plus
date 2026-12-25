@@ -1,25 +1,62 @@
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::fs;
+use std::io;
+use std::path::Path;
 
 pub trait Plugin: Send + Sync {
     fn name(&self) -> &str;
     fn tools(&self) -> Vec<String>;
     fn call(&self, tool: &str, args: &Value) -> Result<Value, String>;
 }
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PluginManifest {
+    pub name: String,
+    pub version: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tools: Vec<String>,
+}
 pub struct PluginRegistry {
     plugins: HashMap<String, Box<dyn Plugin>>,
+    manifests: Vec<PluginManifest>,
 }
 impl PluginRegistry {
     pub fn new() -> Self {
         Self {
             plugins: HashMap::new(),
+            manifests: Vec::new(),
         }
     }
     pub fn register(&mut self, plugin: Box<dyn Plugin>) {
         self.plugins.insert(plugin.name().to_string(), plugin);
     }
+    pub fn load_manifests(&mut self, directory: impl AsRef<Path>) -> io::Result<usize> {
+        let mut loaded = 0;
+        for entry in fs::read_dir(directory)? {
+            let path = entry?.path();
+            if path.extension().and_then(|x| x.to_str()) == Some("json") {
+                if let Ok(data) = fs::read_to_string(path) {
+                    if let Ok(manifest) = serde_json::from_str(&data) {
+                        self.manifests.push(manifest);
+                        loaded += 1;
+                    }
+                }
+            }
+        }
+        Ok(loaded)
+    }
+    pub fn manifests(&self) -> &[PluginManifest] {
+        &self.manifests
+    }
     pub fn tool_names(&self) -> Vec<String> {
-        self.plugins.values().flat_map(|p| p.tools()).collect()
+        self.plugins
+            .values()
+            .flat_map(|p| p.tools())
+            .chain(self.manifests.iter().flat_map(|m| m.tools.clone()))
+            .collect()
     }
     pub fn call(&self, plugin: &str, tool: &str, args: &Value) -> Result<Value, String> {
         self.plugins
@@ -52,5 +89,19 @@ mod tests {
             r.call("test", "echo", &serde_json::json!(1)).unwrap(),
             serde_json::json!(1)
         );
+    }
+    #[test]
+    fn loads_manifest() {
+        let d = std::env::temp_dir().join(format!("rnp_plugins_{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        fs::write(
+            d.join("demo.json"),
+            r#"{"name":"demo","version":"1","tools":["format"]}"#,
+        )
+        .unwrap();
+        let mut r = PluginRegistry::new();
+        assert_eq!(r.load_manifests(&d).unwrap(), 1);
+        assert_eq!(r.manifests()[0].name, "demo");
+        let _ = fs::remove_dir_all(d);
     }
 }
