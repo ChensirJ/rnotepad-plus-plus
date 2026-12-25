@@ -77,6 +77,29 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Settings").clicked() {
                     self.show_settings = !self.show_settings;
                 }
+                ui.label("Cursors:");
+                ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
+                ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));
+                if ui.button("Insert").clicked() {
+                    let mut positions = Vec::new();
+                    for line in self
+                        .cursor_lines
+                        .split(',')
+                        .filter_map(|v| v.trim().parse::<usize>().ok())
+                    {
+                        let pos = self
+                            .state
+                            .active_document()
+                            .text
+                            .lines()
+                            .take(line.saturating_sub(1))
+                            .map(|x| x.len() + 1)
+                            .sum();
+                        positions.push(pos);
+                    }
+                    self.state
+                        .insert_at_cursors(&mut positions, &self.cursor_insert);
+                }
                 ui.separator();
                 ui.label("Find:");
                 ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new("find")));
