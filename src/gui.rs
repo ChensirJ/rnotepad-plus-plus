@@ -204,13 +204,15 @@ impl eframe::App for RNotepadApp {
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let doc = self.state.active_document();
             let language = Language::from_path(doc.path.as_deref()).name();
+            let cursor_count = self.cursor_set.ranges().len();
             ui.label(format!(
-                "{} | {} | {} | {} bytes | {} lines",
+                "{} | {} | {} | {} bytes | {} lines | {} cursors",
                 self.status,
                 language,
                 doc.encoding,
                 doc.text.len(),
-                doc.text.lines().count()
+                doc.text.lines().count(),
+                cursor_count
             ));
         });
         if self.show_plugins {
