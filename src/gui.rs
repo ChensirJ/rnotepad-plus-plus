@@ -112,6 +112,16 @@ impl eframe::App for RNotepadApp {
             egui::Window::new("Settings").show(ctx, |ui| {
                 ui.add(egui::Slider::new(&mut self.config.font_size, 8.0..=32.0).text("Font size"));
                 ui.checkbox(&mut self.config.word_wrap, "Word wrap");
+                let enc = self.state.active_document().encoding.clone();
+                egui::ComboBox::from_label("Encoding")
+                    .selected_text(&enc)
+                    .show_ui(ui, |ui| {
+                        for value in ["UTF-8", "Windows-1252"] {
+                            if ui.selectable_label(enc == value, value).clicked() {
+                                self.state.set_encoding(value);
+                            }
+                        }
+                    });
                 egui::ComboBox::from_label("Theme")
                     .selected_text(&self.config.theme)
                     .show_ui(ui, |ui| {

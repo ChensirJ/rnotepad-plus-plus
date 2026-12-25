@@ -190,6 +190,20 @@ impl EditorState {
     pub fn set_encoding(&mut self, encoding: &str) {
         self.active_document_mut().encoding = encoding.to_string();
     }
+    pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
+        if cursors.is_empty() {
+            return;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        cursors.sort_unstable();
+        for (offset, cursor) in cursors.iter_mut().enumerate() {
+            let at = (*cursor + offset * value.len()).min(doc.text.len());
+            doc.text.insert_str(at, value);
+            *cursor = at + value.len();
+        }
+        doc.dirty = true;
+    }
 
     pub fn find_next(&self, query: &str, from: usize) -> Option<usize> {
         if query.is_empty() {
@@ -219,6 +233,9 @@ mod tests {
         e.active_document_mut().text = "Rust rust RUST".into();
         assert_eq!(e.replace_all_insensitive("rust", "go"), 3);
         assert_eq!(e.active_document().text, "go go go");
+        let mut cursors = vec![0, 3];
+        e.insert_at_cursors(&mut cursors, "!");
+        assert_eq!(e.active_document().text, "!go !go go");
     }
 
     #[test]
