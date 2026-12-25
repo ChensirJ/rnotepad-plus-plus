@@ -149,6 +149,8 @@ mod tests {
         assert!(job.text.contains("fn main"));
         assert!(job.text.contains("comment"));
         assert!(job.text.contains("ok"));
+        let json = layout("{\"enabled\": true, \"count\": 42}", 14.0, true);
+        assert!(json.text.contains("enabled"));
         let block = layout("/* block comment */", 14.0, true);
         assert!(block.text.contains("block comment"));
     }
