@@ -29,3 +29,7 @@ optional = true
 [features]
 default = []
 gui = ["eframe", "rfd"]
+
+[[bench]]
+name = "large_file"
+harness = false
