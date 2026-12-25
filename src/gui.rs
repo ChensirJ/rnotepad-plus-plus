@@ -13,6 +13,7 @@ pub struct RNotepadApp {
     show_settings: bool,
     cursor_lines: String,
     cursor_insert: String,
+    page: usize,
 }
 impl RNotepadApp {
     fn with_path(path: Option<std::path::PathBuf>) -> Self {
@@ -35,6 +36,7 @@ impl Default for RNotepadApp {
             show_settings: false,
             cursor_lines: String::new(),
             cursor_insert: String::new(),
+            page: 0,
         }
     }
 }
@@ -177,6 +179,16 @@ impl eframe::App for RNotepadApp {
                 }
             });
             ui.separator();
+            ui.horizontal(|ui| {
+                if ui.button("◀ Page").clicked() {
+                    self.page = self.page.saturating_sub(1);
+                }
+                let max_page = self.state.line_count().saturating_sub(1) / 40;
+                ui.label(format!("Page {}/{}", self.page + 1, max_page + 1));
+                if ui.button("Page ▶").clicked() {
+                    self.page = (self.page + 1).min(max_page);
+                }
+            });
             let font_size = self.config.font_size;
             let dark = self.config.theme == "dark";
             let doc = self.state.active_document_mut();

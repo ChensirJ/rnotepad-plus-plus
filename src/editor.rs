@@ -190,6 +190,27 @@ impl EditorState {
     pub fn set_encoding(&mut self, encoding: &str) {
         self.active_document_mut().encoding = encoding.to_string();
     }
+    pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
+        if selections.is_empty() {
+            return;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        selections.sort_unstable_by_key(|r| r.0);
+        let mut shift: isize = 0;
+        for (start, end) in selections.iter_mut() {
+            let a = (*start as isize + shift).max(0) as usize;
+            let b = (*end as isize + shift).max(a as isize) as usize;
+            if b <= doc.text.len() {
+                doc.text.replace_range(a..b, value);
+                shift += value.len() as isize - (b - a) as isize;
+                *start = a + value.len();
+                *end = *start;
+            }
+        }
+        doc.dirty = true;
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -236,6 +257,9 @@ mod tests {
         let mut cursors = vec![0, 3];
         e.insert_at_cursors(&mut cursors, "!");
         assert_eq!(e.active_document().text, "!go !go go");
+        let mut selections = vec![(0, 3), (4, 7)];
+        e.replace_selections(&mut selections, "X");
+        assert_eq!(e.active_document().text, "X X go");
     }
 
     #[test]
