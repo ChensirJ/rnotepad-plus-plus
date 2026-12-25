@@ -10,6 +10,7 @@ pub struct RNotepadApp {
     case_sensitive: bool,
     config: Config,
     status: String,
+    show_settings: bool,
 }
 impl Default for RNotepadApp {
     fn default() -> Self {
@@ -20,6 +21,7 @@ impl Default for RNotepadApp {
             case_sensitive: false,
             config: Config::load(),
             status: String::from("Ready"),
+            show_settings: false,
         }
     }
 }
@@ -59,6 +61,9 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Redo").clicked() {
                     self.state.redo();
                 }
+                if ui.button("Settings").clicked() {
+                    self.show_settings = !self.show_settings;
+                }
                 ui.separator();
                 ui.label("Find:");
                 ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new("find")));
@@ -85,8 +90,33 @@ impl eframe::App for RNotepadApp {
             });
         });
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
-            ui.label(&self.status);
+            let doc = self.state.active_document();
+            ui.label(format!(
+                "{} | {} | {} bytes | {} lines",
+                self.status,
+                doc.encoding,
+                doc.text.len(),
+                doc.text.lines().count()
+            ));
         });
+        if self.show_settings {
+            egui::Window::new("Settings").show(ctx, |ui| {
+                ui.add(egui::Slider::new(&mut self.config.font_size, 8.0..=32.0).text("Font size"));
+                ui.checkbox(&mut self.config.word_wrap, "Word wrap");
+                egui::ComboBox::from_label("Theme")
+                    .selected_text(&self.config.theme)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.config.theme, "dark".into(), "Dark");
+                        ui.selectable_value(&mut self.config.theme, "light".into(), "Light");
+                    });
+                if ui.button("Save settings").clicked() {
+                    match self.config.save() {
+                        Ok(()) => self.status = "Settings saved".into(),
+                        Err(e) => self.status = e.to_string(),
+                    }
+                }
+            });
+        }
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
                 for (i, doc) in self.state.documents.iter().enumerate() {
