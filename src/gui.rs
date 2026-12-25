@@ -15,6 +15,7 @@ pub struct RNotepadApp {
     show_settings: bool,
     cursor_lines: String,
     cursor_insert: String,
+    cursor_ranges: String,
     page: usize,
     plugins: PluginRegistry,
     show_plugins: bool,
@@ -40,6 +41,7 @@ impl Default for RNotepadApp {
             show_settings: false,
             cursor_lines: String::new(),
             cursor_insert: String::new(),
+            cursor_ranges: String::new(),
             page: 0,
             plugins: PluginRegistry::new(),
             show_plugins: false,
@@ -91,6 +93,31 @@ impl eframe::App for RNotepadApp {
                 ui.label("Cursors:");
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));
+                if ui.button("Replace selections").clicked() {
+                    let mut ranges = Vec::new();
+                    for pair in self.cursor_ranges.split(',') {
+                        let mut it = pair
+                            .split(':')
+                            .filter_map(|v| v.trim().parse::<usize>().ok());
+                        if let (Some(a), Some(b)) = (it.next(), it.next()) {
+                            let text = &self.state.active_document().text;
+                            let start = text
+                                .lines()
+                                .take(a.saturating_sub(1))
+                                .map(|x| x.len() + 1)
+                                .sum();
+                            let end = text
+                                .lines()
+                                .take(b)
+                                .map(|x| x.len() + 1)
+                                .sum::<usize>()
+                                .min(text.len());
+                            ranges.push((start, end));
+                        }
+                    }
+                    self.state
+                        .replace_selections(&mut ranges, &self.cursor_insert);
+                }
                 if ui.button("Insert").clicked() {
                     let mut positions = Vec::new();
                     for line in self
