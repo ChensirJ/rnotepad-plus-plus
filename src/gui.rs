@@ -349,6 +349,7 @@ impl eframe::App for RNotepadApp {
             };
             let mut changed = false;
             let mut clicked_line = None;
+            let extend_mouse = ctx.input(|i| i.modifiers.shift);
             ui.horizontal_top(|ui| {
                 let count = doc.text.lines().count().max(1);
                 egui::ScrollArea::vertical()
@@ -381,8 +382,13 @@ impl eframe::App for RNotepadApp {
                     .take(line.saturating_sub(1))
                     .map(|x| x.len() + 1)
                     .sum();
-                self.cursor_set.add_cursor(offset);
-                self.status = format!("Added mouse cursor on line {line}");
+                if extend_mouse && !self.cursor_set.ranges().is_empty() {
+                    self.cursor_set.extend_to(0, offset);
+                    self.status = format!("Extended selection to line {line}");
+                } else {
+                    self.cursor_set.add_cursor(offset);
+                    self.status = format!("Added mouse cursor on line {line}");
+                }
             }
         });
     }
