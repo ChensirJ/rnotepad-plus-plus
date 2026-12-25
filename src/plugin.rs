@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::process::Command;
 
 pub trait Plugin: Send + Sync {
     fn name(&self) -> &str;
@@ -18,6 +19,8 @@ pub struct PluginManifest {
     pub description: String,
     #[serde(default)]
     pub tools: Vec<String>,
+    #[serde(default)]
+    pub command: Option<String>,
 }
 pub struct PluginRegistry {
     plugins: HashMap<String, Box<dyn Plugin>>,
@@ -48,6 +51,36 @@ impl PluginRegistry {
         }
         Ok(loaded)
     }
+    pub fn execute_manifest(&self, name: &str, tool: &str, args: &Value) -> Result<Value, String> {
+        let manifest = self
+            .manifests
+            .iter()
+            .find(|m| m.name == name)
+            .ok_or_else(|| format!("plugin not found: {name}"))?;
+        let command = manifest
+            .command
+            .as_ref()
+            .ok_or_else(|| "manifest has no executable command".to_string())?;
+        let input = serde_json::json!({"tool": tool, "arguments": args}).to_string();
+        let output = Command::new(command)
+            .arg(name)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .and_then(|mut child| {
+                use std::io::Write;
+                if let Some(stdin) = child.stdin.as_mut() {
+                    stdin.write_all(input.as_bytes())?;
+                }
+                child.wait_with_output()
+            })
+            .map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+        }
+        serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+    }
+
     pub fn manifests(&self) -> &[PluginManifest] {
         &self.manifests
     }
@@ -96,7 +129,7 @@ mod tests {
         fs::create_dir_all(&d).unwrap();
         fs::write(
             d.join("demo.json"),
-            r#"{"name":"demo","version":"1","tools":["format"]}"#,
+            r#"{"name":"demo","version":"1","tools":["format"],"command":"demo-plugin"}"#,
         )
         .unwrap();
         let mut r = PluginRegistry::new();
