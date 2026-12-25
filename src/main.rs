@@ -1,4 +1,5 @@
-use rnotepad::LargeFile;
+use rnotepad_plus_plus::LargeFile;
+
 use std::env;
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -17,7 +18,10 @@ fn parse_u64(value: &str, name: &str) -> Result<u64, String> {
 
 fn run() -> Result<(), String> {
     let mut args = env::args();
-    let program = args.next().unwrap_or_else(|| "rnotepad".into());
+    let program = args.next().unwrap_or_else(|| "rnotepad++".into());
+    if args.next().as_deref() == Some("--mcp") {
+        return rnotepad_plus_plus::mcp::serve().map_err(|e| e.to_string());
+    }
     let path = args.next().ok_or_else(|| {
         usage(&program);
         "missing file path".to_string()

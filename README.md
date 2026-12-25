@@ -1,22 +1,25 @@
-# rnotepad
+# rnotepad++
 
-A small, dependency-free Rust library and CLI for reading very large text files without loading the whole file into memory. It builds a sparse byte-offset index and supports random line access, including LF, CRLF, UTF-8, and binary content.
+A fast, cross-platform text editor foundation written in Rust, inspired by Notepad++. The core is dependency-light and designed for large files: it builds a sparse line index and reads only the requested ranges instead of loading an entire document.
 
-## Usage
+## Current capabilities
+
+- Rust core with LF/CRLF, UTF-8, and binary-safe line access
+- Sparse indexing for fast random access in very large files
+- Cross-platform CLI (macOS, Linux, Windows through Rust's standard library)
+- MCP stdio server for AI/editor automation
+
+## CLI
 
 ```sh
 cargo run -- file.txt 42
 cargo run -- file.txt --stats
 cargo run -- file.txt --stride 4096 --chunk-size 65536
+cargo run -- --mcp
 ```
 
-Line numbers are zero-based. With no line number, the file is streamed to standard output. The library API is `LargeFile::open`, `read_line_bytes`, and `read_line`.
+Line numbers are zero-based. MCP exposes `read_line` and `file_stats` tools using JSON-RPC over stdin/stdout. Build a release binary with `cargo build --release`.
 
-## Development
+## Roadmap
 
-```sh
-cargo test
-cargo build --release
-```
-
-Licensed under MIT.
+The editor shell, multi-document tabs, syntax highlighting, search/replace, undo/redo, settings, and native packaging are planned as the next layers on this portable core.

@@ -1,15 +1,19 @@
 [package]
-name = "rnotepad"
+name = "rnotepad-plus-plus"
 version = "0.1.0"
 edition = "2021"
-description = "Memory-efficient line access for very large text files"
+description = "A fast, cross-platform Rust text editor core with MCP support"
 license = "MIT"
 readme = "README.md"
-repository = "https://github.com/ChensirJ/rnotepad"
+repository = "https://github.com/ChensirJ/rnotepad++"
 
 [lib]
 path = "src/lib.rs"
 
 [[bin]]
-name = "rnotepad"
+name = "rnotepad-plus-plus"
 path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

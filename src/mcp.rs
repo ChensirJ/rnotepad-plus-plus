@@ -1,0 +1,110 @@
+use crate::LargeFile;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::io::{self, BufRead, Write};
+
+#[derive(Deserialize)]
+struct Request {
+    id: Option<Value>,
+    method: String,
+    #[serde(default)]
+    params: Value,
+}
+#[derive(Serialize)]
+struct Response {
+    jsonrpc: &'static str,
+    id: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    result: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<Value>,
+}
+
+fn response(id: Option<Value>, result: Value) -> Response {
+    Response {
+        jsonrpc: "2.0",
+        id,
+        result: Some(result),
+        error: None,
+    }
+}
+fn error(id: Option<Value>, code: i32, message: impl Into<String>) -> Response {
+    Response {
+        jsonrpc: "2.0",
+        id,
+        result: None,
+        error: Some(json!({"code": code, "message": message.into()})),
+    }
+}
+
+fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
+    let path = args
+        .get("path")
+        .and_then(Value::as_str)
+        .ok_or("path is required")?;
+    let file = LargeFile::open(path, 1024, 64 * 1024).map_err(|e| e.to_string())?;
+    match name {
+        "read_line" => {
+            let line = args
+                .get("line")
+                .and_then(Value::as_u64)
+                .ok_or("line is required")?;
+            let value = file
+                .read_line(line)
+                .map_err(|e| e.to_string())?
+                .ok_or("line is out of range")?;
+            Ok(json!({"path": path, "line": line, "content": value}))
+        }
+        "file_stats" => Ok(
+            json!({"path": path, "bytes": file.byte_len(), "lines": file.line_count(), "checkpoints": file.checkpoint_count()}),
+        ),
+        _ => Err(format!("unknown tool: {name}")),
+    }
+}
+
+pub fn serve() -> io::Result<()> {
+    let stdin = io::stdin();
+    let mut output = io::BufWriter::new(io::stdout().lock());
+    for line in stdin.lock().lines() {
+        let input = line?;
+        let request: Result<Request, _> = serde_json::from_str(&input);
+        let result = match request {
+            Ok(req) => {
+                let id = req.id.clone();
+                match req.method.as_str() {
+                    "initialize" => response(
+                        id,
+                        json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"rnotepad++","version":env!("CARGO_PKG_VERSION")}}),
+                    ),
+                    "notifications/initialized" => continue,
+                    "tools/list" => response(
+                        id,
+                        json!({"tools":[
+                            {"name":"read_line","description":"Read one zero-based line from a large file","inputSchema":{"type":"object","required":["path","line"],"properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":0}}}},
+                            {"name":"file_stats","description":"Return byte and line counts without loading the file","inputSchema":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}}
+                        ]}),
+                    ),
+                    "tools/call" => match (
+                        req.params.get("name").and_then(Value::as_str),
+                        req.params.get("arguments"),
+                    ) {
+                        (Some(name), Some(args)) => match call_tool(name, args) {
+                            Ok(value) => response(
+                                id,
+                                json!({"content":[{"type":"text","text":value.to_string()}]}),
+                            ),
+                            Err(e) => error(id, -32000, e),
+                        },
+                        _ => error(id, -32602, "name and arguments are required"),
+                    },
+                    _ => error(id, -32601, format!("method not found: {}", req.method)),
+                }
+            }
+            Err(e) => error(None, -32700, e.to_string()),
+        };
+        serde_json::to_writer(&mut output, &result).map_err(io::Error::other)?;
+        output.write_all(b"\n")?;
+        output.flush()?;
+    }
+    Ok(())
+}
