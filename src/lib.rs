@@ -265,4 +265,5 @@ pub mod gui;
 pub mod config;
 #[cfg(feature = "gui")]
 pub mod highlighter;
+pub mod language;
 pub mod plugin;

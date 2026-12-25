@@ -1,6 +1,7 @@
 use crate::config::Config;
 use crate::editor::EditorState;
 use crate::highlighter;
+use crate::language::Language;
 use crate::plugin::PluginRegistry;
 use eframe::egui;
 
