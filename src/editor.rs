@@ -202,5 +202,19 @@ mod tests {
         assert_eq!(e.active_document().text, "abcd");
         e.new_document();
         assert_eq!(e.documents.len(), 2);
+        e.active_document_mut().text = "Rust rust RUST".into();
+        assert_eq!(e.replace_all_insensitive("rust", "go"), 3);
+        assert_eq!(e.active_document().text, "go go go");
+    }
+
+    #[test]
+    fn preserves_crlf_on_save() {
+        let path = std::env::temp_dir().join(format!("rnotepad_test_{}", std::process::id()));
+        std::fs::write(&path, b"a\r\nb\r\n").unwrap();
+        let mut doc = Document::open(&path).unwrap();
+        doc.text = "x\ny".into();
+        doc.save().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"x\r\ny");
+        let _ = std::fs::remove_file(path);
     }
 }
