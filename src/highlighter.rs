@@ -55,6 +55,20 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
         let mut i = 0;
         while i < line.len() {
             let rest = &line[i..];
+            if rest.starts_with("/*") {
+                let end = rest.find("*/").map(|n| i + n + 2).unwrap_or(line.len());
+                job.append(
+                    &line[i..end],
+                    0.0,
+                    TextFormat {
+                        font_id: font.clone(),
+                        color: Color32::from_rgb(120, 170, 120),
+                        ..Default::default()
+                    },
+                );
+                i = end;
+                continue;
+            }
             if rest.starts_with("//") || rest.starts_with('#') {
                 job.append(
                     rest,

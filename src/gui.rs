@@ -184,6 +184,24 @@ impl eframe::App for RNotepadApp {
         });
         if self.show_plugins {
             egui::Window::new("Plugin manager").show(ctx, |ui| {
+                if ui.button("Install manifest").clicked() {
+                    if let Some(source) = rfd::FileDialog::new()
+                        .add_filter("Plugin manifest", &["json"])
+                        .pick_file()
+                    {
+                        if let Some(home) = std::env::var_os("HOME") {
+                            let dir =
+                                std::path::PathBuf::from(home).join(".rnotepad-plus-plus/plugins");
+                            let _ = std::fs::create_dir_all(&dir);
+                            if let Some(name) = source.file_name() {
+                                match std::fs::copy(&source, dir.join(name)) {
+                                    Ok(_) => self.status = "Plugin installed".into(),
+                                    Err(e) => self.status = e.to_string(),
+                                }
+                            }
+                        }
+                    }
+                }
                 if ui.button("Scan ~/.rnotepad-plus-plus/plugins").clicked() {
                     if let Some(home) = std::env::var_os("HOME") {
                         let count = self
