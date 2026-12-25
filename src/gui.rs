@@ -142,6 +142,17 @@ impl eframe::App for RNotepadApp {
                 let count = self.state.delete_at_cursors(&mut self.cursor_set);
                 self.status = format!("Deleted {count} character(s)");
             }
+            if ctx.input(|i| i.key_pressed(egui::Key::O)) {
+                let mut positions: Vec<usize> =
+                    self.cursor_set.ranges().iter().map(|(_, p)| *p).collect();
+                self.state.insert_at_cursors(&mut positions, "\n");
+                self.cursor_set = CursorSet::default();
+                for position in positions {
+                    self.cursor_set.add_cursor(position);
+                }
+                self.vim_insert = true;
+                self.status = "Opened line below".into();
+            }
         }
         if keymap == "emacs" {
             for (key, delta) in [(egui::Key::F, 1isize), (egui::Key::B, -1)] {
