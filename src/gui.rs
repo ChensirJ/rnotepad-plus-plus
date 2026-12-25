@@ -421,7 +421,9 @@ impl eframe::App for RNotepadApp {
                             }
                         }
                     });
+                let editable = self.config.keymap != "vim" || self.vim_insert;
                 let output = egui::TextEdit::multiline(&mut doc.text)
+                    .interactive(editable)
                     .desired_rows(40)
                     .layouter(&mut layouter)
                     .show(ui);
