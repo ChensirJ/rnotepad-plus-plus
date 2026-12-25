@@ -26,3 +26,18 @@ Line numbers are zero-based. MCP exposes `read_line` and `file_stats` tools usin
 ## Roadmap
 
 The editor shell, multi-document tabs, syntax highlighting, search/replace, undo/redo, settings, and native packaging are planned as the next layers on this portable core.
+
+### Editor shortcuts
+
+- `Cmd/Ctrl+N` new document
+- `Cmd/Ctrl+S` save
+- `Cmd/Ctrl+F` focus find
+
+The GUI Open button uses the native file picker. Documents retain UTF-8 and detected LF/CRLF metadata; configuration is persisted on exit.
+
+### Performance smoke test
+
+```sh
+fallocate -l 100M large.txt  # Linux (use `mkfile 100m large.txt` on macOS)
+time cargo run --release -- large.txt --stats
+```

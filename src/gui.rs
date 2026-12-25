@@ -23,10 +23,27 @@ impl Default for RNotepadApp {
 }
 impl eframe::App for RNotepadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) {
+            self.state.new_document();
+        }
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) {
+            let _ = self.state.active_document_mut().save();
+        }
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) {
+            ctx.memory_mut(|m| m.request_focus(egui::Id::new("find")));
+        }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
                     self.state.new_document();
+                }
+                if ui.button("Open").clicked() {
+                    if let Some(path) = rfd::FileDialog::new().pick_file() {
+                        match self.state.open_document(path) {
+                            Ok(()) => self.status = "Opened".into(),
+                            Err(e) => self.status = e.to_string(),
+                        }
+                    }
                 }
                 if ui.button("Save").clicked() {
                     match self.state.active_document_mut().save() {
@@ -42,7 +59,7 @@ impl eframe::App for RNotepadApp {
                 }
                 ui.separator();
                 ui.label("Find:");
-                ui.text_edit_singleline(&mut self.search);
+                ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new("find")));
                 ui.label("Replace:");
                 ui.text_edit_singleline(&mut self.replacement);
                 if ui.button("Replace all").clicked() {
@@ -90,6 +107,9 @@ impl eframe::App for RNotepadApp {
                 doc.dirty = true;
             }
         });
+    }
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        let _ = self.config.save();
     }
 }
 pub fn run() -> eframe::Result {

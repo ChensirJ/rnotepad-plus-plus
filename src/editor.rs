@@ -8,6 +8,8 @@ pub struct Document {
     pub path: Option<PathBuf>,
     pub text: String,
     pub dirty: bool,
+    pub encoding: String,
+    pub newline: String,
 }
 impl Document {
     pub fn new(title: impl Into<String>) -> Self {
@@ -16,6 +18,8 @@ impl Document {
             path: None,
             text: String::new(),
             dirty: false,
+            encoding: "UTF-8".into(),
+            newline: "LF".into(),
         }
     }
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
@@ -29,8 +33,14 @@ impl Document {
         Ok(Self {
             title,
             path: Some(path),
+            newline: if text.contains("\r\n") {
+                "CRLF".into()
+            } else {
+                "LF".into()
+            },
             text,
             dirty: false,
+            encoding: "UTF-8".into(),
         })
     }
     pub fn save(&mut self) -> io::Result<()> {
