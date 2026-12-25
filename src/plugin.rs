@@ -178,6 +178,13 @@ printf '{\"ok\":true}'
         fs::write(d.join("broken.json"), "not json").unwrap();
         assert_eq!(r.load_manifests(&d).unwrap(), 0);
         assert_eq!(r.load_manifests(&d).unwrap(), 0);
+        fs::write(
+            d.join("demo.json"),
+            r#"{"name":"demo","version":"2","tools":["format"]}"#,
+        )
+        .unwrap();
+        assert_eq!(r.load_manifests(&d).unwrap(), 0);
+        assert_eq!(r.manifests()[0].version, "2");
         assert_eq!(r.manifests().len(), 1);
         let _ = fs::remove_dir_all(d);
     }
