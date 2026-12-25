@@ -473,9 +473,19 @@ impl eframe::App for RNotepadApp {
                     .show(ui);
                 changed = output.response.changed();
                 if let Some(range) = output.cursor_range {
-                    self.cursor_set = CursorSet::default();
-                    self.cursor_set
-                        .add_selection(range.secondary.ccursor.index, range.primary.ccursor.index);
+                    let multi_click = output.response.clicked()
+                        && ctx.input(|i| i.modifiers.command || i.modifiers.ctrl);
+                    if multi_click {
+                        self.cursor_set.add_cursor(range.primary.ccursor.index);
+                        self.status =
+                            format!("Added mouse cursor at byte {}", range.primary.ccursor.index);
+                    } else {
+                        self.cursor_set = CursorSet::default();
+                        self.cursor_set.add_selection(
+                            range.secondary.ccursor.index,
+                            range.primary.ccursor.index,
+                        );
+                    }
                 }
             });
             if changed {
