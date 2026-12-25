@@ -57,6 +57,10 @@ impl PluginRegistry {
         }
         Ok(loaded)
     }
+    pub fn reload_manifests(&mut self, directory: impl AsRef<Path>) -> io::Result<usize> {
+        self.manifests.clear();
+        self.load_manifests(directory)
+    }
     pub fn execute_manifest(&self, name: &str, tool: &str, args: &Value) -> Result<Value, String> {
         let manifest = self
             .manifests
@@ -201,6 +205,9 @@ printf '{\"ok\":true}'
         assert_eq!(r.load_manifests(&d).unwrap(), 0);
         assert_eq!(r.manifests()[0].version, "2");
         assert_eq!(r.manifests().len(), 1);
+        fs::remove_file(d.join("demo.json")).unwrap();
+        assert_eq!(r.reload_manifests(&d).unwrap(), 0);
+        assert!(r.manifests().is_empty());
         let _ = fs::remove_dir_all(d);
     }
 }
