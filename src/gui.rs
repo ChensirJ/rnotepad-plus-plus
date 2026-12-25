@@ -214,10 +214,26 @@ impl eframe::App for RNotepadApp {
                     }
                 }
                 for manifest in self.plugins.manifests() {
-                    ui.label(format!(
-                        "{} v{} — {}",
-                        manifest.name, manifest.version, manifest.description
-                    ));
+                    ui.horizontal(|ui| {
+                        ui.label(format!(
+                            "{} v{} — {}",
+                            manifest.name, manifest.version, manifest.description
+                        ));
+                        if let Some(tool) = manifest.tools.first() {
+                            if ui.button(format!("Run {tool}")).clicked() {
+                                match self.plugins.execute_manifest(
+                                    &manifest.name,
+                                    tool,
+                                    &serde_json::json!({}),
+                                ) {
+                                    Ok(_) => {
+                                        self.status = format!("Plugin {} executed", manifest.name)
+                                    }
+                                    Err(e) => self.status = e,
+                                }
+                            }
+                        }
+                    });
                 }
             });
         }
