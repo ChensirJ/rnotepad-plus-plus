@@ -85,6 +85,23 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
             Language::Shell => &[
                 "if", "then", "fi", "for", "in", "do", "done", "echo", "export",
             ][..],
+            Language::Sql => &[
+                "SELECT", "FROM", "WHERE", "INSERT", "INTO", "UPDATE", "DELETE", "CREATE", "TABLE",
+                "JOIN", "GROUP", "ORDER", "BY", "AS", "AND", "OR", "NULL",
+            ][..],
+            Language::Html => &[
+                "html", "head", "body", "div", "span", "script", "style", "class", "id",
+            ][..],
+            Language::Css => &[
+                "display",
+                "position",
+                "color",
+                "background",
+                "margin",
+                "padding",
+                "font-size",
+            ][..],
+            Language::Yaml => &["true", "false", "null", "yes", "no"][..],
             _ => KEYWORDS,
         };
         let mut i = 0;
@@ -201,5 +218,13 @@ mod tests {
         assert!(sql.text.contains("comment"));
         let block = layout("/* block comment */", 14.0, true);
         assert!(block.text.contains("block comment"));
+        assert!(super::layout_for(
+            "SELECT id FROM users",
+            14.0,
+            true,
+            crate::language::Language::Sql
+        )
+        .text
+        .contains("SELECT"));
     }
 }

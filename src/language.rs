@@ -10,6 +10,10 @@ pub enum Language {
     Json,
     Markdown,
     Shell,
+    Sql,
+    Html,
+    Css,
+    Yaml,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -27,6 +31,10 @@ impl Language {
             "json" => Self::Json,
             "md" => Self::Markdown,
             "sh" | "bash" => Self::Shell,
+            "sql" => Self::Sql,
+            "html" | "htm" | "xml" => Self::Html,
+            "css" => Self::Css,
+            "yaml" | "yml" => Self::Yaml,
             _ => Self::Plain,
         }
     }
@@ -42,6 +50,10 @@ impl Language {
             Self::Json => "JSON",
             Self::Markdown => "Markdown",
             Self::Shell => "Shell",
+            Self::Sql => "SQL",
+            Self::Html => "HTML/XML",
+            Self::Css => "CSS",
+            Self::Yaml => "YAML",
         }
     }
 }
@@ -59,5 +71,13 @@ mod tests {
             Language::Json
         );
         assert_eq!(Language::from_path(None), Language::Plain);
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("query.sql"))),
+            Language::Sql
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("index.html"))),
+            Language::Html
+        );
     }
 }
