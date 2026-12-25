@@ -348,13 +348,16 @@ impl eframe::App for RNotepadApp {
                 })
             };
             let mut changed = false;
+            let mut clicked_line = None;
             ui.horizontal_top(|ui| {
                 let count = doc.text.lines().count().max(1);
                 egui::ScrollArea::vertical()
                     .id_salt("line-numbers")
                     .show(ui, |ui| {
                         for n in 1..=count {
-                            ui.colored_label(egui::Color32::GRAY, format!("{n:>5}"));
+                            if ui.selectable_label(false, format!("{n:>5}")).clicked() {
+                                clicked_line = Some(n);
+                            }
                         }
                     });
                 let output = egui::TextEdit::multiline(&mut doc.text)
@@ -370,6 +373,16 @@ impl eframe::App for RNotepadApp {
             });
             if changed {
                 doc.dirty = true;
+            }
+            if let Some(line) = clicked_line {
+                let offset = doc
+                    .text
+                    .lines()
+                    .take(line.saturating_sub(1))
+                    .map(|x| x.len() + 1)
+                    .sum();
+                self.cursor_set.add_cursor(offset);
+                self.status = format!("Added mouse cursor on line {line}");
             }
         });
     }
