@@ -313,10 +313,12 @@ impl EditorState {
             return;
         }
         self.save_undo();
+        let mut ranges = selections.to_vec();
+        ranges.sort_unstable_by_key(|r| r.0);
+        ranges.dedup_by(|a, b| a.0 >= b.0 && a.1 <= b.1);
         let doc = self.active_document_mut();
-        selections.sort_unstable_by_key(|r| r.0);
         let mut shift: isize = 0;
-        for (start, end) in selections.iter_mut() {
+        for (start, end) in ranges.iter_mut() {
             let a = (*start as isize + shift).max(0) as usize;
             let b = (*end as isize + shift).max(a as isize) as usize;
             if b <= doc.text.len() {
@@ -429,6 +431,9 @@ mod tests {
         let mut delete = CursorSet::primary(0);
         assert_eq!(e.delete_at_cursors(&mut delete), 1);
         assert_eq!(e.active_document().text, " X go");
+        let mut overlapping = vec![(0, 2), (1, 3)];
+        e.replace_selections(&mut overlapping, "Y");
+        assert_eq!(e.active_document().text, "Ygo");
     }
 
     #[test]
