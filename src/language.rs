@@ -14,6 +14,10 @@ pub enum Language {
     Html,
     Css,
     Yaml,
+    Go,
+    CSharp,
+    Ruby,
+    Php,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -35,6 +39,10 @@ impl Language {
             "html" | "htm" | "xml" => Self::Html,
             "css" => Self::Css,
             "yaml" | "yml" => Self::Yaml,
+            "go" => Self::Go,
+            "cs" => Self::CSharp,
+            "rb" => Self::Ruby,
+            "php" => Self::Php,
             _ => Self::Plain,
         }
     }
@@ -54,6 +62,10 @@ impl Language {
             Self::Html => "HTML/XML",
             Self::Css => "CSS",
             Self::Yaml => "YAML",
+            Self::Go => "Go",
+            Self::CSharp => "C#",
+            Self::Ruby => "Ruby",
+            Self::Php => "PHP",
         }
     }
 }
@@ -71,6 +83,14 @@ mod tests {
             Language::Json
         );
         assert_eq!(Language::from_path(None), Language::Plain);
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("main.go"))),
+            Language::Go
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("app.cs"))),
+            Language::CSharp
+        );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("query.sql"))),
             Language::Sql

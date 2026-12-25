@@ -102,6 +102,69 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "font-size",
             ][..],
             Language::Yaml => &["true", "false", "null", "yes", "no"][..],
+            Language::Go => &[
+                "package",
+                "import",
+                "func",
+                "type",
+                "struct",
+                "interface",
+                "go",
+                "defer",
+                "chan",
+                "range",
+                "map",
+                "nil",
+                "true",
+                "false",
+            ][..],
+            Language::CSharp => &[
+                "namespace",
+                "using",
+                "class",
+                "interface",
+                "public",
+                "private",
+                "protected",
+                "static",
+                "void",
+                "string",
+                "int",
+                "async",
+                "await",
+                "new",
+                "null",
+            ][..],
+            Language::Ruby => &[
+                "def",
+                "class",
+                "module",
+                "require",
+                "attr_reader",
+                "attr_accessor",
+                "do",
+                "end",
+                "if",
+                "unless",
+                "nil",
+                "true",
+                "false",
+            ][..],
+            Language::Php => &[
+                "function",
+                "class",
+                "namespace",
+                "use",
+                "public",
+                "private",
+                "protected",
+                "echo",
+                "return",
+                "new",
+                "null",
+                "true",
+                "false",
+            ][..],
             _ => KEYWORDS,
         };
         let mut i = 0;
@@ -218,6 +281,11 @@ mod tests {
         assert!(sql.text.contains("comment"));
         let block = layout("/* block comment */", 14.0, true);
         assert!(block.text.contains("block comment"));
+        assert!(
+            super::layout_for("func main() {}", 14.0, true, crate::language::Language::Go)
+                .text
+                .contains("func")
+        );
         assert!(super::layout_for(
             "SELECT id FROM users",
             14.0,
