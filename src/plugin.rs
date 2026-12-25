@@ -63,6 +63,9 @@ impl PluginRegistry {
             .iter()
             .find(|m| m.name == name)
             .ok_or_else(|| format!("plugin not found: {name}"))?;
+        if !manifest.tools.iter().any(|candidate| candidate == tool) {
+            return Err(format!("tool not found in plugin {name}: {tool}"));
+        }
         let command = manifest
             .command
             .as_ref()
@@ -160,6 +163,9 @@ printf '{\"ok\":true}'
                 .unwrap()["ok"],
             true
         );
+        assert!(r
+            .execute_manifest("demo", "missing", &serde_json::json!({}))
+            .is_err());
         let _ = fs::remove_dir_all(d);
     }
 
