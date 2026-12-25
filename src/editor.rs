@@ -82,6 +82,31 @@ impl Document {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CursorSet {
+    pub positions: Vec<(usize, usize)>,
+}
+impl CursorSet {
+    pub fn primary(position: usize) -> Self {
+        Self {
+            positions: vec![(position, position)],
+        }
+    }
+    pub fn add_cursor(&mut self, position: usize) {
+        self.positions.push((position, position));
+        self.positions.sort_unstable();
+        self.positions.dedup();
+    }
+    pub fn add_selection(&mut self, start: usize, end: usize) {
+        self.positions.push((start.min(end), start.max(end)));
+        self.positions.sort_unstable();
+        self.positions.dedup();
+    }
+    pub fn ranges(&self) -> &[(usize, usize)] {
+        &self.positions
+    }
+}
+
 #[derive(Default)]
 pub struct EditorState {
     pub documents: Vec<Document>,
@@ -306,6 +331,10 @@ mod tests {
         assert_eq!(e.find_all("go", true, true), vec![1, 5, 8]);
         let mut selections = vec![(0, 3), (4, 7)];
         assert_eq!(e.line_range_offsets(1, 1), (0, 10));
+        let mut cursors = CursorSet::primary(2);
+        cursors.add_cursor(5);
+        cursors.add_selection(8, 6);
+        assert_eq!(cursors.ranges(), &[(2, 2), (5, 5), (6, 8)]);
         e.replace_selections(&mut selections, "X");
         assert_eq!(e.active_document().text, "X X go");
     }
