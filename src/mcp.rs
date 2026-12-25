@@ -87,13 +87,16 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                     if haystack.match_indices(&needle).any(|(i, _)| {
                         !whole_word
                             || ((i == 0
-                                || !haystack[..i].chars().next_back().unwrap().is_alphanumeric())
+                                || (!haystack[..i].chars().next_back().unwrap().is_alphanumeric()
+                                    && haystack[..i].chars().next_back().unwrap() != '_'))
                                 && (i + needle.len() == haystack.len()
-                                    || !haystack[i + needle.len()..]
+                                    || (!haystack[i + needle.len()..]
                                         .chars()
                                         .next()
                                         .unwrap()
-                                        .is_alphanumeric()))
+                                        .is_alphanumeric()
+                                        && haystack[i + needle.len()..].chars().next().unwrap()
+                                            != '_')))
                     }) {
                         matches.push(json!({"line": line, "text": text}));
                     }
@@ -160,7 +163,9 @@ mod tests {
     #[test]
     fn search_tool_returns_matching_lines() {
         let path = std::env::temp_dir().join(format!("rnp_mcp_{}.txt", std::process::id()));
-        fs::write(&path, "Rust rust runner\nother\n").unwrap();
+        fs::write(&path, "Rust rust runner\nrust_value\nother\n").unwrap();
+        let result = call_tool("search_file", &serde_json::json!({"path": path, "query": "rust", "case_sensitive": false, "whole_word": true})).unwrap();
+        assert_eq!(result["matches"].as_array().unwrap().len(), 1);
         let result = call_tool("search_file", &serde_json::json!({"path": path, "query": "rust", "case_sensitive": false, "whole_word": true})).unwrap();
         assert_eq!(result["matches"].as_array().unwrap().len(), 1);
         let _ = fs::remove_file(path);
