@@ -1,0 +1,15 @@
+[package]
+name = "rnotepad"
+version = "0.1.0"
+edition = "2021"
+description = "Memory-efficient line access for very large text files"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/ChensirJ/rnotepad"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "rnotepad"
+path = "src/main.rs"
