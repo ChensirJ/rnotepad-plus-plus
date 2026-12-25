@@ -169,6 +169,8 @@ printf '{\"ok\":true}'
         let mut r = PluginRegistry::new();
         assert_eq!(r.load_manifests(&d).unwrap(), 1);
         assert_eq!(r.manifests()[0].name, "demo");
+        fs::write(d.join("broken.json"), "not json").unwrap();
+        assert_eq!(r.load_manifests(&d).unwrap(), 1);
         let _ = fs::remove_dir_all(d);
     }
 }
