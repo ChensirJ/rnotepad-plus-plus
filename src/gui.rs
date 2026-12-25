@@ -138,9 +138,11 @@ impl eframe::App for RNotepadApp {
         });
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let doc = self.state.active_document();
+            let language = Language::from_path(doc.path.as_deref()).name();
             ui.label(format!(
-                "{} | {} | {} bytes | {} lines",
+                "{} | {} | {} | {} bytes | {} lines",
                 self.status,
+                language,
                 doc.encoding,
                 doc.text.len(),
                 doc.text.lines().count()
