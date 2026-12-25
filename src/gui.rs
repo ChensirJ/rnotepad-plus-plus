@@ -61,6 +61,35 @@ impl eframe::App for RNotepadApp {
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) {
             ctx.memory_mut(|m| m.request_focus(egui::Id::new("find")));
         }
+        if ctx.input(|i| {
+            i.modifiers.command && i.modifiers.alt && i.key_pressed(egui::Key::ArrowDown)
+        }) {
+            let next = self
+                .cursor_lines
+                .split(',')
+                .filter_map(|v| v.trim().parse::<usize>().ok())
+                .max()
+                .unwrap_or(1)
+                + 1;
+            if !self.cursor_lines.is_empty() {
+                self.cursor_lines.push(',');
+            }
+            self.cursor_lines.push_str(&next.to_string());
+            self.status = format!("Added cursor at line {next}");
+        }
+        if ctx
+            .input(|i| i.modifiers.command && i.modifiers.alt && i.key_pressed(egui::Key::ArrowUp))
+        {
+            let mut lines: Vec<_> = self
+                .cursor_lines
+                .split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .collect();
+            lines.pop();
+            self.cursor_lines = lines.join(",");
+            self.status = "Removed last cursor".into();
+        }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
