@@ -69,7 +69,11 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
                 i = end;
                 continue;
             }
-            if rest.starts_with("//") || rest.starts_with('#') {
+            if rest.starts_with("//")
+                || rest.starts_with('#')
+                || rest.starts_with("--")
+                || rest.starts_with("<!--")
+            {
                 job.append(
                     rest,
                     0.0,
@@ -158,6 +162,8 @@ mod tests {
         assert!(json.text.contains("enabled"));
         let operators = layout("fn main() { let x = 1; }", 14.0, true);
         assert!(operators.text.contains("="));
+        let sql = layout("SELECT * FROM users -- comment", 14.0, true);
+        assert!(sql.text.contains("comment"));
         let block = layout("/* block comment */", 14.0, true);
         assert!(block.text.contains("block comment"));
     }
