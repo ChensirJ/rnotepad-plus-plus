@@ -1,3 +1,4 @@
+use crate::language::Language;
 use eframe::egui::{
     text::{LayoutJob, TextFormat},
     Color32, FontId,
@@ -33,6 +34,9 @@ const KEYWORDS: &[&str] = &[
     "extends",
 ];
 pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
+    layout_for(text, font_size, dark, Language::Plain)
+}
+pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) -> LayoutJob {
     let mut job = LayoutJob::default();
     let normal = if dark {
         Color32::LIGHT_GRAY
@@ -52,6 +56,14 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
                 },
             );
         }
+        let keywords = match language {
+            Language::Python => &["def", "class", "import", "from", "None", "True", "False"][..],
+            Language::JavaScript | Language::TypeScript => &[
+                "function", "const", "let", "var", "class", "import", "export", "async", "await",
+            ][..],
+            Language::Json => &["true", "false", "null"][..],
+            _ => KEYWORDS,
+        };
         let mut i = 0;
         while i < line.len() {
             let rest = &line[i..];
@@ -109,7 +121,7 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
                     .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
                     .unwrap_or(rest.len());
                 let word = &line[i..end];
-                let color = if KEYWORDS.contains(&word) {
+                let color = if keywords.contains(&word) {
                     Color32::from_rgb(130, 180, 255)
                 } else if word.chars().all(|c| c.is_ascii_digit()) {
                     Color32::from_rgb(220, 180, 120)

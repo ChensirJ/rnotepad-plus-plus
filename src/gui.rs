@@ -340,9 +340,12 @@ impl eframe::App for RNotepadApp {
             });
             let font_size = self.config.font_size;
             let dark = self.config.theme == "dark";
+            let language = Language::from_path(self.state.active_document().path.as_deref());
             let doc = self.state.active_document_mut();
             let mut layouter = move |ui: &egui::Ui, text: &str, _wrap_width: f32| {
-                ui.fonts(|fonts| fonts.layout_job(highlighter::layout(text, font_size, dark)))
+                ui.fonts(|fonts| {
+                    fonts.layout_job(highlighter::layout_for(text, font_size, dark, language))
+                })
             };
             let mut changed = false;
             ui.horizontal_top(|ui| {
