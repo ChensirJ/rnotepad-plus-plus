@@ -294,14 +294,41 @@ impl EditorState {
     }
 
     pub fn delete_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
         let mut ranges: Vec<(usize, usize)> = cursors
             .positions
             .iter()
             .map(|(a, b)| {
-                let p = (*a).min(*b);
-                (p, (p + 1).min(self.active_document().text.len()))
+                if a != b {
+                    ((*a).min(*b), (*a).max(*b))
+                } else {
+                    let end = (*a).min(text.len());
+                    let width = text[end..].chars().next().map_or(0, char::len_utf8);
+                    (end, (end + width).min(text.len()))
+                }
             })
             .collect();
+        let count = ranges.iter().filter(|(a, b)| b > a).count();
+        self.replace_selections(&mut ranges, "");
+        cursors.positions = ranges.into_iter().map(|(a, _)| (a, a)).collect();
+        count
+    }
+
+    pub fn backspace_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut ranges = Vec::new();
+        for (anchor, position) in &cursors.positions {
+            if anchor != position {
+                ranges.push(((*anchor).min(*position), (*anchor).max(*position)));
+            } else {
+                let end = (*position).min(text.len());
+                let start = text[..end]
+                    .char_indices()
+                    .next_back()
+                    .map_or(end, |(i, _)| i);
+                ranges.push((start, end));
+            }
+        }
         let count = ranges.iter().filter(|(a, b)| b > a).count();
         self.replace_selections(&mut ranges, "");
         cursors.positions = ranges.into_iter().map(|(a, _)| (a, a)).collect();
@@ -434,6 +461,9 @@ mod tests {
         let mut overlapping = vec![(0, 2), (1, 3)];
         e.replace_selections(&mut overlapping, "Y");
         assert_eq!(e.active_document().text, "Ygo");
+        let mut backspace = CursorSet::primary(1);
+        assert_eq!(e.backspace_at_cursors(&mut backspace), 1);
+        assert_eq!(e.active_document().text, "go");
     }
 
     #[test]
