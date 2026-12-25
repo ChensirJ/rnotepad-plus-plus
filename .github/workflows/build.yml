@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           mkdir package
-          cp target/${{ matrix.target }}/release/rnotepad++ package/
+          cp target/${{ matrix.target }}/release/rnotepad-plus-plus package/
           cp README.md LICENSE package/ 2>/dev/null || true
           tar -czf ${{ matrix.archive }} -C package .
       - name: Package Windows
@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item package -ItemType Directory
-          Copy-Item target/${{ matrix.target }}/release/rnotepad++.exe package/
+          Copy-Item target/${{ matrix.target }}/release/rnotepad-plus-plus.exe package/
           Copy-Item README.md package/
           Compress-Archive -Path package/* -DestinationPath ${{ matrix.archive }}
       - uses: actions/upload-artifact@v4
