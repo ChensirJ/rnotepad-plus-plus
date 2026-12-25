@@ -81,7 +81,8 @@ pub fn serve() -> io::Result<()> {
                         id,
                         json!({"tools":[
                             {"name":"read_line","description":"Read one zero-based line from a large file","inputSchema":{"type":"object","required":["path","line"],"properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":0}}}},
-                            {"name":"file_stats","description":"Return byte and line counts without loading the file","inputSchema":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}}
+                            {"name":"file_stats","description":"Return byte and line counts without loading the file","inputSchema":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}},
+                        {"name":"search_file","description":"Find matching lines in a large file","inputSchema":{"type":"object","required":["path","query"],"properties":{"path":{"type":"string"},"query":{"type":"string"}}}}
                         ]}),
                     ),
                     "tools/call" => match (

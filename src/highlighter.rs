@@ -26,15 +26,66 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
                 },
             );
         }
-        let mut start = 0;
-        for (i, word) in line.char_indices() {
-            if !(word.is_ascii_alphanumeric() || word == '_') {
+        let mut i = 0;
+        while i < line.len() {
+            let rest = &line[i..];
+            if rest.starts_with("//") || rest.starts_with('#') {
+                job.append(
+                    rest,
+                    0.0,
+                    TextFormat {
+                        font_id: font.clone(),
+                        color: Color32::from_rgb(120, 170, 120),
+                        ..Default::default()
+                    },
+                );
+                break;
+            }
+            let ch = rest.chars().next().unwrap();
+            if ch == '"' || ch == '\'' {
+                let quote = ch;
+                let end = rest[1..]
+                    .find(quote)
+                    .map(|n| i + n + 2)
+                    .unwrap_or(line.len());
+                job.append(
+                    &line[i..end],
+                    0.0,
+                    TextFormat {
+                        font_id: font.clone(),
+                        color: Color32::from_rgb(220, 170, 120),
+                        ..Default::default()
+                    },
+                );
+                i = end;
                 continue;
             }
-            let end = i + word.len_utf8();
-            if start < i {
+            if ch.is_ascii_alphanumeric() || ch == '_' {
+                let end = i + rest
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(rest.len());
+                let word = &line[i..end];
+                let color = if KEYWORDS.contains(&word) {
+                    Color32::from_rgb(130, 180, 255)
+                } else if word.chars().all(|c| c.is_ascii_digit()) {
+                    Color32::from_rgb(220, 180, 120)
+                } else {
+                    normal
+                };
                 job.append(
-                    &line[start..i],
+                    word,
+                    0.0,
+                    TextFormat {
+                        font_id: font.clone(),
+                        color,
+                        ..Default::default()
+                    },
+                );
+                i = end;
+            } else {
+                let end = i + ch.len_utf8();
+                job.append(
+                    &line[i..end],
                     0.0,
                     TextFormat {
                         font_id: font.clone(),
@@ -42,35 +93,8 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
                         ..Default::default()
                     },
                 );
+                i = end;
             }
-            let color = if KEYWORDS.contains(&&line[i..end]) {
-                Color32::from_rgb(130, 180, 255)
-            } else if line[i..end].chars().all(|c| c.is_ascii_digit()) {
-                Color32::from_rgb(220, 180, 120)
-            } else {
-                normal
-            };
-            job.append(
-                &line[i..end],
-                0.0,
-                TextFormat {
-                    font_id: font.clone(),
-                    color,
-                    ..Default::default()
-                },
-            );
-            start = end;
-        }
-        if start < line.len() {
-            job.append(
-                &line[start..],
-                0.0,
-                TextFormat {
-                    font_id: font.clone(),
-                    color: normal,
-                    ..Default::default()
-                },
-            );
         }
     }
     job
