@@ -124,12 +124,17 @@ pub fn layout(text: &str, font_size: f32, dark: bool) -> LayoutJob {
                 i = end;
             } else {
                 let end = i + ch.len_utf8();
+                let color = if "{}[]():;,=+-*/<>!&|".contains(ch) {
+                    Color32::from_rgb(190, 150, 220)
+                } else {
+                    normal
+                };
                 job.append(
                     &line[i..end],
                     0.0,
                     TextFormat {
                         font_id: font.clone(),
-                        color: normal,
+                        color,
                         ..Default::default()
                     },
                 );
@@ -151,6 +156,8 @@ mod tests {
         assert!(job.text.contains("ok"));
         let json = layout("{\"enabled\": true, \"count\": 42}", 14.0, true);
         assert!(json.text.contains("enabled"));
+        let operators = layout("fn main() { let x = 1; }", 14.0, true);
+        assert!(operators.text.contains("="));
         let block = layout("/* block comment */", 14.0, true);
         assert!(block.text.contains("block comment"));
     }
