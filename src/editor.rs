@@ -55,18 +55,18 @@ impl Document {
             .path
             .as_ref()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "document has no path"))?;
-        let encoded = if self.encoding == "Windows-1252" {
-            WINDOWS_1252.encode(&self.text).0.into_owned()
-        } else {
-            self.text.as_bytes().to_vec()
-        };
-        let output_text = String::from_utf8_lossy(&encoded);
+        let normalized = self.text.replace("\r\n", "\n");
         let output = if self.newline == "CRLF" {
-            self.text.replace("\r\n", "\n").replace("\n", "\r\n")
+            normalized.replace("\n", "\r\n")
         } else {
-            self.text.replace("\r\n", "\n")
+            normalized
         };
-        fs::write(path, output.as_bytes())?;
+        let bytes = if self.encoding == "Windows-1252" {
+            WINDOWS_1252.encode(&output).0.into_owned()
+        } else {
+            output.into_bytes()
+        };
+        fs::write(path, bytes)?;
         self.dirty = false;
         Ok(())
     }
