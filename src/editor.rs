@@ -190,6 +190,22 @@ impl EditorState {
     pub fn set_encoding(&mut self, encoding: &str) {
         self.active_document_mut().encoding = encoding.to_string();
     }
+    pub fn line_range_offsets(&self, start_line: usize, end_line: usize) -> (usize, usize) {
+        let text = &self.active_document().text;
+        let start = text
+            .lines()
+            .take(start_line.saturating_sub(1))
+            .map(|line| line.len() + 1)
+            .sum();
+        let end = text
+            .lines()
+            .take(end_line)
+            .map(|line| line.len() + 1)
+            .sum::<usize>()
+            .min(text.len());
+        (start, end)
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;
@@ -289,6 +305,7 @@ mod tests {
         assert_eq!(e.active_document().text, "!go !go go");
         assert_eq!(e.find_all("go", true, true), vec![1, 5, 8]);
         let mut selections = vec![(0, 3), (4, 7)];
+        assert_eq!(e.line_range_offsets(1, 1), (0, 10));
         e.replace_selections(&mut selections, "X");
         assert_eq!(e.active_document().text, "X X go");
     }
