@@ -171,11 +171,22 @@ impl CursorSet {
                     .find(|(_, ch)| ch.is_alphanumeric() || *ch == '_')
                     .map_or(rest[skip..].len(), |(i, _)| i)
             } else {
-                text[..pos]
-                    .char_indices()
-                    .rev()
-                    .find(|(_, ch)| ch.is_alphanumeric() || *ch == '_')
-                    .map_or(0, |(i, _)| i)
+                let mut target = pos;
+                while target > 0 {
+                    let (index, ch) = text[..target].char_indices().next_back().unwrap();
+                    if ch.is_alphanumeric() || ch == '_' {
+                        break;
+                    }
+                    target = index;
+                }
+                while target > 0 {
+                    let (index, ch) = text[..target].char_indices().next_back().unwrap();
+                    if !ch.is_alphanumeric() && ch != '_' {
+                        break;
+                    }
+                    target = index;
+                }
+                target
             };
             if extend {
                 *position = target;
