@@ -11,6 +11,8 @@ pub struct RNotepadApp {
     config: Config,
     status: String,
     show_settings: bool,
+    cursor_lines: String,
+    cursor_insert: String,
 }
 impl RNotepadApp {
     fn with_path(path: Option<std::path::PathBuf>) -> Self {
@@ -31,6 +33,8 @@ impl Default for RNotepadApp {
             config: Config::load(),
             status: String::from("Ready"),
             show_settings: false,
+            cursor_lines: String::new(),
+            cursor_insert: String::new(),
         }
     }
 }
@@ -156,11 +160,24 @@ impl eframe::App for RNotepadApp {
             let mut layouter = move |ui: &egui::Ui, text: &str, _wrap_width: f32| {
                 ui.fonts(|fonts| fonts.layout_job(highlighter::layout(text, font_size, dark)))
             };
-            let response = egui::TextEdit::multiline(&mut doc.text)
-                .desired_rows(40)
-                .layouter(&mut layouter)
-                .show(ui);
-            if response.response.changed() {
+            let mut changed = false;
+            ui.horizontal_top(|ui| {
+                let count = doc.text.lines().count().max(1);
+                egui::ScrollArea::vertical()
+                    .id_salt("line-numbers")
+                    .show(ui, |ui| {
+                        for n in 1..=count {
+                            ui.colored_label(egui::Color32::GRAY, format!("{n:>5}"));
+                        }
+                    });
+                changed = egui::TextEdit::multiline(&mut doc.text)
+                    .desired_rows(40)
+                    .layouter(&mut layouter)
+                    .show(ui)
+                    .response
+                    .changed();
+            });
+            if changed {
                 doc.dirty = true;
             }
         });
