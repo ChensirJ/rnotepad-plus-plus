@@ -1,6 +1,7 @@
 use crate::config::Config;
 use crate::editor::EditorState;
 use crate::highlighter;
+use crate::plugin::PluginRegistry;
 use eframe::egui;
 
 pub struct RNotepadApp {
@@ -14,6 +15,8 @@ pub struct RNotepadApp {
     cursor_lines: String,
     cursor_insert: String,
     page: usize,
+    plugins: PluginRegistry,
+    show_plugins: bool,
 }
 impl RNotepadApp {
     fn with_path(path: Option<std::path::PathBuf>) -> Self {
@@ -37,6 +40,8 @@ impl Default for RNotepadApp {
             cursor_lines: String::new(),
             cursor_insert: String::new(),
             page: 0,
+            plugins: PluginRegistry::new(),
+            show_plugins: false,
         }
     }
 }
@@ -78,6 +83,9 @@ impl eframe::App for RNotepadApp {
                 }
                 if ui.button("Settings").clicked() {
                     self.show_settings = !self.show_settings;
+                }
+                if ui.button("Plugins").clicked() {
+                    self.show_plugins = !self.show_plugins;
                 }
                 ui.label("Cursors:");
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
@@ -137,6 +145,27 @@ impl eframe::App for RNotepadApp {
                 doc.text.lines().count()
             ));
         });
+        if self.show_plugins {
+            egui::Window::new("Plugin manager").show(ctx, |ui| {
+                if ui.button("Scan ~/.rnotepad-plus-plus/plugins").clicked() {
+                    if let Some(home) = std::env::var_os("HOME") {
+                        let count = self
+                            .plugins
+                            .load_manifests(
+                                std::path::PathBuf::from(home).join(".rnotepad-plus-plus/plugins"),
+                            )
+                            .unwrap_or(0);
+                        self.status = format!("Loaded {count} plugin manifest(s)");
+                    }
+                }
+                for manifest in self.plugins.manifests() {
+                    ui.label(format!(
+                        "{} v{} — {}",
+                        manifest.name, manifest.version, manifest.description
+                    ));
+                }
+            });
+        }
         if self.show_settings {
             egui::Window::new("Settings").show(ctx, |ui| {
                 ui.add(egui::Slider::new(&mut self.config.font_size, 8.0..=32.0).text("Font size"));
