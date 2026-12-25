@@ -8,6 +8,7 @@ pub struct Config {
     pub font_size: f32,
     pub theme: String,
     pub tab_width: usize,
+    pub word_wrap: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -15,6 +16,7 @@ impl Default for Config {
             font_size: 14.0,
             theme: "dark".into(),
             tab_width: 4,
+            word_wrap: false,
         }
     }
 }

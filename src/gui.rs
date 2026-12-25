@@ -7,6 +7,7 @@ pub struct RNotepadApp {
     state: EditorState,
     search: String,
     replacement: String,
+    case_sensitive: bool,
     config: Config,
     status: String,
 }
@@ -16,6 +17,7 @@ impl Default for RNotepadApp {
             state: EditorState::new(),
             search: String::new(),
             replacement: String::new(),
+            case_sensitive: false,
             config: Config::load(),
             status: String::from("Ready"),
         }
@@ -62,8 +64,14 @@ impl eframe::App for RNotepadApp {
                 ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new("find")));
                 ui.label("Replace:");
                 ui.text_edit_singleline(&mut self.replacement);
+                ui.checkbox(&mut self.case_sensitive, "Case");
                 if ui.button("Replace all").clicked() {
-                    let count = self.state.replace_all(&self.search, &self.replacement);
+                    let count = if self.case_sensitive {
+                        self.state.replace_all(&self.search, &self.replacement)
+                    } else {
+                        self.state
+                            .replace_all_insensitive(&self.search, &self.replacement)
+                    };
                     self.status = format!("Replaced {count} match(es)");
                 }
                 if ui.button("Find next").clicked() {

@@ -24,7 +24,13 @@ impl Document {
     }
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let path = path.as_ref().to_path_buf();
-        let text = fs::read_to_string(&path)?;
+        let bytes = fs::read(&path)?;
+        let encoding = if std::str::from_utf8(&bytes).is_ok() {
+            "UTF-8"
+        } else {
+            "Windows-1252 (lossy)"
+        };
+        let text = String::from_utf8_lossy(&bytes).into_owned();
         let title = path
             .file_name()
             .and_then(|x| x.to_str())
@@ -40,7 +46,7 @@ impl Document {
             },
             text,
             dirty: false,
-            encoding: "UTF-8".into(),
+            encoding: encoding.into(),
         })
     }
     pub fn save(&mut self) -> io::Result<()> {
@@ -48,7 +54,12 @@ impl Document {
             .path
             .as_ref()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "document has no path"))?;
-        fs::write(path, &self.text)?;
+        let output = if self.newline == "CRLF" {
+            self.text.replace("\r\n", "\n").replace("\n", "\r\n")
+        } else {
+            self.text.replace("\r\n", "\n")
+        };
+        fs::write(path, output.as_bytes())?;
         self.dirty = false;
         Ok(())
     }
@@ -137,6 +148,30 @@ impl EditorState {
             self.save_undo();
             let doc = self.active_document_mut();
             doc.text = doc.text.replace(query, replacement);
+            doc.dirty = true;
+        }
+        count
+    }
+
+    pub fn replace_all_insensitive(&mut self, query: &str, replacement: &str) -> usize {
+        if query.is_empty() {
+            return 0;
+        }
+        let lower = self.active_document().text.to_lowercase();
+        let needle = query.to_lowercase();
+        let count = lower.matches(&needle).count();
+        if count > 0 {
+            self.save_undo();
+            let doc = self.active_document_mut();
+            let mut out = String::with_capacity(doc.text.len());
+            let mut cursor = 0;
+            for (index, _) in lower.match_indices(&needle) {
+                out.push_str(&doc.text[cursor..index]);
+                out.push_str(replacement);
+                cursor = index + query.len();
+            }
+            out.push_str(&doc.text[cursor..]);
+            doc.text = out;
             doc.dirty = true;
         }
         count
