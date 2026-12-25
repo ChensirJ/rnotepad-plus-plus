@@ -58,6 +58,21 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         "file_stats" => Ok(
             json!({"path": path, "bytes": file.byte_len(), "lines": file.line_count(), "checkpoints": file.checkpoint_count()}),
         ),
+        "search_file" => {
+            let query = args
+                .get("query")
+                .and_then(Value::as_str)
+                .ok_or("query is required")?;
+            let mut matches = Vec::new();
+            for line in 0..file.line_count() {
+                if let Some(text) = file.read_line(line).map_err(|e| e.to_string())? {
+                    if text.contains(query) {
+                        matches.push(json!({"line": line, "text": text}));
+                    }
+                }
+            }
+            Ok(json!({"path": path, "query": query, "matches": matches}))
+        }
         _ => Err(format!("unknown tool: {name}")),
     }
 }
