@@ -138,6 +138,10 @@ impl eframe::App for RNotepadApp {
             if ctx.input(|i| i.key_pressed(egui::Key::I)) {
                 self.vim_insert = true;
             }
+            if ctx.input(|i| i.key_pressed(egui::Key::X)) {
+                let count = self.state.delete_at_cursors(&mut self.cursor_set);
+                self.status = format!("Deleted {count} character(s)");
+            }
         }
         if keymap == "emacs" {
             for (key, delta) in [(egui::Key::F, 1isize), (egui::Key::B, -1)] {

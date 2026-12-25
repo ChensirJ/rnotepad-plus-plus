@@ -275,6 +275,21 @@ impl EditorState {
         (start, end)
     }
 
+    pub fn delete_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let mut ranges: Vec<(usize, usize)> = cursors
+            .positions
+            .iter()
+            .map(|(a, b)| {
+                let p = (*a).min(*b);
+                (p, (p + 1).min(self.active_document().text.len()))
+            })
+            .collect();
+        let count = ranges.iter().filter(|(a, b)| b > a).count();
+        self.replace_selections(&mut ranges, "");
+        cursors.positions = ranges.into_iter().map(|(a, _)| (a, a)).collect();
+        count
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;
@@ -388,7 +403,9 @@ mod tests {
         cursors.extend_to(1, 9);
         assert_eq!(cursors.ranges(), &[(4, 4), (7, 9), (10, 10)]);
         e.replace_selections(&mut selections, "X");
-        assert_eq!(e.active_document().text, "X X go");
+        let mut delete = CursorSet::primary(0);
+        assert_eq!(e.delete_at_cursors(&mut delete), 1);
+        assert_eq!(e.active_document().text, " X go");
     }
 
     #[test]
