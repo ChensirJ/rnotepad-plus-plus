@@ -415,6 +415,11 @@ mod tests {
         let mut vertical = CursorSet::primary(2);
         vertical.move_vertical("abc\ndef\nghi", 1, false);
         assert_eq!(vertical.ranges()[0], (6, 6));
+        let mut boundary = CursorSet::primary(5);
+        boundary.move_line_boundary("abc\ndef\nghi", false, false);
+        assert_eq!(boundary.ranges()[0], (4, 4));
+        boundary.move_line_boundary("abc\ndef\nghi", true, false);
+        assert_eq!(boundary.ranges()[0], (7, 7));
         cursors.move_horizontal(2, 12, false);
         assert_eq!(cursors.ranges()[0], (4, 4));
         cursors.collapse_to(0, 4);
