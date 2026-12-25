@@ -22,7 +22,8 @@ fn run() -> Result<(), String> {
     let first = args.next();
     if first.as_deref() == Some("--gui") {
         #[cfg(feature = "gui")]
-        return rnotepad_plus_plus::gui::run().map_err(|e| e.to_string());
+        return rnotepad_plus_plus::gui::run(args.next().map(std::path::PathBuf::from))
+            .map_err(|e| e.to_string());
         #[cfg(not(feature = "gui"))]
         return Err("GUI support is disabled; rebuild with --features gui".into());
     }

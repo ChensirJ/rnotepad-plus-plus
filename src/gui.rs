@@ -12,6 +12,15 @@ pub struct RNotepadApp {
     status: String,
     show_settings: bool,
 }
+impl RNotepadApp {
+    fn with_path(path: Option<std::path::PathBuf>) -> Self {
+        let mut app = Self::default();
+        if let Some(path) = path {
+            let _ = app.state.open_document(path);
+        }
+        app
+    }
+}
 impl Default for RNotepadApp {
     fn default() -> Self {
         Self {
@@ -150,10 +159,10 @@ impl eframe::App for RNotepadApp {
         let _ = self.config.save();
     }
 }
-pub fn run() -> eframe::Result {
+pub fn run(path: Option<std::path::PathBuf>) -> eframe::Result {
     eframe::run_native(
         "rnotepad++",
         eframe::NativeOptions::default(),
-        Box::new(|_| Ok(Box::<RNotepadApp>::default())),
+        Box::new(|_| Ok(Box::new(RNotepadApp::with_path(path)))),
     )
 }
