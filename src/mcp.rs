@@ -152,3 +152,17 @@ pub fn serve() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::call_tool;
+    use std::fs;
+    #[test]
+    fn search_tool_returns_matching_lines() {
+        let path = std::env::temp_dir().join(format!("rnp_mcp_{}.txt", std::process::id()));
+        fs::write(&path, "Rust rust runner\nother\n").unwrap();
+        let result = call_tool("search_file", &serde_json::json!({"path": path, "query": "rust", "case_sensitive": false, "whole_word": true})).unwrap();
+        assert_eq!(result["matches"].as_array().unwrap().len(), 1);
+        let _ = fs::remove_file(path);
+    }
+}
