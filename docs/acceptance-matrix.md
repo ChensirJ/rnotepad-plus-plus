@@ -14,6 +14,7 @@ This matrix tracks the Notepad++-style workflows currently covered by the Rust i
 | Large files | Sparse line index and sampled reads | `cargo bench --bench large_file` | Covered |
 | Configuration | Theme, font, tab width, word wrap and keymap persistence | `src/config.rs`, config test | Covered |
 | MCP | Read lines, search and atomic replacement | `src/mcp.rs`, MCP tests | Covered |
+| MCP E2E | JSON-RPC stdio tool discovery and file read | `tests/mcp_workflow.rs` | Covered |
 | End-to-end | Open, fold detection, macro replay, HTML export and save round-trip | `tests/e2e_workflow.rs` | Covered |
 | CLI | Line reads and sparse-file statistics | `tests/cli_workflow.rs`, cross-platform CI | Covered |
 | Printing | Platform printer command availability smoke check | `.github/workflows/build.yml` | Covered |
