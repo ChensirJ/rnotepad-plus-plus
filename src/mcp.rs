@@ -72,14 +72,39 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
             .and_then(Value::as_u64)
             .unwrap_or(10_000)
             .clamp(1, 100_000) as usize;
+        let whole_word = args
+            .get("whole_word")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let count = text.match_indices(old).count();
+        let matches: Vec<(usize, usize)> = text
+            .match_indices(old)
+            .filter(|(start, _)| {
+                !whole_word
+                    || (text[..*start]
+                        .chars()
+                        .next_back()
+                        .map_or(true, |ch| !ch.is_alphanumeric() && ch != '_'))
+            })
+            .filter(|(start, _)| {
+                !whole_word
+                    || (text[*start + old.len()..]
+                        .chars()
+                        .next()
+                        .map_or(true, |ch| !ch.is_alphanumeric() && ch != '_'))
+            })
+            .map(|(start, _)| (start, start + old.len()))
+            .collect();
+        let count = matches.len();
         if count > max {
             return Err(format!(
                 "replacement count exceeds max_replacements ({max})"
             ));
         }
-        let updated = text.replace(old, new);
+        let mut updated = text;
+        for (start, end) in matches.into_iter().rev() {
+            updated.replace_range(start..end, new);
+        }
         let temporary = format!("{path}.rnotepad.tmp");
         fs::write(&temporary, updated).map_err(|e| e.to_string())?;
         if let Err(error) = replace_path(&temporary, path) {
@@ -219,7 +244,7 @@ pub fn serve() -> io::Result<()> {
                             {"name":"read_lines","description":"Read a bounded zero-based line range from a large file","inputSchema":{"type":"object","required":["path","start"],"properties":{"path":{"type":"string"},"start":{"type":"integer","minimum":0},"end":{"type":"integer","minimum":0,"maximum":1000}}}},
                             {"name":"file_stats","description":"Return byte and line counts without loading the file","inputSchema":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}},
                          {"name":"search_file","description":"Find matching lines in a large file","inputSchema":{"type":"object","required":["path","query"],"properties":{"path":{"type":"string"},"query":{"type":"string"},"case_sensitive":{"type":"boolean","default":true},"whole_word":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}}}},
-                         {"name":"replace_file","description":"Atomically replace exact UTF-8 text in a file","inputSchema":{"type":"object","required":["path","old","new"],"properties":{"path":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"},"max_replacements":{"type":"integer","minimum":1,"maximum":100000,"default":10000}}}}
+                         {"name":"replace_file","description":"Atomically replace exact UTF-8 text in a file","inputSchema":{"type":"object","required":["path","old","new"],"properties":{"path":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"},"whole_word":{"type":"boolean","default":false},"max_replacements":{"type":"integer","minimum":1,"maximum":100000,"default":10000}}}}
                         ]}),
                     ),
                     "tools/call" => match (
@@ -291,6 +316,14 @@ mod tests {
         )
         .is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "a a a");
+        fs::write(&path, "rust rust_value rust").unwrap();
+        let result = call_tool(
+            "replace_file",
+            &serde_json::json!({"path": path, "old": "rust", "new": "R", "whole_word": true}),
+        )
+        .unwrap();
+        assert_eq!(result["replacements"], 2);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "R rust_value R");
         let _ = fs::remove_file(path);
     }
 }
