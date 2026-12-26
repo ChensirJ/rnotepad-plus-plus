@@ -742,6 +742,30 @@ impl EditorState {
         changed
     }
 
+    pub fn join_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut offsets = Vec::new();
+        for (_, position) in &cursors.positions {
+            let position = (*position).min(text.len());
+            if let Some(offset) = text[position..].find('\n') {
+                let newline = position + offset;
+                if !offsets.contains(&newline) {
+                    offsets.push(newline);
+                }
+            }
+        }
+        if offsets.is_empty() {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        for newline in offsets.iter().rev() {
+            doc.text.replace_range(*newline..*newline + 1, " ");
+        }
+        doc.dirty = true;
+        offsets.len()
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -888,6 +912,9 @@ mod tests {
         assert_eq!(e.active_document().text, "\tone\n\ttwo\n");
         assert_eq!(e.unindent_lines_at_cursors(&mut indent), 2);
         assert_eq!(e.active_document().text, "one\ntwo\n");
+        let mut join = CursorSet::primary(1);
+        assert_eq!(e.join_lines_at_cursors(&mut join), 1);
+        assert_eq!(e.active_document().text, "one two\n");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
