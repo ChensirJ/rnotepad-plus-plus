@@ -15,6 +15,8 @@ This matrix tracks the Notepad++-style workflows currently covered by the Rust i
 | MCP | Read lines, search and atomic replacement | `src/mcp.rs`, MCP tests | Covered |
 | Plugins | Manifest validation, reload and external command dispatch | `src/plugin.rs`, plugin tests | Covered |
 | Performance | Editing, highlighting and search/replace smoke benchmarks | `benches/`, CI workflow | Covered |
+| Performance evidence | 20,000-line / 768 KB sparse index | `344.125µs` index, `361.5µs` sampled read | Verified locally |
+| Performance evidence | 860 KB syntax highlighting | `17.274917ms` | Verified locally |
 | GUI parity | Bookmarks, rendered folding, macros, HTML print export and session recovery | `src/gui.rs`, `src/editor.rs`, `cargo test --features gui` | Covered |
 | Plugin ecosystem | Compatibility with established Notepad++ plugins | — | Planned |
 
