@@ -42,6 +42,7 @@ fn main() {
     state.trim_trailing_whitespace();
     state.remove_duplicate_lines();
     state.active_document_mut().text.push_str("Grüße GRÜßE\n");
+    state.find_all("grüße", false, true);
     state.replace_all_insensitive("grüße", "hello");
     println!(
         "editor command throughput: delete/insert, comment/indent, selection, join, trim and dedupe in {:?}",
