@@ -1009,10 +1009,12 @@ impl EditorState {
             .positions
             .first()
             .map_or(0, |(_, position)| *position);
-        let Some(start) = self
-            .find_all(query, case_sensitive, whole_word)
-            .into_iter()
+        let matches = self.find_all(query, case_sensitive, whole_word);
+        let Some(start) = matches
+            .iter()
+            .copied()
             .find(|position| *position >= from)
+            .or_else(|| matches.first().copied())
         else {
             return false;
         };
@@ -1142,6 +1144,9 @@ mod tests {
         let mut replace_next = CursorSet::primary(0);
         assert!(e.replace_next(&mut replace_next, "one", "1", true, true));
         assert_eq!(e.active_document().text, "1 two one");
+        replace_next.positions[0].1 = e.active_document().text.len();
+        assert!(e.replace_next(&mut replace_next, "one", "2", true, true));
+        assert_eq!(e.active_document().text, "1 two 2");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
