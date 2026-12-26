@@ -217,6 +217,27 @@ impl eframe::App for RNotepadApp {
                 .select_lines(&self.state.active_document().text);
             self.status = "Selected current line(s)".into();
         }
+        if ctx
+            .input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Home))
+        {
+            let extend = ctx.input(|i| i.modifiers.shift);
+            self.cursor_set.move_horizontal(
+                -(self.state.active_document().text.len() as isize),
+                self.state.active_document().text.len(),
+                extend,
+            );
+            self.status = "Moved to document start".into();
+        }
+        if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::End))
+        {
+            let extend = ctx.input(|i| i.modifiers.shift);
+            self.cursor_set.move_horizontal(
+                self.state.active_document().text.len() as isize,
+                self.state.active_document().text.len(),
+                extend,
+            );
+            self.status = "Moved to document end".into();
+        }
         if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Z)) {
             self.state.undo();
             self.status = "Undid last edit".into();
