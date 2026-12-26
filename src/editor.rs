@@ -1204,6 +1204,10 @@ mod tests {
         let mut word_delete = CursorSet::primary(6);
         assert_eq!(e.delete_word_forward(&mut word_delete), 1);
         assert_eq!(e.active_document().text, "hello next");
+        e.active_document_mut().text = "你好 world".into();
+        let mut unicode_word_delete = CursorSet::primary(0);
+        assert_eq!(e.delete_word_forward(&mut unicode_word_delete), 1);
+        assert_eq!(e.active_document().text, "world");
         e.active_document_mut().text = "go".into();
         let mut duplicate = CursorSet::primary(1);
         assert_eq!(e.duplicate_lines_at_cursors(&mut duplicate), 1);
