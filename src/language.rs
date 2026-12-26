@@ -24,6 +24,7 @@ pub enum Language {
     Toml,
     Ini,
     R,
+    Scala,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -60,6 +61,7 @@ impl Language {
             "toml" => Self::Toml,
             "ini" | "cfg" | "properties" => Self::Ini,
             "r" => Self::R,
+            "scala" => Self::Scala,
             _ => Self::Plain,
         }
     }
@@ -89,6 +91,7 @@ impl Language {
             Self::Toml => "TOML",
             Self::Ini => "INI",
             Self::R => "R",
+            Self::Scala => "Scala",
         }
     }
 }
@@ -153,6 +156,10 @@ mod tests {
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("analysis.r"))),
             Language::R
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("Main.scala"))),
+            Language::Scala
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("index.html"))),

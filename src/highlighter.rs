@@ -107,6 +107,10 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
             Language::R => &[
                 "function", "if", "else", "for", "while", "library", "TRUE", "FALSE", "NULL",
             ][..],
+            Language::Scala => &[
+                "class", "object", "trait", "def", "val", "var", "match", "case", "extends",
+                "import",
+            ][..],
             Language::Go => &[
                 "package",
                 "import",
@@ -359,6 +363,11 @@ mod tests {
             super::layout_for("x <- TRUE", 14.0, true, crate::language::Language::R)
                 .text
                 .contains("TRUE")
+        );
+        assert!(
+            super::layout_for("object Main", 14.0, true, crate::language::Language::Scala)
+                .text
+                .contains("object")
         );
     }
 }
