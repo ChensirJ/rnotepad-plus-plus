@@ -216,6 +216,14 @@ impl eframe::App for RNotepadApp {
                     false,
                 );
             }
+            if ctx.input(|i| i.key_pressed(egui::Key::G)) {
+                self.cursor_set.move_horizontal(
+                    self.state.active_document().text.len() as isize,
+                    self.state.active_document().text.len(),
+                    false,
+                );
+                self.status = "Moved to end of document".into();
+            }
             if ctx.input(|i| i.key_pressed(egui::Key::U)) {
                 self.state.undo();
                 self.status = "Undid last edit".into();
