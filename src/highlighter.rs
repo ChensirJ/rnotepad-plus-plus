@@ -132,6 +132,10 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "module", "where", "import", "data", "type", "class", "instance", "let", "in",
                 "case", "of", "do",
             ][..],
+            Language::Clojure => &[
+                "def", "defn", "fn", "let", "if", "do", "loop", "recur", "ns", "require",
+                "defmacro",
+            ][..],
             Language::Go => &[
                 "package",
                 "import",
@@ -414,5 +418,13 @@ mod tests {
         )
         .text
         .contains("module"));
+        assert!(super::layout_for(
+            "(defn hello [])",
+            14.0,
+            true,
+            crate::language::Language::Clojure
+        )
+        .text
+        .contains("defn"));
     }
 }

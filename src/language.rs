@@ -28,6 +28,7 @@ pub enum Language {
     Dart,
     Elixir,
     Haskell,
+    Clojure,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -68,6 +69,7 @@ impl Language {
             "dart" => Self::Dart,
             "ex" | "exs" => Self::Elixir,
             "hs" | "lhs" => Self::Haskell,
+            "clj" | "cljs" | "cljc" => Self::Clojure,
             _ => Self::Plain,
         }
     }
@@ -101,6 +103,7 @@ impl Language {
             Self::Dart => "Dart",
             Self::Elixir => "Elixir",
             Self::Haskell => "Haskell",
+            Self::Clojure => "Clojure",
         }
     }
 }
@@ -185,6 +188,10 @@ mod tests {
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("Main.hs"))),
             Language::Haskell
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("core.clj"))),
+            Language::Clojure
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("index.html"))),
