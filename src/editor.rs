@@ -894,6 +894,31 @@ impl EditorState {
         count
     }
 
+    pub fn trim_trailing_whitespace(&mut self) -> usize {
+        let text = &self.active_document().text;
+        let mut result = String::with_capacity(text.len());
+        let mut changed = 0;
+        for line in text.split_inclusive('\n') {
+            let (body, newline) = line
+                .strip_suffix('\n')
+                .map_or((line, ""), |body| (body, "\n"));
+            let trimmed = body.trim_end_matches([' ', '\t', '\r']);
+            if trimmed.len() != body.len() {
+                changed += 1;
+            }
+            result.push_str(trimmed);
+            result.push_str(newline);
+        }
+        if text.is_empty() || changed == 0 {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text = result;
+        doc.dirty = true;
+        changed
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -1058,6 +1083,9 @@ mod tests {
         sort_lines.add_selection(0, 6);
         assert_eq!(e.sort_lines_at_cursors(&sort_lines), 3);
         assert_eq!(e.active_document().text, "a\nm\nz\n");
+        e.active_document_mut().text = "one  \n two\t\nclean\n".into();
+        assert_eq!(e.trim_trailing_whitespace(), 2);
+        assert_eq!(e.active_document().text, "one\n two\nclean\n");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));

@@ -409,6 +409,14 @@ impl eframe::App for RNotepadApp {
             let count = self.state.sort_lines_at_cursors(&self.cursor_set);
             self.status = format!("Sorted {count} line(s)");
         }
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && i.key_pressed(egui::Key::T)
+        }) {
+            let count = self.state.trim_trailing_whitespace();
+            self.status = format!("Trimmed trailing whitespace on {count} line(s)");
+        }
         if keymap == "default" && ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::D)) {
             let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Duplicated {count} line(s)");
