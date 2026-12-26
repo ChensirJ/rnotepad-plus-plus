@@ -102,6 +102,7 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "font-size",
             ][..],
             Language::Yaml => &["true", "false", "null", "yes", "no"][..],
+            Language::Toml => &["true", "false", "string", "integer", "float", "bool"][..],
             Language::Go => &[
                 "package",
                 "import",

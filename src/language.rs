@@ -21,6 +21,7 @@ pub enum Language {
     Kotlin,
     Swift,
     Lua,
+    Toml,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -49,6 +50,7 @@ impl Language {
             "kt" | "kts" => Self::Kotlin,
             "swift" => Self::Swift,
             "lua" => Self::Lua,
+            "toml" => Self::Toml,
             _ => Self::Plain,
         }
     }
@@ -75,6 +77,7 @@ impl Language {
             Self::Kotlin => "Kotlin",
             Self::Swift => "Swift",
             Self::Lua => "Lua",
+            Self::Toml => "TOML",
         }
     }
 }
@@ -111,6 +114,10 @@ mod tests {
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("query.sql"))),
             Language::Sql
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("Cargo.toml"))),
+            Language::Toml
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("index.html"))),
