@@ -27,7 +27,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             archive: rnotepad-plus-plus-windows-x86_64.zip
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -50,6 +50,7 @@ jobs:
            cargo bench --bench large_file -- benchmark-input.txt
            cargo bench --bench editor_commands
            cargo bench --features gui --bench highlighter
+           rm -f benchmark-input.txt
       - name: Package Unix
         if: runner.os != 'Windows'
         shell: bash
