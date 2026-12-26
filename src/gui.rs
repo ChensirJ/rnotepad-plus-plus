@@ -552,16 +552,31 @@ impl eframe::App for RNotepadApp {
                     .into();
                 }
                 if ui.button("Find next").clicked() {
-                    self.status = if !self
-                        .state
-                        .find_all(&self.search, self.case_sensitive, self.whole_word)
-                        .is_empty()
+                    let matches =
+                        self.state
+                            .find_all(&self.search, self.case_sensitive, self.whole_word);
+                    let from = self
+                        .cursor_set
+                        .positions
+                        .first()
+                        .map_or(0, |(_, position)| *position);
+                    if let Some(start) = matches
+                        .iter()
+                        .copied()
+                        .find(|position| *position >= from)
+                        .or_else(|| matches.first().copied())
                     {
-                        "Match found"
+                        let end = self.state.active_document().text[start..]
+                            .char_indices()
+                            .nth(self.search.chars().count())
+                            .map_or(self.state.active_document().text.len(), |(offset, _)| {
+                                start + offset
+                            });
+                        self.cursor_set.positions = vec![(start, end)];
+                        self.status = "Match selected".into();
                     } else {
-                        "No match"
+                        self.status = "No match".into();
                     }
-                    .into();
                 }
             });
         });
