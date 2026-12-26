@@ -26,6 +26,11 @@ pub enum Language {
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
+        if let Some(name) = path.and_then(|p| p.file_name()).and_then(|x| x.to_str()) {
+            if matches!(name, "Dockerfile" | "Makefile" | "makefile") {
+                return Self::Shell;
+            }
+        }
         match path
             .and_then(|p| p.extension())
             .and_then(|x| x.to_str())
@@ -102,6 +107,10 @@ mod tests {
             Language::Json
         );
         assert_eq!(Language::from_path(None), Language::Plain);
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("Dockerfile"))),
+            Language::Shell
+        );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("main.kt"))),
             Language::Kotlin
