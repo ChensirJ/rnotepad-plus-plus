@@ -1,6 +1,7 @@
 use crate::LargeFile;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::fs;
 use std::io::{self, BufRead, Write};
 
 #[derive(Deserialize)]
@@ -42,6 +43,36 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         .get("path")
         .and_then(Value::as_str)
         .ok_or("path is required")?;
+    if name == "replace_file" {
+        let old = args
+            .get("old")
+            .and_then(Value::as_str)
+            .ok_or("old is required")?;
+        let new = args
+            .get("new")
+            .and_then(Value::as_str)
+            .ok_or("new is required")?;
+        if old.is_empty() {
+            return Err("old must not be empty".into());
+        }
+        let max = args
+            .get("max_replacements")
+            .and_then(Value::as_u64)
+            .unwrap_or(10_000)
+            .clamp(1, 100_000) as usize;
+        let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let count = text.match_indices(old).count();
+        if count > max {
+            return Err(format!(
+                "replacement count exceeds max_replacements ({max})"
+            ));
+        }
+        let updated = text.replace(old, new);
+        let temporary = format!("{path}.rnotepad.tmp");
+        fs::write(&temporary, updated).map_err(|e| e.to_string())?;
+        fs::rename(&temporary, path).map_err(|e| e.to_string())?;
+        return Ok(json!({"path": path, "replacements": count}));
+    }
     let file = LargeFile::open(path, 1024, 64 * 1024).map_err(|e| e.to_string())?;
     match name {
         "read_line" => {
@@ -172,7 +203,8 @@ pub fn serve() -> io::Result<()> {
                             {"name":"read_line","description":"Read one zero-based line from a large file","inputSchema":{"type":"object","required":["path","line"],"properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":0}}}},
                             {"name":"read_lines","description":"Read a bounded zero-based line range from a large file","inputSchema":{"type":"object","required":["path","start"],"properties":{"path":{"type":"string"},"start":{"type":"integer","minimum":0},"end":{"type":"integer","minimum":0,"maximum":1000}}}},
                             {"name":"file_stats","description":"Return byte and line counts without loading the file","inputSchema":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}},
-                         {"name":"search_file","description":"Find matching lines in a large file","inputSchema":{"type":"object","required":["path","query"],"properties":{"path":{"type":"string"},"query":{"type":"string"},"case_sensitive":{"type":"boolean","default":true},"whole_word":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}}}}
+                         {"name":"search_file","description":"Find matching lines in a large file","inputSchema":{"type":"object","required":["path","query"],"properties":{"path":{"type":"string"},"query":{"type":"string"},"case_sensitive":{"type":"boolean","default":true},"whole_word":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}}}},
+                         {"name":"replace_file","description":"Atomically replace exact UTF-8 text in a file","inputSchema":{"type":"object","required":["path","old","new"],"properties":{"path":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"},"max_replacements":{"type":"integer","minimum":1,"maximum":100000,"default":10000}}}}
                         ]}),
                     ),
                     "tools/call" => match (
@@ -229,6 +261,14 @@ mod tests {
             &serde_json::json!({"path": path, "query": ""})
         )
         .is_err());
+        fs::write(&path, "one two one").unwrap();
+        let result = call_tool(
+            "replace_file",
+            &serde_json::json!({"path": path, "old": "one", "new": "1"}),
+        )
+        .unwrap();
+        assert_eq!(result["replacements"], 2);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "1 two 1");
         let _ = fs::remove_file(path);
     }
 }
