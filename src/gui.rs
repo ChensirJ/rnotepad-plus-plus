@@ -109,12 +109,32 @@ impl eframe::App for RNotepadApp {
             self.status = format!("{} cursor(s) moved right", self.cursor_set.ranges().len());
         }
         if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && i.key_pressed(egui::Key::ArrowRight)
+        }) {
+            let extend = ctx.input(|i| i.modifiers.shift);
+            self.cursor_set
+                .move_word(&self.state.active_document().text, true, extend);
+            self.status = "Moved to next word".into();
+        }
+        if ctx.input(|i| {
             i.modifiers.command && !i.modifiers.alt && i.key_pressed(egui::Key::ArrowLeft)
         }) {
             let extend = ctx.input(|i| i.modifiers.shift);
             self.cursor_set
                 .move_horizontal(-1, self.state.active_document().text.len(), extend);
             self.status = format!("{} cursor(s) moved left", self.cursor_set.ranges().len());
+        }
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && i.key_pressed(egui::Key::ArrowLeft)
+        }) {
+            let extend = ctx.input(|i| i.modifiers.shift);
+            self.cursor_set
+                .move_word(&self.state.active_document().text, false, extend);
+            self.status = "Moved to previous word".into();
         }
         let keymap = self.config.keymap.clone();
         if keymap == "vim" && !self.vim_insert {
