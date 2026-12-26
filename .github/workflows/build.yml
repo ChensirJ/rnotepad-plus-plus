@@ -32,6 +32,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - name: Functional regression tests
+        run: cargo test --features gui
       - name: Build release GUI
         run: cargo build --release --features gui --target ${{ matrix.target }}
       - name: Performance smoke benchmark
