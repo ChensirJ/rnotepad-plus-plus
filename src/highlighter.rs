@@ -193,6 +193,18 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
             ][..],
             _ => KEYWORDS,
         };
+        if language == Language::Markdown && line.trim_start().starts_with('#') {
+            job.append(
+                line,
+                0.0,
+                TextFormat {
+                    font_id: font.clone(),
+                    color: Color32::from_rgb(120, 190, 255),
+                    ..Default::default()
+                },
+            );
+            continue;
+        }
         let mut i = 0;
         while i < line.len() {
             let rest = &line[i..];
