@@ -43,7 +43,19 @@ impl PluginRegistry {
             if path.extension().and_then(|x| x.to_str()) == Some("json") {
                 if let Ok(data) = fs::read_to_string(path) {
                     if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&data) {
-                        if manifest.name.trim().is_empty() || manifest.tools.is_empty() {
+                        if manifest.name.trim().is_empty()
+                            || manifest.tools.is_empty()
+                            || manifest
+                                .command
+                                .as_deref()
+                                .is_some_and(|command| command.trim().is_empty())
+                            || manifest.tools.iter().any(|tool| tool.trim().is_empty())
+                            || manifest.tools.iter().enumerate().any(|(index, tool)| {
+                                manifest.tools[..index]
+                                    .iter()
+                                    .any(|previous| previous == tool)
+                            })
+                        {
                             continue;
                         }
                         if let Some(existing) =
@@ -159,6 +171,20 @@ mod tests {
             serde_json::json!(1)
         );
         assert!(r.call("test", "missing", &serde_json::json!(1)).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_manifest_tools() {
+        let directory = std::env::temp_dir().join(format!("rnp_manifest_{}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(
+            directory.join("invalid.json"),
+            r#"{"name":"bad","version":"1","tools":["echo","echo"]}"#,
+        )
+        .unwrap();
+        let mut registry = PluginRegistry::new();
+        assert_eq!(registry.load_manifests(&directory).unwrap(), 0);
+        let _ = fs::remove_dir_all(directory);
     }
     #[cfg(unix)]
     #[test]
