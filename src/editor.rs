@@ -427,6 +427,29 @@ impl EditorState {
         count
     }
 
+    pub fn delete_to_line_end(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let ranges: Vec<(usize, usize)> = cursors
+            .positions
+            .iter()
+            .map(|(_, position)| {
+                let start = (*position).min(text.len());
+                let end = text[start..]
+                    .find('\n')
+                    .map_or(text.len(), |offset| start + offset);
+                (start, end)
+            })
+            .collect();
+        let count = ranges.iter().filter(|(start, end)| end > start).count();
+        let mut ranges = ranges;
+        self.replace_selections(&mut ranges, "");
+        cursors.positions = ranges
+            .into_iter()
+            .map(|(start, _)| (start, start))
+            .collect();
+        count
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;
@@ -559,6 +582,9 @@ mod tests {
         let mut duplicate = CursorSet::primary(1);
         assert_eq!(e.duplicate_lines_at_cursors(&mut duplicate), 1);
         assert_eq!(e.active_document().text, "gogo");
+        let mut kill = CursorSet::primary(1);
+        assert_eq!(e.delete_to_line_end(&mut kill), 1);
+        assert_eq!(e.active_document().text, "g");
     }
 
     #[test]
