@@ -84,6 +84,9 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .get("query")
                 .and_then(Value::as_str)
                 .ok_or("query is required")?;
+            if query.is_empty() {
+                return Err("query must not be empty".into());
+            }
             let case_sensitive = args
                 .get("case_sensitive")
                 .and_then(Value::as_bool)
@@ -221,6 +224,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result["matches"].as_array().unwrap().len(), 1);
+        assert!(call_tool(
+            "search_file",
+            &serde_json::json!({"path": path, "query": ""})
+        )
+        .is_err());
         let _ = fs::remove_file(path);
     }
 }
