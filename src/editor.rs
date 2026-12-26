@@ -943,6 +943,14 @@ impl EditorState {
     }
 
     pub fn sort_lines_at_cursors(&mut self, cursors: &CursorSet) -> usize {
+        self.sort_lines_at_cursors_with_order(cursors, false)
+    }
+
+    pub fn sort_lines_at_cursors_with_order(
+        &mut self,
+        cursors: &CursorSet,
+        descending: bool,
+    ) -> usize {
         let text = &self.active_document().text;
         let Some((first, last)) = cursors
             .positions
@@ -971,6 +979,9 @@ impl EditorState {
             return lines.len();
         }
         lines.sort_unstable_by_key(|line| line.trim_end_matches(['\r', '\n']));
+        if descending {
+            lines.reverse();
+        }
         let replacement = lines.concat();
         let count = lines.len();
         drop(lines);
@@ -1267,6 +1278,9 @@ mod tests {
         sort_lines.add_selection(0, 6);
         assert_eq!(e.sort_lines_at_cursors(&sort_lines), 3);
         assert_eq!(e.active_document().text, "a\nm\nz\n");
+        e.active_document_mut().text = "a\nz\nm\n".into();
+        assert_eq!(e.sort_lines_at_cursors_with_order(&sort_lines, true), 3);
+        assert_eq!(e.active_document().text, "z\nm\na\n");
         e.active_document_mut().text = "one  \n two\t\nclean\n".into();
         assert_eq!(e.trim_trailing_whitespace(), 2);
         assert_eq!(e.active_document().text, "one\n two\nclean\n");

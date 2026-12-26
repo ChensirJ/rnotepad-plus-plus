@@ -435,12 +435,24 @@ impl eframe::App for RNotepadApp {
             self.status = format!("Moved {count} line(s) down");
         }
         if ctx.input(|i| {
-            (i.modifiers.command || i.modifiers.ctrl)
-                && i.modifiers.alt
-                && i.key_pressed(egui::Key::S)
+                (i.modifiers.command || i.modifiers.ctrl)
+                    && i.modifiers.alt
+                    && !i.modifiers.shift
+                    && i.key_pressed(egui::Key::S)
         }) {
             let count = self.state.sort_lines_at_cursors(&self.cursor_set);
             self.status = format!("Sorted {count} line(s)");
+        }
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && i.modifiers.shift
+                && i.key_pressed(egui::Key::S)
+        }) {
+            let count = self
+                .state
+                .sort_lines_at_cursors_with_order(&self.cursor_set, true);
+            self.status = format!("Sorted {count} line(s) descending");
         }
         if ctx.input(|i| {
             (i.modifiers.command || i.modifiers.ctrl)
