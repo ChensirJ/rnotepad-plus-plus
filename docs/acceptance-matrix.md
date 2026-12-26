@@ -37,4 +37,4 @@ cargo bench --bench search_replace
 ```
 
 The cross-platform workflow runs the same functional and performance gates before packaging Linux,
-macOS x86_64 and Windows artifacts.
+macOS ARM64 and Windows artifacts.
