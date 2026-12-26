@@ -101,11 +101,15 @@ impl PluginRegistry {
         &self.manifests
     }
     pub fn tool_names(&self) -> Vec<String> {
-        self.plugins
+        let mut names: Vec<String> = self
+            .plugins
             .values()
             .flat_map(|p| p.tools())
             .chain(self.manifests.iter().flat_map(|m| m.tools.clone()))
-            .collect()
+            .collect();
+        names.sort();
+        names.dedup();
+        names
     }
     pub fn call(&self, plugin: &str, tool: &str, args: &Value) -> Result<Value, String> {
         let implementation = self
@@ -142,6 +146,14 @@ mod tests {
         let mut r = PluginRegistry::new();
         r.register(Box::new(P));
         assert_eq!(r.tool_names(), vec!["echo"]);
+        r.manifests.push(PluginManifest {
+            name: "demo".into(),
+            version: "1".into(),
+            description: String::new(),
+            tools: vec!["echo".into(), "format".into()],
+            command: None,
+        });
+        assert_eq!(r.tool_names(), vec!["echo", "format"]);
         assert_eq!(
             r.call("test", "echo", &serde_json::json!(1)).unwrap(),
             serde_json::json!(1)
