@@ -155,7 +155,11 @@ mod tests {
         fs::write(
             &script,
             "#!/bin/sh
-printf '{\"ok\":true}'
+input=$(cat)
+case \"$input\" in
+  *'\"value\":42'*) printf '{\"ok\":true}' ;;
+  *) printf '{\"ok\":false}' ;;
+esac
 ",
         )
         .unwrap();
@@ -172,7 +176,7 @@ printf '{\"ok\":true}'
         };
         r.manifests.push(manifest);
         assert_eq!(
-            r.execute_manifest("demo", "run", &serde_json::json!({}))
+            r.execute_manifest("demo", "run", &serde_json::json!({"value": 42}))
                 .unwrap()["ok"],
             true
         );
