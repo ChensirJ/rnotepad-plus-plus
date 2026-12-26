@@ -268,3 +268,4 @@ pub mod highlighter;
 pub mod language;
 pub mod plugin;
 pub mod session;
+pub mod r#macro;
