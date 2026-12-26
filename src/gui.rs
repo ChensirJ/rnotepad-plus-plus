@@ -22,6 +22,7 @@ pub struct RNotepadApp {
     cursor_set: CursorSet,
     show_plugins: bool,
     vim_insert: bool,
+    bookmarks: Vec<usize>,
 }
 
 fn plugin_directory() -> Option<std::path::PathBuf> {
@@ -57,11 +58,43 @@ impl Default for RNotepadApp {
             cursor_set: CursorSet::default(),
             show_plugins: false,
             vim_insert: true,
+            bookmarks: Vec::new(),
         }
     }
 }
 impl eframe::App for RNotepadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let current_line = || {
+            let position = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+            self.state.active_document().text[..position.min(self.state.active_document().text.len())]
+                .bytes()
+                .filter(|byte| *byte == b'\n')
+                .count()
+                + 1
+        };
+        if ctx.input(|i| (i.modifiers.ctrl || i.modifiers.command) && i.key_pressed(egui::Key::F2)) {
+            let line = current_line();
+            if let Some(index) = self.bookmarks.iter().position(|bookmark| *bookmark == line) {
+                self.bookmarks.remove(index);
+                self.status = format!("Removed bookmark on line {line}");
+            } else {
+                self.bookmarks.push(line);
+                self.bookmarks.sort_unstable();
+                self.status = format!("Added bookmark on line {line}");
+            }
+        }
+        if ctx.input(|i| i.key_pressed(egui::Key::F2)) && !self.bookmarks.is_empty() {
+            let line = current_line();
+            let next = self
+                .bookmarks
+                .iter()
+                .copied()
+                .find(|bookmark| *bookmark > line)
+                .unwrap_or(self.bookmarks[0]);
+            let offset = self.state.active_document().text.lines().take(next - 1).map(|line| line.len() + 1).sum();
+            self.cursor_set.positions = vec![(offset, offset)];
+            self.status = format!("Moved to bookmarked line {next}");
+        }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) {
             self.state.new_document();
         }
