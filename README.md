@@ -19,6 +19,7 @@ cargo run -- file.txt --stats
 cargo run -- file.txt --stride 4096 --chunk-size 65536
 cargo run --features gui -- --gui
 cargo run -- --mcp
+cargo run -- --version
 ```
 
 Line numbers are zero-based. MCP exposes `read_line`, `read_lines`, `file_stats`, `search_file`, and atomic exact-text `replace_file` tools using JSON-RPC over stdin/stdout. Build a release binary with `cargo build --release`.

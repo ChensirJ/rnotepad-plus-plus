@@ -32,6 +32,10 @@ fn run() -> Result<(), String> {
         #[cfg(not(feature = "gui"))]
         return Err("GUI support is disabled; rebuild with --features gui".into());
     }
+    if first.as_deref() == Some("--version") || first.as_deref() == Some("-V") {
+        println!("rnotepad++ {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if first.as_deref() == Some("--mcp") {
         return rnotepad_plus_plus::mcp::serve().map_err(|e| e.to_string());
     }
