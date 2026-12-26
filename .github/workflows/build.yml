@@ -57,6 +57,30 @@ jobs:
         run: cargo test --features gui --test print_workflow
       - name: Build release GUI
         run: cargo build --release --features gui --target ${{ matrix.target }}
+      - name: GUI startup interaction smoke
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]] && ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb
+          fi
+          python3 - <<'PY'
+          import os, subprocess, time
+          binary = os.path.join("target", os.environ["TARGET"], "release", "rnotepad-plus-plus")
+          if os.name == "nt":
+              binary += ".exe"
+          command = [binary, "--gui"]
+          if os.environ.get("RUNNER_OS") == "Linux" and not os.environ.get("DISPLAY"):
+              command = ["xvfb-run", "-a"] + command
+          process = subprocess.Popen(command)
+          time.sleep(3)
+          if process.poll() is not None:
+              raise SystemExit("GUI exited during startup")
+          process.terminate()
+          process.wait(timeout=10)
+          PY
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Performance smoke benchmark
         shell: bash
         run: |
