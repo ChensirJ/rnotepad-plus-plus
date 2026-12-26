@@ -919,6 +919,29 @@ impl EditorState {
         changed
     }
 
+    pub fn remove_duplicate_lines(&mut self) -> usize {
+        let text = &self.active_document().text;
+        let mut seen = std::collections::HashSet::new();
+        let mut result = String::with_capacity(text.len());
+        let mut removed = 0;
+        for line in text.split_inclusive('\n') {
+            let key = line.trim_end_matches(['\r', '\n']);
+            if seen.insert(key) {
+                result.push_str(line);
+            } else {
+                removed += 1;
+            }
+        }
+        if removed == 0 {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text = result;
+        doc.dirty = true;
+        removed
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -1086,6 +1109,9 @@ mod tests {
         e.active_document_mut().text = "one  \n two\t\nclean\n".into();
         assert_eq!(e.trim_trailing_whitespace(), 2);
         assert_eq!(e.active_document().text, "one\n two\nclean\n");
+        e.active_document_mut().text = "a\nb\na\n".into();
+        assert_eq!(e.remove_duplicate_lines(), 1);
+        assert_eq!(e.active_document().text, "a\nb\n");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
