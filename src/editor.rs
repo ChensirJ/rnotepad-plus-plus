@@ -23,6 +23,12 @@ impl Document {
             newline: "LF".into(),
         }
     }
+
+    /// Returns a self-contained HTML print/export document.
+    pub fn print_html(&self) -> String {
+        let escaped = self.text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        format!("<!doctype html><meta charset=\"utf-8\"><title>{}</title><pre>{}</pre>", self.title, escaped)
+    }
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let path = path.as_ref().to_path_buf();
         let bytes = fs::read(&path)?;
@@ -1381,6 +1387,13 @@ mod tests {
         assert_eq!(word.ranges()[0], (0, 5));
         assert_eq!(word.select_all_occurrences("hello world hello"), 2);
         assert_eq!(word.ranges(), &[(0, 5), (12, 17)]);
+    }
+
+    #[test]
+    fn print_html_escapes_document_text() {
+        let mut document = Document::new("print");
+        document.text = "<tag>&".into();
+        assert!(document.print_html().contains("&lt;tag&gt;&amp;"));
     }
 
     #[test]

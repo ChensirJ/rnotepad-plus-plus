@@ -595,10 +595,10 @@ impl eframe::App for RNotepadApp {
                 }
                 if ui.button("Print").clicked() {
                     if let Some(path) = rfd::FileDialog::new()
-                        .set_file_name("document-print.txt")
+                        .set_file_name("document-print.html")
                         .save_file()
                     {
-                        match fs::write(&path, &self.state.active_document().text) {
+                        match fs::write(&path, self.state.active_document().print_html()) {
                             Ok(()) => self.status = format!("Print export written to {}", path.display()),
                             Err(error) => self.status = error.to_string(),
                         }
