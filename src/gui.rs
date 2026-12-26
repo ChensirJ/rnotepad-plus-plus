@@ -212,6 +212,14 @@ impl eframe::App for RNotepadApp {
             let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Duplicated {count} line(s)");
         }
+        if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Z)) {
+            self.state.undo();
+            self.status = "Undid last edit".into();
+        }
+        if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Y)) {
+            self.state.redo();
+            self.status = "Redid last edit".into();
+        }
         if keymap == "emacs" {
             for (key, delta) in [(egui::Key::N, 1isize), (egui::Key::P, -1)] {
                 if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(key)) {
