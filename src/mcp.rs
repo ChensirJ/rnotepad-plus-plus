@@ -82,7 +82,10 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         let updated = text.replace(old, new);
         let temporary = format!("{path}.rnotepad.tmp");
         fs::write(&temporary, updated).map_err(|e| e.to_string())?;
-        replace_path(&temporary, path).map_err(|e| e.to_string())?;
+        if let Err(error) = replace_path(&temporary, path) {
+            let _ = fs::remove_file(&temporary);
+            return Err(error.to_string());
+        }
         return Ok(json!({"path": path, "replacements": count}));
     }
     let file = LargeFile::open(path, 1024, 64 * 1024).map_err(|e| e.to_string())?;
