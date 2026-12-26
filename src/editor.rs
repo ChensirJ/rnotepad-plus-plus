@@ -1089,7 +1089,12 @@ impl EditorState {
         else {
             return false;
         };
-        let end = start + query.len();
+        let end = self.active_document().text[start..]
+            .char_indices()
+            .nth(query.chars().count())
+            .map_or(self.active_document().text.len(), |(offset, _)| {
+                start + offset
+            });
         let mut range = [(start, end)];
         self.replace_selections(&mut range, replacement);
         cursors.positions = vec![(start + replacement.len(), start + replacement.len())];
@@ -1230,6 +1235,10 @@ mod tests {
         replace_next.positions[0].1 = e.active_document().text.len();
         assert!(e.replace_next(&mut replace_next, "one", "2", true, true));
         assert_eq!(e.active_document().text, "1 two 2");
+        e.active_document_mut().text = "Grüße GRÜßE".into();
+        let mut unicode_next = CursorSet::primary(0);
+        assert!(e.replace_next(&mut unicode_next, "grüße", "ok", false, true));
+        assert_eq!(e.active_document().text, "ok GRÜßE");
         e.active_document_mut().text = "one stone ONE".into();
         assert_eq!(e.replace_all_matching("one", "X", false, true), 2);
         assert_eq!(e.active_document().text, "X stone X");
