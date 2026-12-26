@@ -51,6 +51,8 @@ jobs:
           else
             command -v lp
           fi
+      - name: Performance threshold regression
+        run: cargo test --features gui --test performance_workflow
       - name: Build release GUI
         run: cargo build --release --features gui --target ${{ matrix.target }}
       - name: Performance smoke benchmark
