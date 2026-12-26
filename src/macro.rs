@@ -1,12 +1,15 @@
 use crate::editor::{CursorSet, EditorState};
+use serde::{Deserialize, Serialize};
+use std::io;
+use std::path::Path;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MacroAction {
     Insert(String),
     DeleteBackward,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct EditorMacro {
     actions: Vec<MacroAction>,
 }
@@ -22,6 +25,17 @@ impl EditorMacro {
 
     pub fn actions(&self) -> &[MacroAction] {
         &self.actions
+    }
+
+    pub fn save(&self, path: impl AsRef<Path>) -> io::Result<()> {
+        let data = serde_json::to_vec_pretty(self)
+            .map_err(|error| io::Error::other(error.to_string()))?;
+        std::fs::write(path, data)
+    }
+
+    pub fn load(path: impl AsRef<Path>) -> io::Result<Self> {
+        let data = std::fs::read(path)?;
+        serde_json::from_slice(&data).map_err(|error| io::Error::other(error.to_string()))
     }
 
     pub fn replay(&self, editor: &mut EditorState, cursors: &mut CursorSet) {
@@ -60,5 +74,15 @@ mod tests {
         let mut cursors = CursorSet::primary(2);
         macro_recording.replay(&mut editor, &mut cursors);
         assert_eq!(editor.active_document().text, "Hi");
+    }
+
+    #[test]
+    fn persists_recording_as_json() {
+        let path = std::env::temp_dir().join(format!("rnp-macro-{}.json", std::process::id()));
+        let mut recording = EditorMacro::default();
+        recording.record_insert("text");
+        recording.save(&path).unwrap();
+        assert_eq!(EditorMacro::load(&path).unwrap().actions(), recording.actions());
+        std::fs::remove_file(path).unwrap();
     }
 }

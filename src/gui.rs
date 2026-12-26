@@ -879,6 +879,22 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Clear macro").clicked() {
                     self.macro_recording = EditorMacro::default();
                 }
+                if ui.button("Save macro").clicked() {
+                    if let Some(path) = rfd::FileDialog::new().set_file_name("macro.json").save_file() {
+                        self.status = match self.macro_recording.save(path) {
+                            Ok(()) => "Macro saved".into(),
+                            Err(error) => error.to_string(),
+                        };
+                    }
+                }
+                if ui.button("Load macro").clicked() {
+                    if let Some(path) = rfd::FileDialog::new().pick_file() {
+                        self.status = match EditorMacro::load(path) {
+                            Ok(recording) => { self.macro_recording = recording; "Macro loaded".into() }
+                            Err(error) => error.to_string(),
+                        };
+                    }
+                }
                 ui.label(format!("{} action(s)", self.macro_recording.actions().len()));
             });
             ui.separator();
