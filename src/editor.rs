@@ -587,6 +587,29 @@ impl EditorState {
         doc.dirty = true;
     }
 
+    pub fn uppercase_selections(&mut self, cursors: &mut CursorSet) -> usize {
+        let mut ranges: Vec<(usize, usize)> = cursors
+            .positions
+            .iter()
+            .filter_map(|(start, end)| {
+                (*start != *end).then_some(((*start).min(*end), (*start).max(*end)))
+            })
+            .collect();
+        ranges.sort_unstable();
+        ranges.dedup();
+        if ranges.is_empty() {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        for (start, end) in ranges.iter().rev() {
+            let replacement = doc.text[*start..*end].to_uppercase();
+            doc.text.replace_range(*start..*end, &replacement);
+        }
+        doc.dirty = true;
+        ranges.len()
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -716,6 +739,10 @@ mod tests {
         assert_eq!(e.active_document().text, "// one\nthree\n");
         assert_eq!(e.toggle_line_comments(&mut comment), 1);
         assert_eq!(e.active_document().text, "one\nthree\n");
+        let mut uppercase = CursorSet::primary(0);
+        uppercase.add_selection(0, 3);
+        assert_eq!(e.uppercase_selections(&mut uppercase), 1);
+        assert_eq!(e.active_document().text, "ONE\nthree\n");
     }
 
     #[test]
