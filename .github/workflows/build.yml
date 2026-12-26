@@ -50,6 +50,7 @@ jobs:
            cargo bench --bench large_file -- benchmark-input.txt
            cargo bench --bench editor_commands
            cargo bench --features gui --bench highlighter
+           cargo bench --bench search_replace
            rm -f benchmark-input.txt
       - name: Package Unix
         if: runner.os != 'Windows'
