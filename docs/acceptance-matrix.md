@@ -13,6 +13,7 @@ This matrix tracks the Notepad++-style workflows currently covered by the Rust i
 | Large files | Sparse line index and sampled reads | `cargo bench --bench large_file` | Covered |
 | Configuration | Theme, font, tab width, word wrap and keymap persistence | `src/config.rs`, config test | Covered |
 | MCP | Read lines, search and atomic replacement | `src/mcp.rs`, MCP tests | Covered |
+| End-to-end | Open, fold detection, macro replay, HTML export and save round-trip | `tests/e2e_workflow.rs` | Covered |
 | Plugins | Manifest validation, reload and external command dispatch | `src/plugin.rs`, plugin tests | Covered |
 | Performance | Editing, highlighting and search/replace smoke benchmarks | `benches/`, CI workflow | Covered |
 | Performance evidence | 20,000-line / 768 KB sparse index | `344.125µs` index, `361.5µs` sampled read | Verified locally |
