@@ -41,6 +41,14 @@ jobs:
         run: cargo test --features gui --test cli_workflow
       - name: Search and replace workflow regression
         run: cargo test --features gui --test search_replace_workflow
+      - name: Platform printer integration smoke
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            powershell -NoProfile -Command "Get-Command powershell | Out-Null"
+          else
+            command -v lp
+          fi
       - name: Build release GUI
         run: cargo build --release --features gui --target ${{ matrix.target }}
       - name: Performance smoke benchmark
