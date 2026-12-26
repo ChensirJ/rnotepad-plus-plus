@@ -343,7 +343,15 @@ impl eframe::App for RNotepadApp {
         if ctx
             .input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Slash))
         {
-            let count = self.state.toggle_line_comments(&mut self.cursor_set);
+            let language = Language::from_path(self.state.active_document().path.as_deref());
+            let marker = match language {
+                Language::Shell | Language::Python | Language::Ruby => "# ",
+                Language::Sql => "-- ",
+                _ => "// ",
+            };
+            let count = self
+                .state
+                .toggle_line_comments_with_marker(&mut self.cursor_set, marker);
             self.status = format!("Toggled comments on {count} line(s)");
         }
         if ctx.input(|i| {
