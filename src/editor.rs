@@ -236,6 +236,26 @@ impl CursorSet {
         }
     }
 
+    pub fn select_all_occurrences(&mut self, text: &str) -> usize {
+        let Some((start, end)) = self.ranges().first().copied() else {
+            return 0;
+        };
+        let (start, end) = (start.min(end), start.max(end));
+        if start == end || end > text.len() {
+            return 0;
+        }
+        let query = &text[start..end];
+        let mut matches = Vec::new();
+        let mut offset = 0;
+        while let Some(relative) = text[offset..].find(query) {
+            let found = offset + relative;
+            matches.push((found, found + query.len()));
+            offset = found + query.len();
+        }
+        self.positions = matches;
+        self.positions.len()
+    }
+
     pub fn collapse_to(&mut self, index: usize, position: usize) {
         if let Some(cursor) = self.positions.get_mut(index) {
             *cursor = (position, position);
@@ -918,6 +938,8 @@ mod tests {
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
+        assert_eq!(word.select_all_occurrences("hello world hello"), 2);
+        assert_eq!(word.ranges(), &[(0, 5), (12, 17)]);
     }
 
     #[test]
