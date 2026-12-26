@@ -47,9 +47,9 @@ jobs:
           with p.open("wb") as f:
                for _ in range(20000): f.write(line)
           PY
-           cargo run --release --bench large_file -- benchmark-input.txt
-           cargo run --release --bench editor_commands
-           cargo run --release --features gui --bench highlighter
+           cargo bench --bench large_file -- benchmark-input.txt
+           cargo bench --bench editor_commands
+           cargo bench --features gui --bench highlighter
       - name: Package Unix
         if: runner.os != 'Windows'
         shell: bash
