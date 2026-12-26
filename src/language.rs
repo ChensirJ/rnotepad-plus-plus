@@ -22,6 +22,7 @@ pub enum Language {
     Swift,
     Lua,
     Toml,
+    Ini,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -51,6 +52,7 @@ impl Language {
             "swift" => Self::Swift,
             "lua" => Self::Lua,
             "toml" => Self::Toml,
+            "ini" | "cfg" => Self::Ini,
             _ => Self::Plain,
         }
     }
@@ -78,6 +80,7 @@ impl Language {
             Self::Swift => "Swift",
             Self::Lua => "Lua",
             Self::Toml => "TOML",
+            Self::Ini => "INI",
         }
     }
 }
@@ -118,6 +121,10 @@ mod tests {
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("Cargo.toml"))),
             Language::Toml
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("settings.ini"))),
+            Language::Ini
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("index.html"))),
