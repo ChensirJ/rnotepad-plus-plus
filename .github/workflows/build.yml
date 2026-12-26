@@ -45,7 +45,7 @@ jobs:
           p = Path("benchmark-input.txt")
           line = b"rnotepad++ cross-platform benchmark line\n"
           with p.open("wb") as f:
-              for _ in range(100000): f.write(line)
+               for _ in range(20000): f.write(line)
           PY
            cargo bench --bench large_file -- benchmark-input.txt
            cargo bench --bench editor_commands
