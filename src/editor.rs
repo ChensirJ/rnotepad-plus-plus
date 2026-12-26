@@ -351,7 +351,7 @@ impl EditorState {
             return 0;
         }
         let needle = query.to_lowercase();
-        let text = &self.active_document().text;
+        let text = self.active_document().text.clone();
         let boundaries: Vec<usize> = text
             .char_indices()
             .map(|(index, _)| index)
@@ -399,7 +399,7 @@ impl EditorState {
             return 0;
         }
         let query_chars = query.chars().count();
-        let text = &self.active_document().text;
+        let text = self.active_document().text.clone();
         let mut ranges = Vec::with_capacity(positions.len());
         for start in positions {
             let end = text[start..]
@@ -408,8 +408,22 @@ impl EditorState {
                 .map_or(text.len(), |(offset, _)| start + offset);
             ranges.push((start, end));
         }
-        self.replace_selections(&mut ranges, replacement);
-        ranges.len()
+        let count = ranges.len();
+        self.save_undo();
+        let mut output = String::with_capacity(
+            text.len().saturating_add(count.saturating_mul(replacement.len().saturating_sub(query.len()))),
+        );
+        let mut cursor = 0;
+        for (start, end) in ranges {
+            output.push_str(&text[cursor..start]);
+            output.push_str(replacement);
+            cursor = end;
+        }
+        output.push_str(&text[cursor..]);
+        let doc = self.active_document_mut();
+        doc.text = output;
+        doc.dirty = true;
+        count
     }
 
     pub fn line_count(&self) -> usize {
