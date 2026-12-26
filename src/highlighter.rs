@@ -128,6 +128,10 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "alias",
                 "import",
             ][..],
+            Language::Haskell => &[
+                "module", "where", "import", "data", "type", "class", "instance", "let", "in",
+                "case", "of", "do",
+            ][..],
             Language::Go => &[
                 "package",
                 "import",
@@ -402,5 +406,13 @@ mod tests {
         )
         .text
         .contains("defmodule"));
+        assert!(super::layout_for(
+            "module Main where",
+            14.0,
+            true,
+            crate::language::Language::Haskell
+        )
+        .text
+        .contains("module"));
     }
 }
