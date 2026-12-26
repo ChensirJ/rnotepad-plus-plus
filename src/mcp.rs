@@ -92,6 +92,11 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .get("whole_word")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
             let needle = if case_sensitive {
                 query.to_string()
             } else {
@@ -105,25 +110,39 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                     } else {
                         text.to_lowercase()
                     };
-                    if haystack.match_indices(&needle).any(|(i, _)| {
-                        !whole_word
-                            || ((i == 0
-                                || (!haystack[..i].chars().next_back().unwrap().is_alphanumeric()
-                                    && haystack[..i].chars().next_back().unwrap() != '_'))
-                                && (i + needle.len() == haystack.len()
-                                    || (!haystack[i + needle.len()..]
+                    if matches.len() < max_results
+                        && haystack.match_indices(&needle).any(|(i, _)| {
+                            !whole_word
+                                || ((i == 0
+                                    || (!haystack[..i]
                                         .chars()
-                                        .next()
+                                        .next_back()
                                         .unwrap()
                                         .is_alphanumeric()
-                                        && haystack[i + needle.len()..].chars().next().unwrap()
-                                            != '_')))
-                    }) {
+                                        && haystack[..i].chars().next_back().unwrap() != '_'))
+                                    && (i + needle.len() == haystack.len()
+                                        || (!haystack[i + needle.len()..]
+                                            .chars()
+                                            .next()
+                                            .unwrap()
+                                            .is_alphanumeric()
+                                            && haystack[i + needle.len()..]
+                                                .chars()
+                                                .next()
+                                                .unwrap()
+                                                != '_')))
+                        })
+                    {
                         matches.push(json!({"line": line, "text": text}));
+                    }
+                    if matches.len() >= max_results {
+                        break;
                     }
                 }
             }
-            Ok(json!({"path": path, "query": query, "matches": matches}))
+            Ok(
+                json!({"path": path, "query": query, "max_results": max_results, "matches": matches}),
+            )
         }
         _ => Err(format!("unknown tool: {name}")),
     }
@@ -150,7 +169,7 @@ pub fn serve() -> io::Result<()> {
                             {"name":"read_line","description":"Read one zero-based line from a large file","inputSchema":{"type":"object","required":["path","line"],"properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":0}}}},
                             {"name":"read_lines","description":"Read a bounded zero-based line range from a large file","inputSchema":{"type":"object","required":["path","start"],"properties":{"path":{"type":"string"},"start":{"type":"integer","minimum":0},"end":{"type":"integer","minimum":0,"maximum":1000}}}},
                             {"name":"file_stats","description":"Return byte and line counts without loading the file","inputSchema":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}},
-                        {"name":"search_file","description":"Find matching lines in a large file","inputSchema":{"type":"object","required":["path","query"],"properties":{"path":{"type":"string"},"query":{"type":"string"},"case_sensitive":{"type":"boolean","default":true},"whole_word":{"type":"boolean","default":false}}}}
+                         {"name":"search_file","description":"Find matching lines in a large file","inputSchema":{"type":"object","required":["path","query"],"properties":{"path":{"type":"string"},"query":{"type":"string"},"case_sensitive":{"type":"boolean","default":true},"whole_word":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}}}}
                         ]}),
                     ),
                     "tools/call" => match (
@@ -196,6 +215,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result["lines"].as_array().unwrap().len(), 2);
+        let result = call_tool(
+            "search_file",
+            &serde_json::json!({"path": path, "query": "rust", "max_results": 1}),
+        )
+        .unwrap();
+        assert_eq!(result["matches"].as_array().unwrap().len(), 1);
         let _ = fs::remove_file(path);
     }
 }
