@@ -500,6 +500,28 @@ impl EditorState {
         count
     }
 
+    pub fn delete_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut ranges = Vec::new();
+        for (_, position) in &cursors.positions {
+            let position = (*position).min(text.len());
+            let start = text[..position].rfind('\n').map_or(0, |index| index + 1);
+            let end = text[position..]
+                .find('\n')
+                .map_or(text.len(), |index| position + index + 1);
+            if !ranges.contains(&(start, end)) {
+                ranges.push((start, end));
+            }
+        }
+        let count = ranges.len();
+        self.replace_selections(&mut ranges, "");
+        cursors.positions = ranges
+            .into_iter()
+            .map(|(start, _)| (start, start))
+            .collect();
+        count
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;
@@ -643,6 +665,10 @@ mod tests {
         let mut kill = CursorSet::primary(1);
         assert_eq!(e.delete_to_line_end(&mut kill), 1);
         assert_eq!(e.active_document().text, "g");
+        e.active_document_mut().text = "one\ntwo\nthree\n".into();
+        let mut line_delete = CursorSet::primary(5);
+        assert_eq!(e.delete_lines_at_cursors(&mut line_delete), 1);
+        assert_eq!(e.active_document().text, "one\nthree\n");
     }
 
     #[test]
