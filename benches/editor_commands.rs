@@ -43,6 +43,8 @@ fn main() {
     state.remove_duplicate_lines();
     state.active_document_mut().text.push_str("Grüße GRÜßE\n");
     state.find_all("grüße", false, true);
+    let mut replace_cursor = CursorSet::primary(0);
+    state.replace_next(&mut replace_cursor, "grüße", "hello", false, true);
     state.replace_all_insensitive("grüße", "hello");
     println!(
         "editor command throughput: delete/insert, comment/indent, selection, join, trim and dedupe in {:?}",
