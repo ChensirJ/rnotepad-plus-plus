@@ -398,10 +398,16 @@ impl EditorState {
         if positions.is_empty() {
             return 0;
         }
-        let mut ranges: Vec<(usize, usize)> = positions
-            .into_iter()
-            .map(|start| (start, start + query.len()))
-            .collect();
+        let query_chars = query.chars().count();
+        let text = &self.active_document().text;
+        let mut ranges = Vec::with_capacity(positions.len());
+        for start in positions {
+            let end = text[start..]
+                .char_indices()
+                .nth(query_chars)
+                .map_or(text.len(), |(offset, _)| start + offset);
+            ranges.push((start, end));
+        }
         self.replace_selections(&mut ranges, replacement);
         ranges.len()
     }
@@ -1227,6 +1233,9 @@ mod tests {
         e.active_document_mut().text = "one stone ONE".into();
         assert_eq!(e.replace_all_matching("one", "X", false, true), 2);
         assert_eq!(e.active_document().text, "X stone X");
+        e.active_document_mut().text = "Grüße GRÜßE".into();
+        assert_eq!(e.replace_all_matching("grüße", "ok", false, true), 2);
+        assert_eq!(e.active_document().text, "ok ok");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
