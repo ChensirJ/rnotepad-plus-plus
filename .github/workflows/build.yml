@@ -39,6 +39,8 @@ jobs:
         run: cargo test --features gui --test e2e_workflow
       - name: CLI workflow regression
         run: cargo test --features gui --test cli_workflow
+      - name: Search and replace workflow regression
+        run: cargo test --features gui --test search_replace_workflow
       - name: Build release GUI
         run: cargo build --release --features gui --target ${{ matrix.target }}
       - name: Performance smoke benchmark
