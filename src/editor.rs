@@ -513,6 +513,43 @@ impl EditorState {
         count
     }
 
+    pub fn delete_word_forward(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut ranges = Vec::new();
+        for (anchor, position) in &cursors.positions {
+            if anchor != position {
+                ranges.push(((*anchor).min(*position), (*anchor).max(*position)));
+                continue;
+            }
+            let start = (*position).min(text.len());
+            let mut end = start;
+            while end < text.len() {
+                let (index, ch) = text[end..].char_indices().next().unwrap();
+                if ch.is_alphanumeric() || ch == '_' {
+                    end += index + ch.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            while end < text.len() {
+                let (index, ch) = text[end..].char_indices().next().unwrap();
+                if ch.is_whitespace() {
+                    end += index + ch.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            ranges.push((start, end));
+        }
+        let count = ranges.iter().filter(|(start, end)| end > start).count();
+        self.replace_selections(&mut ranges, "");
+        cursors.positions = ranges
+            .into_iter()
+            .map(|(start, _)| (start, start))
+            .collect();
+        count
+    }
+
     pub fn duplicate_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
         let text = &self.active_document().text;
         let mut lines = Vec::new();
@@ -1163,6 +1200,10 @@ mod tests {
         let mut word_backspace = CursorSet::primary(11);
         assert_eq!(e.delete_word_backward(&mut word_backspace), 1);
         assert_eq!(e.active_document().text, "hello");
+        e.active_document_mut().text = "hello world  next".into();
+        let mut word_delete = CursorSet::primary(6);
+        assert_eq!(e.delete_word_forward(&mut word_delete), 1);
+        assert_eq!(e.active_document().text, "hello next");
         e.active_document_mut().text = "go".into();
         let mut duplicate = CursorSet::primary(1);
         assert_eq!(e.duplicate_lines_at_cursors(&mut duplicate), 1);
