@@ -448,6 +448,25 @@ impl EditorState {
         (start, end)
     }
 
+    pub fn foldable_line_ranges(&self) -> Vec<(usize, usize)> {
+        let lines: Vec<&str> = self.active_document().text.lines().collect();
+        let mut stack = Vec::new();
+        let mut ranges = Vec::new();
+        for (line, content) in lines.iter().enumerate() {
+            if content.contains('{') {
+                stack.push(line);
+            }
+            if content.contains('}') {
+                if let Some(start) = stack.pop() {
+                    if line > start {
+                        ranges.push((start, line));
+                    }
+                }
+            }
+        }
+        ranges
+    }
+
     pub fn delete_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
         let text = &self.active_document().text;
         let mut ranges: Vec<(usize, usize)> = cursors
@@ -1210,6 +1229,8 @@ mod tests {
         assert_eq!(e.active_document().text, "abcd");
         e.new_document();
         assert_eq!(e.documents.len(), 2);
+        e.active_document_mut().text = "fn main() {\n  if ready {\n  }\n}\n".into();
+        assert_eq!(e.foldable_line_ranges(), vec![(1, 2), (0, 3)]);
         e.active_document_mut().text = "Rust rust RUST".into();
         assert_eq!(e.replace_all_insensitive("rust", "go"), 3);
         assert_eq!(e.active_document().text, "go go go");
