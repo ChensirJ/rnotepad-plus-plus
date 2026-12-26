@@ -332,5 +332,10 @@ mod tests {
         )
         .text
         .contains("SELECT"));
+        assert!(
+            super::layout_for("# Heading", 14.0, true, crate::language::Language::Markdown)
+                .text
+                .contains("Heading")
+        );
     }
 }
