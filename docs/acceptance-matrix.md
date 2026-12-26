@@ -1,0 +1,33 @@
+# rnotepad++ acceptance matrix
+
+This matrix tracks the Notepad++-style workflows currently covered by the Rust implementation.
+
+| Area | Workflow | Evidence | Status |
+| --- | --- | --- | --- |
+| Editing | Undo/redo, multi-cursor insertion and deletion | `cargo test --features gui` | Covered |
+| Editing | Duplicate, move, join, indent and comment lines | `src/editor.rs`, GUI shortcuts | Covered |
+| Editing | Sort ascending/descending, trim whitespace, deduplicate lines | `src/editor.rs`, editor tests | Covered |
+| Editing | Uppercase, lowercase and toggle case selections | `src/editor.rs`, editor tests | Covered |
+| Search | Find next, find all, replace next and replace all | `src/gui.rs`, `src/editor.rs` | Covered |
+| Files | UTF-8, Windows-1252, LF/CRLF and binary detection | editor and encoding tests | Covered |
+| Large files | Sparse line index and sampled reads | `cargo bench --bench large_file` | Covered |
+| Configuration | Theme, font, tab width, word wrap and keymap persistence | `src/config.rs`, config test | Covered |
+| MCP | Read lines, search and atomic replacement | `src/mcp.rs`, MCP tests | Covered |
+| Plugins | Manifest validation, reload and external command dispatch | `src/plugin.rs`, plugin tests | Covered |
+| Performance | Editing, highlighting and search/replace smoke benchmarks | `benches/`, CI workflow | Covered |
+| GUI parity | Bookmarks, folding, macros, printing and session recovery | — | Planned |
+| Plugin ecosystem | Compatibility with established Notepad++ plugins | — | Planned |
+
+## Reproducible gate
+
+```sh
+cargo test --features gui
+cargo check --release --features gui
+cargo bench --bench large_file -- benchmark-input.txt
+cargo bench --bench editor_commands
+cargo bench --features gui --bench highlighter
+cargo bench --bench search_replace
+```
+
+The cross-platform workflow runs the same functional and performance gates before packaging Linux,
+macOS ARM64 and Windows artifacts.
