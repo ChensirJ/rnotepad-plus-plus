@@ -45,6 +45,7 @@ jobs:
               for _ in range(100000): f.write(line)
           PY
            cargo bench --bench large_file -- benchmark-input.txt
+           cargo bench --bench editor_commands
       - name: Package Unix
         if: runner.os != 'Windows'
         shell: bash
