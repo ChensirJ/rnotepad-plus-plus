@@ -267,3 +267,4 @@ pub mod config;
 pub mod highlighter;
 pub mod language;
 pub mod plugin;
+pub mod session;

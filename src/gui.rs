@@ -3,6 +3,7 @@ use crate::editor::{CursorSet, EditorState};
 use crate::highlighter;
 use crate::language::Language;
 use crate::plugin::PluginRegistry;
+use crate::session::Session;
 use eframe::egui;
 
 pub struct RNotepadApp {
@@ -35,6 +36,10 @@ impl RNotepadApp {
         let mut app = Self::default();
         if let Some(path) = path {
             let _ = app.state.open_document(path);
+        } else if let Some(session_path) = Session::default_path() {
+            for path in Session::load(&session_path).existing_paths().cloned().collect::<Vec<_>>() {
+                let _ = app.state.open_document(path);
+            }
         }
         app
     }
@@ -865,6 +870,17 @@ impl eframe::App for RNotepadApp {
     }
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         let _ = self.config.save();
+        if let Some(path) = Session::default_path() {
+            let session = Session {
+                paths: self
+                    .state
+                    .documents
+                    .iter()
+                    .filter_map(|document| document.path.clone())
+                    .collect(),
+            };
+            let _ = session.save(&path);
+        }
     }
 }
 pub fn run(path: Option<std::path::PathBuf>) -> eframe::Result {
