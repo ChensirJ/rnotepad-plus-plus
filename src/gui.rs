@@ -23,6 +23,12 @@ pub struct RNotepadApp {
     show_plugins: bool,
     vim_insert: bool,
 }
+
+fn plugin_directory() -> Option<std::path::PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(|home| std::path::PathBuf::from(home).join(".rnotepad-plus-plus/plugins"))
+}
 impl RNotepadApp {
     fn with_path(path: Option<std::path::PathBuf>) -> Self {
         let mut app = Self::default();
@@ -358,9 +364,7 @@ impl eframe::App for RNotepadApp {
                         .add_filter("Plugin manifest", &["json"])
                         .pick_file()
                     {
-                        if let Some(home) = std::env::var_os("HOME") {
-                            let dir =
-                                std::path::PathBuf::from(home).join(".rnotepad-plus-plus/plugins");
+                        if let Some(dir) = plugin_directory() {
                             let _ = std::fs::create_dir_all(&dir);
                             if let Some(name) = source.file_name() {
                                 match std::fs::copy(&source, dir.join(name)) {
@@ -372,13 +376,8 @@ impl eframe::App for RNotepadApp {
                     }
                 }
                 if ui.button("Scan ~/.rnotepad-plus-plus/plugins").clicked() {
-                    if let Some(home) = std::env::var_os("HOME") {
-                        let count = self
-                            .plugins
-                            .reload_manifests(
-                                std::path::PathBuf::from(home).join(".rnotepad-plus-plus/plugins"),
-                            )
-                            .unwrap_or(0);
+                    if let Some(dir) = plugin_directory() {
+                        let count = self.plugins.reload_manifests(dir).unwrap_or(0);
                         self.status = format!("Loaded {count} plugin manifest(s)");
                     }
                 }
