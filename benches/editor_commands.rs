@@ -35,8 +35,14 @@ fn main() {
     for _ in 0..500 {
         state.join_lines_at_cursors(&mut cursors);
     }
+    state
+        .active_document_mut()
+        .text
+        .push_str("duplicate\nduplicate\n");
+    state.trim_trailing_whitespace();
+    state.remove_duplicate_lines();
     println!(
-        "editor command throughput: 1000 delete/insert + 500 comment/indent cycles in {:?}",
+        "editor command throughput: delete/insert, comment/indent, selection, join, trim and dedupe in {:?}",
         start.elapsed()
     );
 }
