@@ -20,6 +20,18 @@ fn main() {
             "word ",
         );
     }
+    for _ in 0..1_000 {
+        cursors.positions[0] = (cursors.positions[0].1, cursors.positions[0].1);
+        state.delete_word_forward(&mut cursors);
+        state.insert_at_cursors(
+            &mut cursors
+                .positions
+                .iter_mut()
+                .map(|(_, p)| *p)
+                .collect::<Vec<_>>(),
+            "word ",
+        );
+    }
     for _ in 0..500 {
         state.toggle_line_comments(&mut cursors);
         state.toggle_line_comments(&mut cursors);
