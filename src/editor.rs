@@ -571,11 +571,25 @@ impl EditorState {
     pub fn toggle_line_comments(&mut self, cursors: &mut CursorSet) -> usize {
         let text = &self.active_document().text;
         let mut lines = Vec::new();
-        for (_, position) in &cursors.positions {
-            let position = (*position).min(text.len());
-            let start = text[..position].rfind('\n').map_or(0, |index| index + 1);
-            if !lines.contains(&start) {
-                lines.push(start);
+        for (anchor, position) in &cursors.positions {
+            let first = (*anchor).min(*position).min(text.len());
+            let last = (*anchor).max(*position).min(text.len());
+            let mut point = text[..first].rfind('\n').map_or(0, |index| index + 1);
+            loop {
+                if !lines.contains(&point) {
+                    lines.push(point);
+                }
+                if point >= last {
+                    break;
+                }
+                let Some(offset) = text[point..].find('\n') else {
+                    break;
+                };
+                let next = point + offset + 1;
+                if next > last {
+                    break;
+                }
+                point = next;
             }
         }
         if lines.is_empty() {
@@ -915,6 +929,12 @@ mod tests {
         assert_eq!(e.active_document().text, "// one\nthree\n");
         assert_eq!(e.toggle_line_comments(&mut comment), 1);
         assert_eq!(e.active_document().text, "one\nthree\n");
+        e.active_document_mut().text = "one\ntwo\nthree\n".into();
+        let mut comment_selection = CursorSet::primary(0);
+        comment_selection.add_selection(0, 7);
+        assert_eq!(e.toggle_line_comments(&mut comment_selection), 2);
+        assert_eq!(e.active_document().text, "// one\n// two\nthree\n");
+        e.active_document_mut().text = "one\nthree\n".into();
         let mut uppercase = CursorSet::primary(0);
         uppercase.add_selection(0, 3);
         assert_eq!(e.uppercase_selections(&mut uppercase), 1);
