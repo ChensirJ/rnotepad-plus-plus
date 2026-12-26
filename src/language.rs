@@ -47,7 +47,7 @@ impl Language {
             "ts" => Self::TypeScript,
             "cpp" | "cc" | "h" | "hpp" => Self::Cpp,
             "java" => Self::Java,
-            "json" | "jsonc" => Self::Json,
+            "json" | "jsonc" | "json5" => Self::Json,
             "md" => Self::Markdown,
             "sh" | "bash" => Self::Shell,
             "sql" => Self::Sql,
@@ -119,6 +119,10 @@ mod tests {
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("settings.jsonc"))),
+            Language::Json
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("config.json5"))),
             Language::Json
         );
         assert_eq!(Language::from_path(None), Language::Plain);
