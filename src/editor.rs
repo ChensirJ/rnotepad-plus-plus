@@ -1005,28 +1005,49 @@ impl EditorState {
         if query.is_empty() {
             return Vec::new();
         }
-        let text = if case_sensitive {
-            self.active_document().text.clone()
-        } else {
-            self.active_document().text.to_lowercase()
-        };
-        let needle = if case_sensitive {
-            query.to_string()
-        } else {
-            query.to_lowercase()
-        };
-        text.match_indices(&needle)
-            .filter_map(|(i, _)| {
+        let source = &self.active_document().text;
+        if case_sensitive {
+            return source
+                .match_indices(query)
+                .filter_map(|(index, _)| {
+                    if whole_word {
+                        let before = source[..index].chars().next_back();
+                        let after = source[index + query.len()..].chars().next();
+                        if before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                            || after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                        {
+                            return None;
+                        }
+                    }
+                    Some(index)
+                })
+                .collect();
+        }
+        let needle = query.to_lowercase();
+        let boundaries: Vec<usize> = source
+            .char_indices()
+            .map(|(index, _)| index)
+            .chain(std::iter::once(source.len()))
+            .collect();
+        let query_chars = query.chars().count();
+        boundaries
+            .windows(query_chars + 1)
+            .filter_map(|window| {
+                let start = window[0];
+                let end = *window.last().unwrap();
+                if source[start..end].to_lowercase() != needle {
+                    return None;
+                }
                 if whole_word {
-                    let before = text[..i].chars().next_back();
-                    let after = text[i + needle.len()..].chars().next();
+                    let before = source[..start].chars().next_back();
+                    let after = source[end..].chars().next();
                     if before.is_some_and(|c| c.is_alphanumeric() || c == '_')
                         || after.is_some_and(|c| c.is_alphanumeric() || c == '_')
                     {
                         return None;
                     }
                 }
-                Some(i)
+                Some(start)
             })
             .collect()
     }
