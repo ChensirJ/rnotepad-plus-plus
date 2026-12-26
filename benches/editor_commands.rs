@@ -32,6 +32,9 @@ fn main() {
         cursors.positions[0].1 = state.active_document().text.len() / 2;
         cursors.select_words(&state.active_document().text);
     }
+    for _ in 0..500 {
+        state.join_lines_at_cursors(&mut cursors);
+    }
     println!(
         "editor command throughput: 1000 delete/insert + 500 comment/indent cycles in {:?}",
         start.elapsed()
