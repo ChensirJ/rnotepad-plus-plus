@@ -42,3 +42,7 @@ harness = false
 [[bench]]
 name = "editor_commands"
 harness = false
+
+[[bench]]
+name = "search_replace"
+harness = false
