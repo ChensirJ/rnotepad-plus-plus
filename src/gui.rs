@@ -398,6 +398,14 @@ impl eframe::App for RNotepadApp {
         if ctx.input(|i| {
             (i.modifiers.command || i.modifiers.ctrl)
                 && i.modifiers.alt
+                && i.key_pressed(egui::Key::U)
+        }) {
+            let count = self.state.toggle_case_selections(&mut self.cursor_set);
+            self.status = format!("Toggled case on {count} selection(s)");
+        }
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
                 && i.key_pressed(egui::Key::W)
         }) {
             self.cursor_set

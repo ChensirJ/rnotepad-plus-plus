@@ -794,6 +794,38 @@ impl EditorState {
         ranges.len()
     }
 
+    pub fn toggle_case_selections(&mut self, cursors: &mut CursorSet) -> usize {
+        let mut ranges: Vec<(usize, usize)> = cursors
+            .positions
+            .iter()
+            .filter_map(|(start, end)| {
+                (*start != *end).then_some(((*start).min(*end), (*start).max(*end)))
+            })
+            .collect();
+        ranges.sort_unstable();
+        ranges.dedup();
+        if ranges.is_empty() {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        for (start, end) in ranges.iter().rev() {
+            let replacement: String = doc.text[*start..*end]
+                .chars()
+                .flat_map(|character| {
+                    if character.is_uppercase() {
+                        character.to_lowercase().collect::<Vec<_>>()
+                    } else {
+                        character.to_uppercase().collect::<Vec<_>>()
+                    }
+                })
+                .collect();
+            doc.text.replace_range(*start..*end, &replacement);
+        }
+        doc.dirty = true;
+        ranges.len()
+    }
+
     pub fn transpose_chars(&mut self, cursors: &mut CursorSet) -> usize {
         let mut positions: Vec<usize> = cursors.positions.iter().map(|(_, p)| *p).collect();
         let mut changed = 0;
@@ -1269,6 +1301,11 @@ mod tests {
         assert_eq!(e.active_document().text, "ONE\nthree\n");
         assert_eq!(e.lowercase_selections(&mut uppercase), 1);
         assert_eq!(e.active_document().text, "one\nthree\n");
+        e.active_document_mut().text = "AbC\n".into();
+        let mut toggle_case = CursorSet::primary(3);
+        toggle_case.add_selection(0, 3);
+        assert_eq!(e.toggle_case_selections(&mut toggle_case), 1);
+        assert_eq!(e.active_document().text, "aBc\n");
         e.active_document_mut().text = "ab".into();
         let mut transpose = CursorSet::primary(1);
         assert_eq!(e.transpose_chars(&mut transpose), 1);
