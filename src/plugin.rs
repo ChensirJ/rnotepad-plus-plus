@@ -44,6 +44,7 @@ impl PluginRegistry {
                 if let Ok(data) = fs::read_to_string(path) {
                     if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&data) {
                         if manifest.name.trim().is_empty()
+                            || manifest.version.trim().is_empty()
                             || manifest.tools.is_empty()
                             || manifest
                                 .command
@@ -180,6 +181,20 @@ mod tests {
         fs::write(
             directory.join("invalid.json"),
             r#"{"name":"bad","version":"1","tools":["echo","echo"]}"#,
+        )
+        .unwrap();
+        let mut registry = PluginRegistry::new();
+        assert_eq!(registry.load_manifests(&directory).unwrap(), 0);
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn rejects_manifest_without_version() {
+        let directory = std::env::temp_dir().join(format!("rnp_version_{}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(
+            directory.join("invalid.json"),
+            r#"{"name":"bad","version":"","tools":["echo"]}"#,
         )
         .unwrap();
         let mut registry = PluginRegistry::new();
