@@ -316,6 +316,13 @@ mod tests {
         )
         .is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "a a a");
+        let result = call_tool(
+            "replace_file",
+            &serde_json::json!({"path": path, "old": "missing", "new": "b"}),
+        )
+        .unwrap();
+        assert_eq!(result["replacements"], 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a a a");
         fs::write(&path, "rust rust_value rust").unwrap();
         let result = call_tool(
             "replace_file",
