@@ -104,6 +104,9 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
             Language::Yaml => &["true", "false", "null", "yes", "no"][..],
             Language::Toml => &["true", "false", "string", "integer", "float", "bool"][..],
             Language::Ini => &["true", "false", "yes", "no", "on", "off"][..],
+            Language::R => &[
+                "function", "if", "else", "for", "while", "library", "TRUE", "FALSE", "NULL",
+            ][..],
             Language::Go => &[
                 "package",
                 "import",
@@ -351,6 +354,11 @@ mod tests {
             super::layout_for("enabled = yes", 14.0, true, crate::language::Language::Ini)
                 .text
                 .contains("yes")
+        );
+        assert!(
+            super::layout_for("x <- TRUE", 14.0, true, crate::language::Language::R)
+                .text
+                .contains("TRUE")
         );
     }
 }

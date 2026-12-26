@@ -23,6 +23,7 @@ pub enum Language {
     Lua,
     Toml,
     Ini,
+    R,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -58,6 +59,7 @@ impl Language {
             "lua" => Self::Lua,
             "toml" => Self::Toml,
             "ini" | "cfg" | "properties" => Self::Ini,
+            "r" => Self::R,
             _ => Self::Plain,
         }
     }
@@ -86,6 +88,7 @@ impl Language {
             Self::Lua => "Lua",
             Self::Toml => "TOML",
             Self::Ini => "INI",
+            Self::R => "R",
         }
     }
 }
@@ -146,6 +149,10 @@ mod tests {
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("messages.properties"))),
             Language::Ini
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("analysis.r"))),
+            Language::R
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("index.html"))),
