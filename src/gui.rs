@@ -267,6 +267,10 @@ impl eframe::App for RNotepadApp {
             self.status = "Redid last edit".into();
         }
         if keymap == "emacs" {
+            if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::T)) {
+                let count = self.state.transpose_chars(&mut self.cursor_set);
+                self.status = format!("Transposed {count} character pair(s)");
+            }
             for (key, delta) in [(egui::Key::N, 1isize), (egui::Key::P, -1)] {
                 if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(key)) {
                     self.cursor_set

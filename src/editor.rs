@@ -633,6 +633,35 @@ impl EditorState {
         ranges.len()
     }
 
+    pub fn transpose_chars(&mut self, cursors: &mut CursorSet) -> usize {
+        let mut positions: Vec<usize> = cursors.positions.iter().map(|(_, p)| *p).collect();
+        let mut changed = 0;
+        self.save_undo();
+        let doc = self.active_document_mut();
+        for position in &mut positions {
+            let end = (*position).min(doc.text.len());
+            let Some((right_start, right)) = doc.text[end..].char_indices().next() else {
+                continue;
+            };
+            let right_start = end + right_start;
+            let Some((left_start, left)) = doc.text[..right_start].char_indices().next_back()
+            else {
+                continue;
+            };
+            let left_start = left_start;
+            let right_end = right_start + right.len_utf8();
+            let replacement = format!("{right}{left}");
+            doc.text.replace_range(left_start..right_end, &replacement);
+            *position = left_start + replacement.len();
+            changed += 1;
+        }
+        if changed > 0 {
+            doc.dirty = true;
+        }
+        cursors.positions = positions.into_iter().map(|p| (p, p)).collect();
+        changed
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -768,6 +797,10 @@ mod tests {
         assert_eq!(e.active_document().text, "ONE\nthree\n");
         assert_eq!(e.lowercase_selections(&mut uppercase), 1);
         assert_eq!(e.active_document().text, "one\nthree\n");
+        e.active_document_mut().text = "ab".into();
+        let mut transpose = CursorSet::primary(1);
+        assert_eq!(e.transpose_chars(&mut transpose), 1);
+        assert_eq!(e.active_document().text, "ba");
     }
 
     #[test]
