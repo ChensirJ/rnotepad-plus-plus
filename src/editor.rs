@@ -350,18 +350,35 @@ impl EditorState {
         if query.is_empty() {
             return 0;
         }
-        let lower = self.active_document().text.to_lowercase();
         let needle = query.to_lowercase();
-        let count = lower.matches(&needle).count();
+        let text = &self.active_document().text;
+        let boundaries: Vec<usize> = text
+            .char_indices()
+            .map(|(index, _)| index)
+            .chain(std::iter::once(text.len()))
+            .collect();
+        let query_chars = query.chars().count();
+        let matches: Vec<(usize, usize)> = boundaries
+            .windows(query_chars.saturating_add(1))
+            .filter_map(|window| {
+                let start = window[0];
+                let end = *window.last().unwrap();
+                (text[start..end].to_lowercase() == needle).then_some((start, end))
+            })
+            .collect();
+        let count = matches.len();
         if count > 0 {
             self.save_undo();
             let doc = self.active_document_mut();
             let mut out = String::with_capacity(doc.text.len());
             let mut cursor = 0;
-            for (index, _) in lower.match_indices(&needle) {
-                out.push_str(&doc.text[cursor..index]);
+            for (start, end) in matches {
+                if start < cursor {
+                    continue;
+                }
+                out.push_str(&doc.text[cursor..start]);
                 out.push_str(replacement);
-                cursor = index + query.len();
+                cursor = end;
             }
             out.push_str(&doc.text[cursor..]);
             doc.text = out;
@@ -1043,6 +1060,10 @@ mod tests {
         e.active_document_mut().text = "Rust rust RUST".into();
         assert_eq!(e.replace_all_insensitive("rust", "go"), 3);
         assert_eq!(e.active_document().text, "go go go");
+        e.active_document_mut().text = "Grüße GRÜßE".into();
+        assert_eq!(e.replace_all_insensitive("grüße", "hi"), 2);
+        assert_eq!(e.active_document().text, "hi hi");
+        e.active_document_mut().text = "go go go".into();
         let mut cursors = vec![0, 3];
         e.insert_at_cursors(&mut cursors, "!");
         assert_eq!(e.active_document().text, "!go !go go");
