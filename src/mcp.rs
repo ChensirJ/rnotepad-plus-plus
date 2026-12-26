@@ -38,6 +38,18 @@ fn error(id: Option<Value>, code: i32, message: impl Into<String>) -> Response {
     }
 }
 
+#[cfg(windows)]
+fn replace_path(temporary: &str, path: &str) -> io::Result<()> {
+    // Windows does not replace an existing destination with rename(2).
+    fs::remove_file(path)?;
+    fs::rename(temporary, path)
+}
+
+#[cfg(not(windows))]
+fn replace_path(temporary: &str, path: &str) -> io::Result<()> {
+    fs::rename(temporary, path)
+}
+
 fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
     let path = args
         .get("path")
@@ -70,7 +82,7 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         let updated = text.replace(old, new);
         let temporary = format!("{path}.rnotepad.tmp");
         fs::write(&temporary, updated).map_err(|e| e.to_string())?;
-        fs::rename(&temporary, path).map_err(|e| e.to_string())?;
+        replace_path(&temporary, path).map_err(|e| e.to_string())?;
         return Ok(json!({"path": path, "replacements": count}));
     }
     let file = LargeFile::open(path, 1024, 64 * 1024).map_err(|e| e.to_string())?;
