@@ -35,6 +35,8 @@ jobs:
           targets: ${{ matrix.target }}
       - name: Functional regression tests
         run: cargo test --features gui
+      - name: End-to-end workflow regression
+        run: cargo test --features gui --test e2e_workflow
       - name: Build release GUI
         run: cargo build --release --features gui --target ${{ matrix.target }}
       - name: Performance smoke benchmark
