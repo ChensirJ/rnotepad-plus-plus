@@ -270,7 +270,12 @@ impl eframe::App for RNotepadApp {
             }
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Backspace)) {
-            let count = self.state.backspace_at_cursors(&mut self.cursor_set);
+            let word = ctx.input(|i| i.modifiers.ctrl || i.modifiers.command);
+            let count = if word {
+                self.state.delete_word_backward(&mut self.cursor_set)
+            } else {
+                self.state.backspace_at_cursors(&mut self.cursor_set)
+            };
             self.status = format!("Deleted {count} character(s) backward");
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Delete)) {
