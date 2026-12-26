@@ -212,6 +212,11 @@ impl eframe::App for RNotepadApp {
             let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Duplicated {count} line(s)");
         }
+        if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::L)) {
+            self.cursor_set
+                .select_lines(&self.state.active_document().text);
+            self.status = "Selected current line(s)".into();
+        }
         if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Z)) {
             self.state.undo();
             self.status = "Undid last edit".into();

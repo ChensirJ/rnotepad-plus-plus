@@ -123,6 +123,19 @@ impl CursorSet {
         }
     }
 
+    pub fn select_lines(&mut self, text: &str) {
+        for (anchor, position) in &mut self.positions {
+            let pos = (*position).min(text.len());
+            let start = text[..pos].rfind('\n').map_or(0, |i| i + 1);
+            let end = text[pos..]
+                .find('\n')
+                .map_or(text.len(), |i| pos + i + 1)
+                .min(text.len());
+            *anchor = start;
+            *position = end;
+        }
+    }
+
     pub fn move_vertical(&mut self, text: &str, delta: isize, extend: bool) {
         for (anchor, position) in &mut self.positions {
             let before = &text[..(*position).min(text.len())];
@@ -601,6 +614,9 @@ mod tests {
         assert_eq!(boundary.ranges()[0], (4, 4));
         boundary.move_line_boundary("abc\ndef\nghi", true, false);
         assert_eq!(boundary.ranges()[0], (7, 7));
+        let mut line_selection = CursorSet::primary(5);
+        line_selection.select_lines("abc\ndef\nghi");
+        assert_eq!(line_selection.ranges()[0], (4, 8));
         cursors.move_horizontal(2, 12, false);
         assert_eq!(cursors.ranges()[0], (4, 4));
         cursors.collapse_to(0, 4);
