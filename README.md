@@ -33,6 +33,23 @@ The editor shell, multi-document tabs, syntax highlighting, search/replace, undo
 - `Cmd/Ctrl+S` save
 - `Cmd/Ctrl+F` focus find
 
+## Acceptance checks
+
+The repository keeps repeatable checks for the core editor contract:
+
+```sh
+cargo test --features gui
+cargo check --release --features gui
+cargo bench --bench editor_commands
+cargo bench --features gui --bench highlighter
+```
+
+The cross-platform workflow additionally builds the GUI and runs the large-file
+benchmark on Linux x86_64, macOS ARM64, and Windows x86_64. A release is
+accepted only when all three jobs pass functional tests, release compilation,
+and the performance smoke benchmark; packaged archives are then checked before
+their SHA-256 values are recorded.
+
 The GUI Open button uses the native file picker. Documents retain UTF-8 and detected LF/CRLF metadata; configuration is persisted on exit.
 
 ### Performance smoke test
