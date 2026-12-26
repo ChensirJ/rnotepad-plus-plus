@@ -43,6 +43,9 @@ impl PluginRegistry {
             if path.extension().and_then(|x| x.to_str()) == Some("json") {
                 if let Ok(data) = fs::read_to_string(path) {
                     if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&data) {
+                        if manifest.name.trim().is_empty() || manifest.tools.is_empty() {
+                            continue;
+                        }
                         if let Some(existing) =
                             self.manifests.iter_mut().find(|m| m.name == manifest.name)
                         {
@@ -199,6 +202,8 @@ esac
         assert_eq!(r.load_manifests(&d).unwrap(), 1);
         assert_eq!(r.manifests()[0].name, "demo");
         fs::write(d.join("broken.json"), "not json").unwrap();
+        assert_eq!(r.load_manifests(&d).unwrap(), 0);
+        fs::write(d.join("invalid.json"), r#"{"name":"","tools":[]}"#).unwrap();
         assert_eq!(r.load_manifests(&d).unwrap(), 0);
         assert_eq!(r.load_manifests(&d).unwrap(), 0);
         fs::write(
