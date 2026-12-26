@@ -324,6 +324,14 @@ mod tests {
         .unwrap();
         assert_eq!(result["replacements"], 2);
         assert_eq!(fs::read_to_string(&path).unwrap(), "R rust_value R");
+        fs::write(&path, "Grüße Grüße_value").unwrap();
+        let result = call_tool(
+            "replace_file",
+            &serde_json::json!({"path": path, "old": "Grüße", "new": "OK", "whole_word": true}),
+        )
+        .unwrap();
+        assert_eq!(result["replacements"], 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "OK Grüße_value");
         let _ = fs::remove_file(path);
     }
 }
