@@ -210,6 +210,32 @@ impl CursorSet {
         }
     }
 
+    pub fn select_words(&mut self, text: &str) {
+        for (anchor, position) in &mut self.positions {
+            let pos = (*position).min(text.len());
+            let mut start = pos;
+            while start > 0 {
+                let (index, ch) = text[..start].char_indices().next_back().unwrap();
+                if ch.is_alphanumeric() || ch == '_' {
+                    start = index;
+                } else {
+                    break;
+                }
+            }
+            let mut end = pos;
+            while end < text.len() {
+                let ch = text[end..].chars().next().unwrap();
+                if ch.is_alphanumeric() || ch == '_' {
+                    end += ch.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            *anchor = start;
+            *position = end;
+        }
+    }
+
     pub fn collapse_to(&mut self, index: usize, position: usize) {
         if let Some(cursor) = self.positions.get_mut(index) {
             *cursor = (position, position);
@@ -862,6 +888,9 @@ mod tests {
         assert_eq!(e.active_document().text, "\tone\n\ttwo\n");
         assert_eq!(e.unindent_lines_at_cursors(&mut indent), 2);
         assert_eq!(e.active_document().text, "one\ntwo\n");
+        let mut word = CursorSet::primary(1);
+        word.select_words("hello world");
+        assert_eq!(word.ranges()[0], (0, 5));
     }
 
     #[test]

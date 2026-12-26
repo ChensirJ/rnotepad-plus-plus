@@ -362,6 +362,15 @@ impl eframe::App for RNotepadApp {
             let count = self.state.lowercase_selections(&mut self.cursor_set);
             self.status = format!("Lowercased {count} selection(s)");
         }
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && i.key_pressed(egui::Key::W)
+        }) {
+            self.cursor_set
+                .select_words(&self.state.active_document().text);
+            self.status = "Selected word(s)".into();
+        }
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::CloseBracket)) {
             let count = self.state.indent_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Indented {count} line(s)");
