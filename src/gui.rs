@@ -200,6 +200,14 @@ impl eframe::App for RNotepadApp {
                 }
             }
         }
+        if keymap != "emacs"
+            && ctx
+                .input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::A))
+        {
+            let length = self.state.active_document().text.len();
+            self.cursor_set.positions = vec![(0, length)];
+            self.status = "Selected all".into();
+        }
         if keymap == "emacs" {
             for (key, delta) in [(egui::Key::N, 1isize), (egui::Key::P, -1)] {
                 if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(key)) {
