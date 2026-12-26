@@ -57,7 +57,7 @@ impl Language {
             "swift" => Self::Swift,
             "lua" => Self::Lua,
             "toml" => Self::Toml,
-            "ini" | "cfg" => Self::Ini,
+            "ini" | "cfg" | "properties" => Self::Ini,
             _ => Self::Plain,
         }
     }
@@ -141,6 +141,10 @@ mod tests {
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("settings.ini"))),
+            Language::Ini
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("messages.properties"))),
             Language::Ini
         );
         assert_eq!(
