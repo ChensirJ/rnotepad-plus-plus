@@ -208,6 +208,10 @@ impl eframe::App for RNotepadApp {
             self.cursor_set.positions = vec![(0, length)];
             self.status = "Selected all".into();
         }
+        if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::D)) {
+            let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
+            self.status = format!("Duplicated {count} line(s)");
+        }
         if keymap == "emacs" {
             for (key, delta) in [(egui::Key::N, 1isize), (egui::Key::P, -1)] {
                 if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(key)) {
