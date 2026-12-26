@@ -20,8 +20,12 @@ fn main() {
             "word ",
         );
     }
+    for _ in 0..500 {
+        state.toggle_line_comments(&mut cursors);
+        state.toggle_line_comments(&mut cursors);
+    }
     println!(
-        "editor command throughput: 1000 delete/insert cycles in {:?}",
+        "editor command throughput: 1000 delete/insert + 500 comment-toggle cycles in {:?}",
         start.elapsed()
     );
 }
