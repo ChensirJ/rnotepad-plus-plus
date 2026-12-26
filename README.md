@@ -21,11 +21,11 @@ cargo run --features gui -- --gui
 cargo run -- --mcp
 ```
 
-Line numbers are zero-based. MCP exposes `read_line` and `file_stats` tools using JSON-RPC over stdin/stdout. Build a release binary with `cargo build --release`.
+Line numbers are zero-based. MCP exposes `read_line`, `read_lines`, `file_stats`, `search_file`, and atomic exact-text `replace_file` tools using JSON-RPC over stdin/stdout. Build a release binary with `cargo build --release`.
 
 ## Roadmap
 
-The editor shell, multi-document tabs, syntax highlighting, search/replace, undo/redo, settings, and native packaging are planned as the next layers on this portable core.
+The editor shell, multi-document tabs, syntax highlighting, search/replace, undo/redo, settings, plugin manifests, and native packaging are implemented incrementally on this portable core.
 
 ### Editor shortcuts
 
