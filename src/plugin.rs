@@ -198,6 +198,10 @@ esac
         assert!(r
             .execute_manifest("demo", "missing", &serde_json::json!({}))
             .is_err());
+        fs::write(&script, "#!/bin/sh\nprintf 'not-json'\n").unwrap();
+        assert!(r
+            .execute_manifest("demo", "run", &serde_json::json!({"value": 42}))
+            .is_err());
         let _ = fs::remove_dir_all(d);
     }
 
