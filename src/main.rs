@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 
 fn usage(program: &str) {
+    eprintln!("Usage: {program} [--gui [file]]");
     eprintln!("Usage: {program} <file> [line-number] [--stride N] [--chunk-size N]");
     eprintln!("       {program} <file> --stats [--stride N] [--chunk-size N]");
     eprintln!("Line numbers are zero-based. Without a line number, lines are streamed to stdout.");
@@ -20,6 +21,10 @@ fn run() -> Result<(), String> {
     let mut args = env::args();
     let program = args.next().unwrap_or_else(|| "rnotepad++".into());
     let first = args.next();
+    if first.is_none() {
+        #[cfg(feature = "gui")]
+        return rnotepad_plus_plus::gui::run(None).map_err(|e| e.to_string());
+    }
     if first.as_deref() == Some("--gui") {
         #[cfg(feature = "gui")]
         return rnotepad_plus_plus::gui::run(args.next().map(std::path::PathBuf::from))
