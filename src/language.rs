@@ -25,6 +25,7 @@ pub enum Language {
     Ini,
     R,
     Scala,
+    Dart,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -62,6 +63,7 @@ impl Language {
             "ini" | "cfg" | "properties" => Self::Ini,
             "r" => Self::R,
             "scala" => Self::Scala,
+            "dart" => Self::Dart,
             _ => Self::Plain,
         }
     }
@@ -92,6 +94,7 @@ impl Language {
             Self::Ini => "INI",
             Self::R => "R",
             Self::Scala => "Scala",
+            Self::Dart => "Dart",
         }
     }
 }
@@ -160,6 +163,10 @@ mod tests {
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("Main.scala"))),
             Language::Scala
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("main.dart"))),
+            Language::Dart
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("index.html"))),

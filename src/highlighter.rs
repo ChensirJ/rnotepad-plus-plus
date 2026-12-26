@@ -111,6 +111,10 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "class", "object", "trait", "def", "val", "var", "match", "case", "extends",
                 "import",
             ][..],
+            Language::Dart => &[
+                "class", "void", "final", "const", "var", "import", "return", "async", "await",
+                "extends",
+            ][..],
             Language::Go => &[
                 "package",
                 "import",
@@ -369,5 +373,13 @@ mod tests {
                 .text
                 .contains("object")
         );
+        assert!(super::layout_for(
+            "final value = 1",
+            14.0,
+            true,
+            crate::language::Language::Dart
+        )
+        .text
+        .contains("final"));
     }
 }
