@@ -21,6 +21,8 @@ pub struct PluginManifest {
     pub tools: Vec<String>,
     #[serde(default)]
     pub command: Option<String>,
+    #[serde(default)]
+    pub command_args: Vec<String>,
 }
 pub struct PluginRegistry {
     plugins: HashMap<String, Box<dyn Plugin>>,
@@ -92,6 +94,7 @@ impl PluginRegistry {
             .ok_or_else(|| "manifest has no executable command".to_string())?;
         let input = serde_json::json!({"tool": tool, "arguments": args}).to_string();
         let output = Command::new(command)
+            .args(&manifest.command_args)
             .arg(name)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
@@ -165,6 +168,7 @@ mod tests {
             description: String::new(),
             tools: vec!["echo".into(), "format".into()],
             command: None,
+            command_args: Vec::new(),
         });
         assert_eq!(r.tool_names(), vec!["echo", "format"]);
         assert_eq!(
@@ -229,6 +233,7 @@ esac
             description: String::new(),
             tools: vec!["run".into()],
             command: Some(script.to_string_lossy().into()),
+            command_args: Vec::new(),
         };
         r.manifests.push(manifest);
         assert_eq!(
