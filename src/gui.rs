@@ -2,6 +2,7 @@ use crate::config::Config;
 use crate::editor::{CursorSet, EditorState};
 use crate::highlighter;
 use crate::language::Language;
+use crate::r#macro::EditorMacro;
 use crate::plugin::PluginRegistry;
 use crate::session::Session;
 use eframe::egui;
@@ -24,6 +25,8 @@ pub struct RNotepadApp {
     show_plugins: bool,
     vim_insert: bool,
     bookmarks: Vec<usize>,
+    macro_recording: EditorMacro,
+    recording_macro: bool,
 }
 
 fn plugin_directory() -> Option<std::path::PathBuf> {
@@ -64,6 +67,8 @@ impl Default for RNotepadApp {
             show_plugins: false,
             vim_insert: true,
             bookmarks: Vec::new(),
+            macro_recording: EditorMacro::default(),
+            recording_macro: false,
         }
     }
 }
@@ -304,6 +309,22 @@ impl eframe::App for RNotepadApp {
             self.state.redo();
             self.status = "Redid last edit".into();
         }
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl) && i.modifiers.alt && i.key_pressed(egui::Key::R)
+        }) {
+            self.recording_macro = !self.recording_macro;
+            self.status = if self.recording_macro {
+                "Macro recording started".into()
+            } else {
+                "Macro recording stopped".into()
+            };
+        }
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl) && i.modifiers.alt && i.key_pressed(egui::Key::P)
+        }) {
+            self.macro_recording.replay(&mut self.state, &mut self.cursor_set);
+            self.status = format!("Replayed {} macro action(s)", self.macro_recording.actions().len());
+        }
         if keymap == "emacs" {
             if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::T)) {
                 let count = self.state.transpose_chars(&mut self.cursor_set);
@@ -357,7 +378,21 @@ impl eframe::App for RNotepadApp {
                 self.status = format!("Deleted to end of line ({count})");
             }
         }
+        if self.recording_macro {
+            let typed: Vec<String> = ctx.input(|input| {
+                input.events.iter().filter_map(|event| match event {
+                    egui::Event::Text(text) => Some(text.clone()),
+                    _ => None,
+                }).collect()
+            });
+            for text in typed {
+                self.macro_recording.record_insert(text);
+            }
+        }
         if ctx.input(|i| i.key_pressed(egui::Key::Backspace)) {
+            if self.recording_macro {
+                self.macro_recording.record_delete_backward();
+            }
             let word = ctx.input(|i| i.modifiers.ctrl || i.modifiers.command);
             let count = if word {
                 self.state.delete_word_backward(&mut self.cursor_set)
@@ -790,6 +825,21 @@ impl eframe::App for RNotepadApp {
                         self.state.active = i;
                     }
                 }
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                let label = if self.recording_macro { "■ Stop macro" } else { "● Record macro" };
+                if ui.button(label).clicked() {
+                    self.recording_macro = !self.recording_macro;
+                }
+                if ui.button("▶ Replay macro").clicked() {
+                    self.macro_recording.replay(&mut self.state, &mut self.cursor_set);
+                    self.status = format!("Replayed {} macro action(s)", self.macro_recording.actions().len());
+                }
+                if ui.button("Clear macro").clicked() {
+                    self.macro_recording = EditorMacro::default();
+                }
+                ui.label(format!("{} action(s)", self.macro_recording.actions().len()));
             });
             ui.separator();
             ui.horizontal(|ui| {
