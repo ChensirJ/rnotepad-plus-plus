@@ -17,6 +17,7 @@ This matrix tracks the Notepad++-style workflows currently covered by the Rust i
 | End-to-end | Open, fold detection, macro replay, HTML export and save round-trip | `tests/e2e_workflow.rs` | Covered |
 | CLI | Line reads and sparse-file statistics | `tests/cli_workflow.rs`, cross-platform CI | Covered |
 | Printing | Platform printer command availability smoke check | `.github/workflows/build.yml` | Covered |
+| Printing E2E | Self-contained HTML print export and escaping | `tests/print_workflow.rs` | Covered |
 | Performance threshold | 20,000-line sparse index and 100,000-match bulk replace under one second | `tests/performance_workflow.rs`, cross-platform CI | Covered |
 | Plugins | Manifest validation, reload, command arguments and external command dispatch | `src/plugin.rs`, `tests/plugin_workflow.rs` | Covered |
 | Performance | Editing, highlighting and search/replace smoke benchmarks | `benches/`, CI workflow | Covered |
