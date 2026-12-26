@@ -329,8 +329,17 @@ impl eframe::App for RNotepadApp {
             self.status = format!("Deleted {count} character(s) backward");
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Delete)) {
-            let count = self.state.delete_at_cursors(&mut self.cursor_set);
-            self.status = format!("Deleted {count} character(s)");
+            let word = ctx.input(|i| i.modifiers.ctrl || i.modifiers.command);
+            let count = if word {
+                self.state.delete_word_forward(&mut self.cursor_set)
+            } else {
+                self.state.delete_at_cursors(&mut self.cursor_set)
+            };
+            self.status = if word {
+                format!("Deleted {count} word(s) forward")
+            } else {
+                format!("Deleted {count} character(s)")
+            };
         }
         if ctx.input(|i| {
             (i.modifiers.command || i.modifiers.ctrl)
