@@ -269,6 +269,13 @@ mod tests {
         .unwrap();
         assert_eq!(result["replacements"], 2);
         assert_eq!(fs::read_to_string(&path).unwrap(), "1 two 1");
+        fs::write(&path, "a a a").unwrap();
+        assert!(call_tool(
+            "replace_file",
+            &serde_json::json!({"path": path, "old": "a", "new": "b", "max_replacements": 2}),
+        )
+        .is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a a a");
         let _ = fs::remove_file(path);
     }
 }
