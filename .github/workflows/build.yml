@@ -46,6 +46,8 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             powershell -NoProfile -Command "Get-Command powershell | Out-Null"
+          elif [[ "$RUNNER_OS" == "Linux" ]]; then
+            command -v lp || (sudo apt-get update && sudo apt-get install -y cups-client)
           else
             command -v lp
           fi
