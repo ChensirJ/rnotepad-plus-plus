@@ -522,6 +522,48 @@ impl EditorState {
         count
     }
 
+    pub fn toggle_line_comments(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut lines = Vec::new();
+        for (_, position) in &cursors.positions {
+            let position = (*position).min(text.len());
+            let start = text[..position].rfind('\n').map_or(0, |index| index + 1);
+            if !lines.contains(&start) {
+                lines.push(start);
+            }
+        }
+        if lines.is_empty() {
+            return 0;
+        }
+        let mut ranges = Vec::new();
+        for start in lines {
+            let end = text[start..]
+                .find('\n')
+                .map_or(text.len(), |index| start + index);
+            ranges.push((start, end));
+        }
+        let uncomment = ranges
+            .iter()
+            .all(|(start, end)| text[*start..*end].trim_start().starts_with("// "));
+        self.save_undo();
+        let count = ranges.len();
+        let doc = self.active_document_mut();
+        for (start, end) in ranges.into_iter().rev() {
+            let line = &doc.text[start..end];
+            let indent = line.len() - line.trim_start().len();
+            let offset = start + indent;
+            if uncomment {
+                if doc.text[offset..end].starts_with("// ") {
+                    doc.text.replace_range(offset..offset + 3, "");
+                }
+            } else {
+                doc.text.insert_str(offset, "// ");
+            }
+        }
+        doc.dirty = true;
+        count
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;
@@ -668,6 +710,11 @@ mod tests {
         e.active_document_mut().text = "one\ntwo\nthree\n".into();
         let mut line_delete = CursorSet::primary(5);
         assert_eq!(e.delete_lines_at_cursors(&mut line_delete), 1);
+        assert_eq!(e.active_document().text, "one\nthree\n");
+        let mut comment = CursorSet::primary(2);
+        assert_eq!(e.toggle_line_comments(&mut comment), 1);
+        assert_eq!(e.active_document().text, "// one\nthree\n");
+        assert_eq!(e.toggle_line_comments(&mut comment), 1);
         assert_eq!(e.active_document().text, "one\nthree\n");
     }
 

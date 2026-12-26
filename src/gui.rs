@@ -336,6 +336,12 @@ impl eframe::App for RNotepadApp {
             let count = self.state.delete_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Deleted {count} line(s)");
         }
+        if ctx
+            .input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Slash))
+        {
+            let count = self.state.toggle_line_comments(&mut self.cursor_set);
+            self.status = format!("Toggled comments on {count} line(s)");
+        }
         if keymap == "default" && ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::D)) {
             let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Duplicated {count} line(s)");
