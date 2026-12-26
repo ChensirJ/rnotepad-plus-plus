@@ -393,6 +393,14 @@ impl eframe::App for RNotepadApp {
             let count = self.state.join_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Joined {count} line break(s)");
         }
+        if ctx.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::ArrowUp)) {
+            let count = self.state.move_lines(&mut self.cursor_set, -1);
+            self.status = format!("Moved {count} line(s) up");
+        }
+        if ctx.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::ArrowDown)) {
+            let count = self.state.move_lines(&mut self.cursor_set, 1);
+            self.status = format!("Moved {count} line(s) down");
+        }
         if keymap == "default" && ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::D)) {
             let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Duplicated {count} line(s)");

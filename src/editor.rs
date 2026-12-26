@@ -800,6 +800,61 @@ impl EditorState {
         offsets.len()
     }
 
+    pub fn move_lines(&mut self, cursors: &mut CursorSet, direction: isize) -> usize {
+        if direction == 0 || cursors.positions.is_empty() {
+            return 0;
+        }
+        let position = cursors.positions[0].1;
+        let text = &self.active_document().text;
+        let start = text[..position.min(text.len())]
+            .rfind('\n')
+            .map_or(0, |index| index + 1);
+        let end = text[start..]
+            .find('\n')
+            .map_or(text.len(), |offset| start + offset + 1);
+        let (other_start, other_end) = if direction < 0 {
+            if start == 0 {
+                return 0;
+            }
+            let previous_start = text[..start - 1].rfind('\n').map_or(0, |index| index + 1);
+            (previous_start, start)
+        } else {
+            if end >= text.len() {
+                return 0;
+            }
+            let next_end = text[end..]
+                .find('\n')
+                .map_or(text.len(), |offset| end + offset + 1);
+            (end, next_end)
+        };
+        self.save_undo();
+        let doc = self.active_document_mut();
+        let replacement = if direction < 0 {
+            format!(
+                "{}{}",
+                &doc.text[start..end],
+                &doc.text[other_start..other_end]
+            )
+        } else {
+            format!(
+                "{}{}",
+                &doc.text[other_start..other_end],
+                &doc.text[start..end]
+            )
+        };
+        let range_start = other_start.min(start);
+        let range_end = other_end.max(end);
+        doc.text.replace_range(range_start..range_end, &replacement);
+        doc.dirty = true;
+        let shift = if direction < 0 {
+            other_start
+        } else {
+            start + (other_end - other_start)
+        };
+        cursors.positions[0] = (shift, shift);
+        1
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -955,6 +1010,10 @@ mod tests {
         let mut join = CursorSet::primary(1);
         assert_eq!(e.join_lines_at_cursors(&mut join), 1);
         assert_eq!(e.active_document().text, "one two\n");
+        e.active_document_mut().text = "one\ntwo\nthree\n".into();
+        let mut move_line = CursorSet::primary(5);
+        assert_eq!(e.move_lines(&mut move_line, 1), 1);
+        assert_eq!(e.active_document().text, "one\nthree\ntwo\n");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
