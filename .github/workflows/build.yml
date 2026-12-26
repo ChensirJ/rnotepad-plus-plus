@@ -77,7 +77,8 @@ jobs:
           mkdir package
           cp target/${{ matrix.target }}/release/rnotepad-plus-plus package/
           cp README.md LICENSE package/ 2>/dev/null || true
-          tar -czf ${{ matrix.archive }} -C package .
+           tar -czf ${{ matrix.archive }} -C package .
+           tar -tzf ${{ matrix.archive }} >/dev/null
       - name: Package Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -85,7 +86,9 @@ jobs:
           New-Item package -ItemType Directory
           Copy-Item target/${{ matrix.target }}/release/rnotepad-plus-plus.exe package/
           Copy-Item README.md package/
-          Compress-Archive -Path package/* -DestinationPath ${{ matrix.archive }}
+           Compress-Archive -Path package/* -DestinationPath ${{ matrix.archive }}
+           Expand-Archive -Path ${{ matrix.archive }} -DestinationPath package-verify -Force
+           if (-not (Test-Path package-verify/rnotepad-plus-plus.exe)) { throw "artifact verification failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.archive }}
