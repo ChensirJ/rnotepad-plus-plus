@@ -162,6 +162,17 @@ impl eframe::App for RNotepadApp {
                 self.cursor_set
                     .move_word(&self.state.active_document().text, false, false);
             }
+            if ctx.input(|i| i.key_pressed(egui::Key::Num0)) {
+                self.cursor_set.move_line_boundary(
+                    &self.state.active_document().text,
+                    false,
+                    false,
+                );
+            }
+            if ctx.input(|i| i.modifiers.shift && i.key_pressed(egui::Key::Num4)) {
+                self.cursor_set
+                    .move_line_boundary(&self.state.active_document().text, true, false);
+            }
             if ctx.input(|i| i.key_pressed(egui::Key::X)) {
                 let count = self.state.delete_at_cursors(&mut self.cursor_set);
                 self.status = format!("Deleted {count} character(s)");
