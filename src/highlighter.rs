@@ -338,5 +338,13 @@ mod tests {
                 .text
                 .contains("Heading")
         );
+        assert!(super::layout_for(
+            "enabled = true",
+            14.0,
+            true,
+            crate::language::Language::Toml
+        )
+        .text
+        .contains("true"));
     }
 }
