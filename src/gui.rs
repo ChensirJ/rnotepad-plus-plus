@@ -6,6 +6,8 @@ use crate::r#macro::EditorMacro;
 use crate::plugin::PluginRegistry;
 use crate::session::Session;
 use eframe::egui;
+use std::collections::HashSet;
+use std::fs;
 
 pub struct RNotepadApp {
     state: EditorState,
@@ -27,6 +29,7 @@ pub struct RNotepadApp {
     bookmarks: Vec<usize>,
     macro_recording: EditorMacro,
     recording_macro: bool,
+    folded_blocks: HashSet<usize>,
 }
 
 fn plugin_directory() -> Option<std::path::PathBuf> {
@@ -69,6 +72,7 @@ impl Default for RNotepadApp {
             bookmarks: Vec::new(),
             macro_recording: EditorMacro::default(),
             recording_macro: false,
+            folded_blocks: HashSet::new(),
         }
     }
 }
@@ -578,6 +582,28 @@ impl eframe::App for RNotepadApp {
                         Err(e) => self.status = e.to_string(),
                     }
                 }
+                if ui.button("Export").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .set_file_name("document.txt")
+                        .save_file()
+                    {
+                        match fs::write(&path, &self.state.active_document().text) {
+                            Ok(()) => self.status = format!("Exported to {}", path.display()),
+                            Err(error) => self.status = error.to_string(),
+                        }
+                    }
+                }
+                if ui.button("Print").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .set_file_name("document-print.txt")
+                        .save_file()
+                    {
+                        match fs::write(&path, &self.state.active_document().text) {
+                            Ok(()) => self.status = format!("Print export written to {}", path.display()),
+                            Err(error) => self.status = error.to_string(),
+                        }
+                    }
+                }
                 if ui.button("Undo").clicked() {
                     self.state.undo();
                 }
@@ -823,6 +849,16 @@ impl eframe::App for RNotepadApp {
                     };
                     if ui.selectable_label(i == self.state.active, label).clicked() {
                         self.state.active = i;
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Code folds:");
+                let ranges = self.state.foldable_line_ranges();
+                for (start, end) in ranges {
+                    let folded = self.folded_blocks.contains(&start);
+                    if ui.button(format!("{} {}-{}", if folded { "▶" } else { "▼" }, start + 1, end + 1)).clicked() {
+                        if folded { self.folded_blocks.remove(&start); } else { self.folded_blocks.insert(start); }
                     }
                 }
             });
