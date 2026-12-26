@@ -349,18 +349,6 @@ impl eframe::App for RNotepadApp {
             let count = self.state.delete_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Deleted {count} line(s)");
         }
-        if keymap != "emacs"
-            && ctx.input(|i| {
-                (i.modifiers.command || i.modifiers.ctrl)
-                    && !i.modifiers.shift
-                    && i.key_pressed(egui::Key::D)
-            })
-        {
-            let count = self
-                .state
-                .duplicate_lines_at_cursors(&mut self.cursor_set);
-            self.status = format!("Duplicated {count} line(s)");
-        }
         if ctx.input(|i| {
             (i.modifiers.command || i.modifiers.ctrl)
                 && i.modifiers.shift
