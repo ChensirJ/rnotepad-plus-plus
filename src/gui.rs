@@ -4,6 +4,7 @@ use crate::highlighter;
 use crate::language::Language;
 use crate::r#macro::EditorMacro;
 use crate::plugin::PluginRegistry;
+use crate::print::print_file;
 use crate::session::Session;
 use eframe::egui;
 use std::collections::HashSet;
@@ -599,7 +600,10 @@ impl eframe::App for RNotepadApp {
                         .save_file()
                     {
                         match fs::write(&path, self.state.active_document().print_html()) {
-                            Ok(()) => self.status = format!("Print export written to {}", path.display()),
+                            Ok(()) => match print_file(&path) {
+                                Ok(()) => self.status = format!("Sent to default printer: {}", path.display()),
+                                Err(error) => self.status = format!("Print export written; printer error: {error}"),
+                            },
                             Err(error) => self.status = error.to_string(),
                         }
                     }
