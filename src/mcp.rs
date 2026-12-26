@@ -55,6 +55,27 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .ok_or("line is out of range")?;
             Ok(json!({"path": path, "line": line, "content": value}))
         }
+        "read_lines" => {
+            let start = args
+                .get("start")
+                .and_then(Value::as_u64)
+                .ok_or("start is required")?;
+            let end = args
+                .get("end")
+                .and_then(Value::as_u64)
+                .unwrap_or(start + 100);
+            if end < start || end - start > 1000 {
+                return Err("end must be >= start and span at most 1000 lines".into());
+            }
+            let mut lines = Vec::new();
+            for line in start..end {
+                let Some(content) = file.read_line(line).map_err(|e| e.to_string())? else {
+                    break;
+                };
+                lines.push(json!({"line": line, "content": content}));
+            }
+            Ok(json!({"path": path, "start": start, "lines": lines}))
+        }
         "file_stats" => Ok(
             json!({"path": path, "bytes": file.byte_len(), "lines": file.line_count(), "checkpoints": file.checkpoint_count()}),
         ),
@@ -127,6 +148,7 @@ pub fn serve() -> io::Result<()> {
                         id,
                         json!({"tools":[
                             {"name":"read_line","description":"Read one zero-based line from a large file","inputSchema":{"type":"object","required":["path","line"],"properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":0}}}},
+                            {"name":"read_lines","description":"Read a bounded zero-based line range from a large file","inputSchema":{"type":"object","required":["path","start"],"properties":{"path":{"type":"string"},"start":{"type":"integer","minimum":0},"end":{"type":"integer","minimum":0,"maximum":1000}}}},
                             {"name":"file_stats","description":"Return byte and line counts without loading the file","inputSchema":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}},
                         {"name":"search_file","description":"Find matching lines in a large file","inputSchema":{"type":"object","required":["path","query"],"properties":{"path":{"type":"string"},"query":{"type":"string"},"case_sensitive":{"type":"boolean","default":true},"whole_word":{"type":"boolean","default":false}}}}
                         ]}),
@@ -168,6 +190,12 @@ mod tests {
         assert_eq!(result["matches"].as_array().unwrap().len(), 1);
         let result = call_tool("search_file", &serde_json::json!({"path": path, "query": "rust", "case_sensitive": false, "whole_word": true})).unwrap();
         assert_eq!(result["matches"].as_array().unwrap().len(), 1);
+        let result = call_tool(
+            "read_lines",
+            &serde_json::json!({"path": path, "start": 0, "end": 2}),
+        )
+        .unwrap();
+        assert_eq!(result["lines"].as_array().unwrap().len(), 2);
         let _ = fs::remove_file(path);
     }
 }
