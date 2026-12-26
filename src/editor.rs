@@ -686,6 +686,36 @@ impl EditorState {
         starts.len()
     }
 
+    pub fn unindent_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut starts = Vec::new();
+        for (anchor, position) in &cursors.positions {
+            for point in [*anchor, *position] {
+                let point = point.min(text.len());
+                let start = text[..point].rfind('\n').map_or(0, |index| index + 1);
+                if !starts.contains(&start) {
+                    starts.push(start);
+                }
+            }
+        }
+        let mut changed = 0;
+        self.save_undo();
+        let doc = self.active_document_mut();
+        for start in starts.iter().rev() {
+            if doc.text[*start..].starts_with('\t') {
+                doc.text.replace_range(*start..*start + 1, "");
+                changed += 1;
+            } else if doc.text[*start..].starts_with("    ") {
+                doc.text.replace_range(*start..*start + 4, "");
+                changed += 1;
+            }
+        }
+        if changed > 0 {
+            doc.dirty = true;
+        }
+        changed
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -830,6 +860,8 @@ mod tests {
         indent.add_selection(0, 3);
         assert_eq!(e.indent_lines_at_cursors(&mut indent), 2);
         assert_eq!(e.active_document().text, "\tone\n\ttwo\n");
+        assert_eq!(e.unindent_lines_at_cursors(&mut indent), 2);
+        assert_eq!(e.active_document().text, "one\ntwo\n");
     }
 
     #[test]
