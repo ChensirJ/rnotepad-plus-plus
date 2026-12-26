@@ -28,6 +28,10 @@ fn main() {
         state.indent_lines_at_cursors(&mut cursors);
         state.unindent_lines_at_cursors(&mut cursors);
     }
+    for _ in 0..500 {
+        cursors.positions[0].1 = state.active_document().text.len() / 2;
+        cursors.select_words(&state.active_document().text);
+    }
     println!(
         "editor command throughput: 1000 delete/insert + 500 comment/indent cycles in {:?}",
         start.elapsed()
