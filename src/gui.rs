@@ -528,12 +528,12 @@ impl eframe::App for RNotepadApp {
                 ui.checkbox(&mut self.case_sensitive, "Case");
                 ui.checkbox(&mut self.whole_word, "Word");
                 if ui.button("Replace all").clicked() {
-                    let count = if self.case_sensitive {
-                        self.state.replace_all(&self.search, &self.replacement)
-                    } else {
-                        self.state
-                            .replace_all_insensitive(&self.search, &self.replacement)
-                    };
+                    let count = self.state.replace_all_matching(
+                        &self.search,
+                        &self.replacement,
+                        self.case_sensitive,
+                        self.whole_word,
+                    );
                     self.status = format!("Replaced {count} match(es)");
                 }
                 if ui.button("Replace next").clicked() {

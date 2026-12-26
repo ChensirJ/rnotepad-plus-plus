@@ -387,6 +387,25 @@ impl EditorState {
         count
     }
 
+    pub fn replace_all_matching(
+        &mut self,
+        query: &str,
+        replacement: &str,
+        case_sensitive: bool,
+        whole_word: bool,
+    ) -> usize {
+        let positions = self.find_all(query, case_sensitive, whole_word);
+        if positions.is_empty() {
+            return 0;
+        }
+        let mut ranges: Vec<(usize, usize)> = positions
+            .into_iter()
+            .map(|start| (start, start + query.len()))
+            .collect();
+        self.replace_selections(&mut ranges, replacement);
+        ranges.len()
+    }
+
     pub fn line_count(&self) -> usize {
         self.active_document().text.lines().count().max(1)
     }
@@ -1184,6 +1203,9 @@ mod tests {
         replace_next.positions[0].1 = e.active_document().text.len();
         assert!(e.replace_next(&mut replace_next, "one", "2", true, true));
         assert_eq!(e.active_document().text, "1 two 2");
+        e.active_document_mut().text = "one stone ONE".into();
+        assert_eq!(e.replace_all_matching("one", "X", false, true), 2);
+        assert_eq!(e.active_document().text, "X stone X");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
