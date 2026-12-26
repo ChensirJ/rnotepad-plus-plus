@@ -603,6 +603,17 @@ impl eframe::App for RNotepadApp {
                         self.status = "No match".into();
                     }
                 }
+                if ui.button("Select all matches").clicked() {
+                    let matches = self
+                        .state
+                        .find_all(&self.search, self.case_sensitive, self.whole_word);
+                    let match_len = self.search.len();
+                    self.cursor_set.positions = matches
+                        .into_iter()
+                        .map(|start| (start, start + match_len))
+                        .collect();
+                    self.status = format!("Selected {} match(es)", self.cursor_set.positions.len());
+                }
             });
         });
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
