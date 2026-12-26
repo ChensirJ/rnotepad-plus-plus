@@ -115,6 +115,19 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
                 "class", "void", "final", "const", "var", "import", "return", "async", "await",
                 "extends",
             ][..],
+            Language::Elixir => &[
+                "def",
+                "defmodule",
+                "do",
+                "end",
+                "case",
+                "cond",
+                "fn",
+                "in",
+                "use",
+                "alias",
+                "import",
+            ][..],
             Language::Go => &[
                 "package",
                 "import",
@@ -381,5 +394,13 @@ mod tests {
         )
         .text
         .contains("final"));
+        assert!(super::layout_for(
+            "defmodule Demo do",
+            14.0,
+            true,
+            crate::language::Language::Elixir
+        )
+        .text
+        .contains("defmodule"));
     }
 }

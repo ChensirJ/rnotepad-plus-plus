@@ -26,6 +26,7 @@ pub enum Language {
     R,
     Scala,
     Dart,
+    Elixir,
 }
 impl Language {
     pub fn from_path(path: Option<&std::path::Path>) -> Self {
@@ -64,6 +65,7 @@ impl Language {
             "r" => Self::R,
             "scala" => Self::Scala,
             "dart" => Self::Dart,
+            "ex" | "exs" => Self::Elixir,
             _ => Self::Plain,
         }
     }
@@ -95,6 +97,7 @@ impl Language {
             Self::R => "R",
             Self::Scala => "Scala",
             Self::Dart => "Dart",
+            Self::Elixir => "Elixir",
         }
     }
 }
@@ -167,6 +170,10 @@ mod tests {
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("main.dart"))),
             Language::Dart
+        );
+        assert_eq!(
+            Language::from_path(Some(std::path::Path::new("app.ex"))),
+            Language::Elixir
         );
         assert_eq!(
             Language::from_path(Some(std::path::Path::new("index.html"))),
