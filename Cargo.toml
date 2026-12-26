@@ -38,3 +38,7 @@ harness = false
 [[bench]]
 name = "highlighter"
 harness = false
+
+[[bench]]
+name = "editor_commands"
+harness = false
