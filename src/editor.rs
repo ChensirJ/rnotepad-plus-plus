@@ -662,6 +662,30 @@ impl EditorState {
         changed
     }
 
+    pub fn indent_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let mut starts = Vec::new();
+        for (anchor, position) in &cursors.positions {
+            for point in [*anchor, *position] {
+                let point = point.min(text.len());
+                let start = text[..point].rfind('\n').map_or(0, |index| index + 1);
+                if !starts.contains(&start) {
+                    starts.push(start);
+                }
+            }
+        }
+        if starts.is_empty() {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        for start in starts.iter().rev() {
+            doc.text.insert_str(*start, "\t");
+        }
+        doc.dirty = true;
+        starts.len()
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -801,6 +825,11 @@ mod tests {
         let mut transpose = CursorSet::primary(1);
         assert_eq!(e.transpose_chars(&mut transpose), 1);
         assert_eq!(e.active_document().text, "ba");
+        e.active_document_mut().text = "one\ntwo\n".into();
+        let mut indent = CursorSet::primary(5);
+        indent.add_selection(0, 3);
+        assert_eq!(e.indent_lines_at_cursors(&mut indent), 2);
+        assert_eq!(e.active_document().text, "\tone\n\ttwo\n");
     }
 
     #[test]
