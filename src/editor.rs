@@ -855,6 +855,45 @@ impl EditorState {
         1
     }
 
+    pub fn sort_lines_at_cursors(&mut self, cursors: &CursorSet) -> usize {
+        let text = &self.active_document().text;
+        let Some((first, last)) = cursors
+            .positions
+            .iter()
+            .map(|(a, p)| ((*a).min(*p), (*a).max(*p)))
+            .fold(None::<(usize, usize)>, |range, (start, end)| {
+                Some(match range {
+                    Some((first, last)) => (first.min(start), last.max(end)),
+                    None => (start, end),
+                })
+            })
+        else {
+            return 0;
+        };
+        let start = text[..first.min(text.len())]
+            .rfind('\n')
+            .map_or(0, |i| i + 1);
+        let last_line_start = text[..last.min(text.len())]
+            .rfind('\n')
+            .map_or(0, |i| i + 1);
+        let end = text[last_line_start..]
+            .find('\n')
+            .map_or(text.len(), |i| last_line_start + i + 1);
+        let mut lines: Vec<&str> = text[start..end].split_inclusive('\n').collect();
+        if lines.len() < 2 {
+            return lines.len();
+        }
+        lines.sort_unstable_by_key(|line| line.trim_end_matches(['\r', '\n']));
+        let replacement = lines.concat();
+        let count = lines.len();
+        drop(lines);
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(start..end, &replacement);
+        doc.dirty = true;
+        count
+    }
+
     pub fn insert_at_cursors(&mut self, cursors: &mut [usize], value: &str) {
         if cursors.is_empty() {
             return;
@@ -1014,6 +1053,11 @@ mod tests {
         let mut move_line = CursorSet::primary(5);
         assert_eq!(e.move_lines(&mut move_line, 1), 1);
         assert_eq!(e.active_document().text, "one\nthree\ntwo\n");
+        e.active_document_mut().text = "z\na\nm\n".into();
+        let mut sort_lines = CursorSet::primary(0);
+        sort_lines.add_selection(0, 6);
+        assert_eq!(e.sort_lines_at_cursors(&sort_lines), 3);
+        assert_eq!(e.active_document().text, "a\nm\nz\n");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
