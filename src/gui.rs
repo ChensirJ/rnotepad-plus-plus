@@ -891,6 +891,29 @@ impl eframe::App for RNotepadApp {
             let font_size = self.config.font_size;
             let dark = self.config.theme == "dark";
             let language = Language::from_path(self.state.active_document().path.as_deref());
+            let folded = self.folded_blocks.clone();
+            let source_text = self.state.active_document().text.clone();
+            let display_text = if folded.is_empty() {
+                source_text.clone()
+            } else {
+                let ranges = self.state.foldable_line_ranges();
+                let lines: Vec<&str> = source_text.lines().collect();
+                let mut hidden = HashSet::new();
+                let mut result = Vec::new();
+                for (start, end) in ranges {
+                    if folded.contains(&start) {
+                        for line in start.saturating_add(1)..=end {
+                            hidden.insert(line);
+                        }
+                    }
+                }
+                for (index, line) in lines.iter().enumerate() {
+                    if !hidden.contains(&index) {
+                        result.push((*line).to_string());
+                    }
+                }
+                result.join("\n")
+            };
             let doc = self.state.active_document_mut();
             let mut layouter = move |ui: &egui::Ui, text: &str, _wrap_width: f32| {
                 ui.fonts(|fonts| {
@@ -912,8 +935,9 @@ impl eframe::App for RNotepadApp {
                         }
                     });
                 let editable = self.config.keymap != "vim" || self.vim_insert;
-                let output = egui::TextEdit::multiline(&mut doc.text)
-                    .interactive(editable)
+                let mut rendered = display_text.clone();
+                let output = egui::TextEdit::multiline(if folded.is_empty() { &mut doc.text } else { &mut rendered })
+                    .interactive(editable && folded.is_empty())
                     .desired_rows(40)
                     .layouter(&mut layouter)
                     .show(ui);
