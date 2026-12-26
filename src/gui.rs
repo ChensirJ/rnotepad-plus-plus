@@ -528,6 +528,21 @@ impl eframe::App for RNotepadApp {
                     };
                     self.status = format!("Replaced {count} match(es)");
                 }
+                if ui.button("Replace next").clicked() {
+                    let replaced = self.state.replace_next(
+                        &mut self.cursor_set,
+                        &self.search,
+                        &self.replacement,
+                        self.case_sensitive,
+                        self.whole_word,
+                    );
+                    self.status = if replaced {
+                        "Replaced next match"
+                    } else {
+                        "No match"
+                    }
+                    .into();
+                }
                 if ui.button("Find next").clicked() {
                     self.status = if !self
                         .state

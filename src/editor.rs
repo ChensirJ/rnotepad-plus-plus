@@ -996,6 +996,32 @@ impl EditorState {
                 .map(|i| from + i)
         }
     }
+
+    pub fn replace_next(
+        &mut self,
+        cursors: &mut CursorSet,
+        query: &str,
+        replacement: &str,
+        case_sensitive: bool,
+        whole_word: bool,
+    ) -> bool {
+        let from = cursors
+            .positions
+            .first()
+            .map_or(0, |(_, position)| *position);
+        let Some(start) = self
+            .find_all(query, case_sensitive, whole_word)
+            .into_iter()
+            .find(|position| *position >= from)
+        else {
+            return false;
+        };
+        let end = start + query.len();
+        let mut range = [(start, end)];
+        self.replace_selections(&mut range, replacement);
+        cursors.positions = vec![(start + replacement.len(), start + replacement.len())];
+        true
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -1112,6 +1138,10 @@ mod tests {
         e.active_document_mut().text = "a\nb\na\n".into();
         assert_eq!(e.remove_duplicate_lines(), 1);
         assert_eq!(e.active_document().text, "a\nb\n");
+        e.active_document_mut().text = "one two one".into();
+        let mut replace_next = CursorSet::primary(0);
+        assert!(e.replace_next(&mut replace_next, "one", "1", true, true));
+        assert_eq!(e.active_document().text, "1 two one");
         let mut word = CursorSet::primary(1);
         word.select_words("hello world");
         assert_eq!(word.ranges()[0], (0, 5));
