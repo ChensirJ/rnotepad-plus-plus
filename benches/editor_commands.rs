@@ -24,8 +24,12 @@ fn main() {
         state.toggle_line_comments(&mut cursors);
         state.toggle_line_comments(&mut cursors);
     }
+    for _ in 0..500 {
+        state.indent_lines_at_cursors(&mut cursors);
+        state.unindent_lines_at_cursors(&mut cursors);
+    }
     println!(
-        "editor command throughput: 1000 delete/insert + 500 comment-toggle cycles in {:?}",
+        "editor command throughput: 1000 delete/insert + 500 comment/indent cycles in {:?}",
         start.elapsed()
     );
 }
