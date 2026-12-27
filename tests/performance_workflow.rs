@@ -45,7 +45,7 @@ fn large_document_soak_keeps_indexes_and_edits_consistent() {
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "needle\n".repeat(50_000);
-    for _ in 0..20 {
+    for _ in 0..100 {
         assert_eq!(editor.replace_all("needle", "stable"), 50_000);
         assert_eq!(editor.replace_all("stable", "needle"), 50_000);
     }
