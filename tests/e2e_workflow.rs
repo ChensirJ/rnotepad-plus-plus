@@ -154,3 +154,22 @@ fn editing_feature_matrix_preserves_crlf_and_encoding_on_save() {
     assert!(bytes.contains(&0xe9));
     fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn editing_feature_matrix_detects_existing_crlf_documents() {
+    let path = std::env::temp_dir().join(format!("rnp-crlf-{}.txt", std::process::id()));
+    fs::write(&path, b"first\r\nsecond\r\n").unwrap();
+
+    let mut editor = EditorState::new();
+    editor.open_document(&path).unwrap();
+    assert_eq!(editor.active_document().newline, "CRLF");
+    assert_eq!(editor.line_count(), 2);
+
+    editor.active_document_mut().text.push_str("third\n");
+    editor.active_document_mut().save().unwrap();
+    assert!(fs::read(&path)
+        .unwrap()
+        .windows(2)
+        .any(|pair| pair == b"\r\n"));
+    fs::remove_file(path).unwrap();
+}
