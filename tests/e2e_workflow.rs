@@ -44,3 +44,23 @@ fn editing_command_workflow_covers_common_notepad_commands() {
     assert!(editor.active_document().text.starts_with("ALPHA"));
     assert_eq!(editor.sort_lines_at_cursors(&cursors), 1);
 }
+
+#[test]
+fn editing_feature_matrix_covers_transform_and_line_commands() {
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "one  \ntwo\nthree\n".into();
+    let mut cursors = CursorSet::primary(0);
+
+    assert_eq!(editor.trim_trailing_whitespace(), 1);
+    assert_eq!(
+        editor.toggle_line_comments_with_marker(&mut cursors, "//"),
+        1
+    );
+    cursors.add_selection(3, 6);
+    assert_eq!(editor.uppercase_selections(&mut cursors), 1);
+    assert_eq!(editor.indent_lines_at_cursors(&mut cursors), 2);
+    assert_eq!(editor.unindent_lines_at_cursors(&mut cursors), 1);
+    assert_eq!(editor.join_lines_at_cursors(&mut cursors), 2);
+    assert!(!editor.active_document().text.is_empty());
+}
