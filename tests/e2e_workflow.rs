@@ -138,3 +138,19 @@ fn editing_feature_matrix_covers_sort_trim_and_line_movement() {
     assert_eq!(editor.remove_duplicate_lines(), 1);
     assert_eq!(editor.active_document().text.lines().count(), 3);
 }
+
+#[test]
+fn editing_feature_matrix_preserves_crlf_and_encoding_on_save() {
+    let path = std::env::temp_dir().join(format!("rnp-encoding-{}.txt", std::process::id()));
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "café\nsecond".into();
+    editor.active_document_mut().newline = "CRLF".into();
+    editor.set_encoding("Windows-1252");
+    editor.active_document_mut().save_as(&path).unwrap();
+
+    let bytes = fs::read(&path).unwrap();
+    assert!(bytes.windows(2).any(|pair| pair == b"\r\n"));
+    assert!(bytes.contains(&0xe9));
+    fs::remove_file(path).unwrap();
+}
