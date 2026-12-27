@@ -31,6 +31,13 @@ optional = true
 default = []
 gui = ["eframe", "rfd"]
 
+[profile.release]
+codegen-units = 1
+incremental = false
+lto = "thin"
+panic = "abort"
+strip = "symbols"
+
 [[bench]]
 name = "large_file"
 harness = false
