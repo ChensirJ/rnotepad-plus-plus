@@ -2,9 +2,9 @@ use crate::config::Config;
 use crate::editor::{CursorSet, EditorState};
 use crate::highlighter;
 use crate::language::Language;
-use crate::r#macro::EditorMacro;
 use crate::plugin::PluginRegistry;
 use crate::print::print_file;
+use crate::r#macro::EditorMacro;
 use crate::session::Session;
 use eframe::egui;
 use std::collections::HashSet;
@@ -44,7 +44,11 @@ impl RNotepadApp {
         if let Some(path) = path {
             let _ = app.state.open_document(path);
         } else if let Some(session_path) = Session::default_path() {
-            for path in Session::load(&session_path).existing_paths().cloned().collect::<Vec<_>>() {
+            for path in Session::load(&session_path)
+                .existing_paths()
+                .cloned()
+                .collect::<Vec<_>>()
+            {
                 let _ = app.state.open_document(path);
             }
         }
@@ -81,13 +85,15 @@ impl eframe::App for RNotepadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let current_line = || {
             let position = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
-            self.state.active_document().text[..position.min(self.state.active_document().text.len())]
+            self.state.active_document().text
+                [..position.min(self.state.active_document().text.len())]
                 .bytes()
                 .filter(|byte| *byte == b'\n')
                 .count()
                 + 1
         };
-        if ctx.input(|i| (i.modifiers.ctrl || i.modifiers.command) && i.key_pressed(egui::Key::F2)) {
+        if ctx.input(|i| (i.modifiers.ctrl || i.modifiers.command) && i.key_pressed(egui::Key::F2))
+        {
             let line = current_line();
             if let Some(index) = self.bookmarks.iter().position(|bookmark| *bookmark == line) {
                 self.bookmarks.remove(index);
@@ -106,7 +112,14 @@ impl eframe::App for RNotepadApp {
                 .copied()
                 .find(|bookmark| *bookmark > line)
                 .unwrap_or(self.bookmarks[0]);
-            let offset = self.state.active_document().text.lines().take(next - 1).map(|line| line.len() + 1).sum();
+            let offset = self
+                .state
+                .active_document()
+                .text
+                .lines()
+                .take(next - 1)
+                .map(|line| line.len() + 1)
+                .sum();
             self.cursor_set.positions = vec![(offset, offset)];
             self.status = format!("Moved to bookmarked line {next}");
         }
@@ -315,7 +328,9 @@ impl eframe::App for RNotepadApp {
             self.status = "Redid last edit".into();
         }
         if ctx.input(|i| {
-            (i.modifiers.command || i.modifiers.ctrl) && i.modifiers.alt && i.key_pressed(egui::Key::R)
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && i.key_pressed(egui::Key::R)
         }) {
             self.recording_macro = !self.recording_macro;
             self.status = if self.recording_macro {
@@ -325,10 +340,16 @@ impl eframe::App for RNotepadApp {
             };
         }
         if ctx.input(|i| {
-            (i.modifiers.command || i.modifiers.ctrl) && i.modifiers.alt && i.key_pressed(egui::Key::P)
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && i.key_pressed(egui::Key::P)
         }) {
-            self.macro_recording.replay(&mut self.state, &mut self.cursor_set);
-            self.status = format!("Replayed {} macro action(s)", self.macro_recording.actions().len());
+            self.macro_recording
+                .replay(&mut self.state, &mut self.cursor_set);
+            self.status = format!(
+                "Replayed {} macro action(s)",
+                self.macro_recording.actions().len()
+            );
         }
         if keymap == "emacs" {
             if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::T)) {
@@ -385,10 +406,14 @@ impl eframe::App for RNotepadApp {
         }
         if self.recording_macro {
             let typed: Vec<String> = ctx.input(|input| {
-                input.events.iter().filter_map(|event| match event {
-                    egui::Event::Text(text) => Some(text.clone()),
-                    _ => None,
-                }).collect()
+                input
+                    .events
+                    .iter()
+                    .filter_map(|event| match event {
+                        egui::Event::Text(text) => Some(text.clone()),
+                        _ => None,
+                    })
+                    .collect()
             });
             for text in typed {
                 self.macro_recording.record_insert(text);
@@ -521,10 +546,10 @@ impl eframe::App for RNotepadApp {
             self.status = format!("Moved {count} line(s) down");
         }
         if ctx.input(|i| {
-                (i.modifiers.command || i.modifiers.ctrl)
-                    && i.modifiers.alt
-                    && !i.modifiers.shift
-                    && i.key_pressed(egui::Key::S)
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.alt
+                && !i.modifiers.shift
+                && i.key_pressed(egui::Key::S)
         }) {
             let count = self.state.sort_lines_at_cursors(&self.cursor_set);
             self.status = format!("Sorted {count} line(s)");
@@ -601,8 +626,14 @@ impl eframe::App for RNotepadApp {
                     {
                         match fs::write(&path, self.state.active_document().print_html()) {
                             Ok(()) => match print_file(&path) {
-                                Ok(()) => self.status = format!("Sent to default printer: {}", path.display()),
-                                Err(error) => self.status = format!("Print export written; printer error: {error}"),
+                                Ok(()) => {
+                                    self.status =
+                                        format!("Sent to default printer: {}", path.display())
+                                }
+                                Err(error) => {
+                                    self.status =
+                                        format!("Print export written; printer error: {error}")
+                                }
                             },
                             Err(error) => self.status = error.to_string(),
                         }
@@ -727,9 +758,9 @@ impl eframe::App for RNotepadApp {
                     }
                 }
                 if ui.button("Select all matches").clicked() {
-                    let matches = self
-                        .state
-                        .find_all(&self.search, self.case_sensitive, self.whole_word);
+                    let matches =
+                        self.state
+                            .find_all(&self.search, self.case_sensitive, self.whole_word);
                     let match_len = self.search.len();
                     self.cursor_set.positions = matches
                         .into_iter()
@@ -861,26 +892,49 @@ impl eframe::App for RNotepadApp {
                 let ranges = self.state.foldable_line_ranges();
                 for (start, end) in ranges {
                     let folded = self.folded_blocks.contains(&start);
-                    if ui.button(format!("{} {}-{}", if folded { "▶" } else { "▼" }, start + 1, end + 1)).clicked() {
-                        if folded { self.folded_blocks.remove(&start); } else { self.folded_blocks.insert(start); }
+                    if ui
+                        .button(format!(
+                            "{} {}-{}",
+                            if folded { "▶" } else { "▼" },
+                            start + 1,
+                            end + 1
+                        ))
+                        .clicked()
+                    {
+                        if folded {
+                            self.folded_blocks.remove(&start);
+                        } else {
+                            self.folded_blocks.insert(start);
+                        }
                     }
                 }
             });
             ui.separator();
             ui.horizontal(|ui| {
-                let label = if self.recording_macro { "■ Stop macro" } else { "● Record macro" };
+                let label = if self.recording_macro {
+                    "■ Stop macro"
+                } else {
+                    "● Record macro"
+                };
                 if ui.button(label).clicked() {
                     self.recording_macro = !self.recording_macro;
                 }
                 if ui.button("▶ Replay macro").clicked() {
-                    self.macro_recording.replay(&mut self.state, &mut self.cursor_set);
-                    self.status = format!("Replayed {} macro action(s)", self.macro_recording.actions().len());
+                    self.macro_recording
+                        .replay(&mut self.state, &mut self.cursor_set);
+                    self.status = format!(
+                        "Replayed {} macro action(s)",
+                        self.macro_recording.actions().len()
+                    );
                 }
                 if ui.button("Clear macro").clicked() {
                     self.macro_recording = EditorMacro::default();
                 }
                 if ui.button("Save macro").clicked() {
-                    if let Some(path) = rfd::FileDialog::new().set_file_name("macro.json").save_file() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .set_file_name("macro.json")
+                        .save_file()
+                    {
                         self.status = match self.macro_recording.save(path) {
                             Ok(()) => "Macro saved".into(),
                             Err(error) => error.to_string(),
@@ -890,12 +944,18 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Load macro").clicked() {
                     if let Some(path) = rfd::FileDialog::new().pick_file() {
                         self.status = match EditorMacro::load(path) {
-                            Ok(recording) => { self.macro_recording = recording; "Macro loaded".into() }
+                            Ok(recording) => {
+                                self.macro_recording = recording;
+                                "Macro loaded".into()
+                            }
                             Err(error) => error.to_string(),
                         };
                     }
                 }
-                ui.label(format!("{} action(s)", self.macro_recording.actions().len()));
+                ui.label(format!(
+                    "{} action(s)",
+                    self.macro_recording.actions().len()
+                ));
             });
             ui.separator();
             ui.horizontal(|ui| {
@@ -956,11 +1016,15 @@ impl eframe::App for RNotepadApp {
                     });
                 let editable = self.config.keymap != "vim" || self.vim_insert;
                 let mut rendered = display_text.clone();
-                let output = egui::TextEdit::multiline(if folded.is_empty() { &mut doc.text } else { &mut rendered })
-                    .interactive(editable && folded.is_empty())
-                    .desired_rows(40)
-                    .layouter(&mut layouter)
-                    .show(ui);
+                let output = egui::TextEdit::multiline(if folded.is_empty() {
+                    &mut doc.text
+                } else {
+                    &mut rendered
+                })
+                .interactive(editable && folded.is_empty())
+                .desired_rows(40)
+                .layouter(&mut layouter)
+                .show(ui);
                 changed = output.response.changed();
                 if let Some(range) = output.cursor_range {
                     let multi_click = output.response.clicked()

@@ -20,6 +20,9 @@ fn core_workflow_round_trip() {
     let html = editor.active_document().print_html();
     assert!(html.contains("<!doctype html>"));
     editor.active_document_mut().save().unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), editor.active_document().text);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        editor.active_document().text
+    );
     fs::remove_file(path).unwrap();
 }

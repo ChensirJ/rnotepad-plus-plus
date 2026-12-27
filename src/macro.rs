@@ -28,8 +28,8 @@ impl EditorMacro {
     }
 
     pub fn save(&self, path: impl AsRef<Path>) -> io::Result<()> {
-        let data = serde_json::to_vec_pretty(self)
-            .map_err(|error| io::Error::other(error.to_string()))?;
+        let data =
+            serde_json::to_vec_pretty(self).map_err(|error| io::Error::other(error.to_string()))?;
         std::fs::write(path, data)
     }
 
@@ -82,7 +82,10 @@ mod tests {
         let mut recording = EditorMacro::default();
         recording.record_insert("text");
         recording.save(&path).unwrap();
-        assert_eq!(EditorMacro::load(&path).unwrap().actions(), recording.actions());
+        assert_eq!(
+            EditorMacro::load(&path).unwrap().actions(),
+            recording.actions()
+        );
         std::fs::remove_file(path).unwrap();
     }
 }
