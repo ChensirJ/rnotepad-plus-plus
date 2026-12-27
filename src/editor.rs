@@ -26,8 +26,15 @@ impl Document {
 
     /// Returns a self-contained HTML print/export document.
     pub fn print_html(&self) -> String {
-        let escaped = self.text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-        format!("<!doctype html><meta charset=\"utf-8\"><title>{}</title><pre>{}</pre>", self.title, escaped)
+        let escaped = self
+            .text
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        format!(
+            "<!doctype html><meta charset=\"utf-8\"><title>{}</title><pre>{}</pre>",
+            self.title, escaped
+        )
     }
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let path = path.as_ref().to_path_buf();
@@ -416,9 +423,10 @@ impl EditorState {
         }
         let count = ranges.len();
         self.save_undo();
-        let mut output = String::with_capacity(
-            text.len().saturating_add(count.saturating_mul(replacement.len().saturating_sub(query.len()))),
-        );
+        let mut output =
+            String::with_capacity(text.len().saturating_add(
+                count.saturating_mul(replacement.len().saturating_sub(query.len())),
+            ));
         let mut cursor = 0;
         for (start, end) in ranges {
             output.push_str(&text[cursor..start]);
@@ -866,7 +874,6 @@ impl EditorState {
             else {
                 continue;
             };
-            let left_start = left_start;
             let right_end = right_start + right.len_utf8();
             let replacement = format!("{right}{left}");
             doc.text.replace_range(left_start..right_end, &replacement);
@@ -898,7 +905,7 @@ impl EditorState {
         self.save_undo();
         let doc = self.active_document_mut();
         for start in starts.iter().rev() {
-            doc.text.insert_str(*start, "\t");
+            doc.text.insert(*start, '\t');
         }
         doc.dirty = true;
         starts.len()

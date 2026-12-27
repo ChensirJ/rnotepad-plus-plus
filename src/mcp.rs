@@ -84,14 +84,14 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                     || (text[..*start]
                         .chars()
                         .next_back()
-                        .map_or(true, |ch| !ch.is_alphanumeric() && ch != '_'))
+                        .is_none_or(|ch| !ch.is_alphanumeric() && ch != '_'))
             })
             .filter(|(start, _)| {
                 !whole_word
                     || (text[*start + old.len()..]
                         .chars()
                         .next()
-                        .map_or(true, |ch| !ch.is_alphanumeric() && ch != '_'))
+                        .is_none_or(|ch| !ch.is_alphanumeric() && ch != '_'))
             })
             .map(|(start, _)| (start, start + old.len()))
             .collect();
@@ -188,23 +188,19 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
                         && haystack.match_indices(&needle).any(|(i, _)| {
                             !whole_word
                                 || ((i == 0
-                                    || (!haystack[..i]
-                                        .chars()
-                                        .next_back()
-                                        .unwrap()
-                                        .is_alphanumeric()
-                                        && haystack[..i].chars().next_back().unwrap() != '_'))
-                                    && (i + needle.len() == haystack.len()
-                                        || (!haystack[i + needle.len()..]
+                                    || (!haystack[..i].ends_with('_')
+                                        && !haystack[..i]
                                             .chars()
-                                            .next()
+                                            .next_back()
                                             .unwrap()
-                                            .is_alphanumeric()
-                                            && haystack[i + needle.len()..]
+                                            .is_alphanumeric()))
+                                    && (i + needle.len() == haystack.len()
+                                        || (!haystack[i + needle.len()..].starts_with('_')
+                                            && !haystack[i + needle.len()..]
                                                 .chars()
                                                 .next()
                                                 .unwrap()
-                                                != '_')))
+                                                .is_alphanumeric())))
                         })
                     {
                         matches.push(json!({"line": line, "text": text}));

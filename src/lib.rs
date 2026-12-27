@@ -89,7 +89,7 @@ impl LargeFile {
         let mut file = self
             .file
             .lock()
-            .map_err(|_| io::Error::new(io::ErrorKind::Other, "file lock poisoned"))?;
+            .map_err(|_| io::Error::other("file lock poisoned"))?;
         file.seek(SeekFrom::Start(cp.byte_offset))?;
         let mut buf = vec![0u8; self.chunk_size];
         let mut current_line = cp.line;
@@ -141,7 +141,7 @@ impl LargeFile {
         let mut file = self
             .file
             .lock()
-            .map_err(|_| io::Error::new(io::ErrorKind::Other, "file lock poisoned"))?;
+            .map_err(|_| io::Error::other("file lock poisoned"))?;
         file.seek(SeekFrom::Start(0))?;
         let mut buf = vec![0u8; self.chunk_size];
         let mut offset = 0u64;
@@ -161,7 +161,7 @@ impl LargeFile {
                     let next_offset = offset + 1;
                     // A line beginning at EOF is not a logical line.  This
                     // check also handles files ending in multiple newlines.
-                    if next_offset < self.byte_len && line % self.stride == 0 {
+                    if next_offset < self.byte_len && line.is_multiple_of(self.stride) {
                         self.checkpoints.push(Checkpoint {
                             line,
                             byte_offset: next_offset,
@@ -266,7 +266,7 @@ pub mod config;
 #[cfg(feature = "gui")]
 pub mod highlighter;
 pub mod language;
-pub mod plugin;
-pub mod session;
 pub mod r#macro;
+pub mod plugin;
 pub mod print;
+pub mod session;
