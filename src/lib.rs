@@ -268,6 +268,7 @@ pub mod gui_automation;
 pub mod highlighter;
 pub mod language;
 pub mod r#macro;
+pub mod native_plugin;
 pub mod plugin;
 pub mod print;
 pub mod session;
