@@ -143,6 +143,12 @@ jobs:
                for _ in range(20000): f.write(line)
           PY
            : > benchmark-results.log
+           {
+             echo "commit=${GITHUB_SHA}"
+             echo "runner=${RUNNER_OS}/${RUNNER_ARCH}"
+             echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+             rustc --version
+           } >> benchmark-results.log
            cargo bench --bench large_file -- benchmark-input.txt 2>&1 | tee -a benchmark-results.log
            cargo bench --bench editor_commands 2>&1 | tee -a benchmark-results.log
            cargo bench --features gui --bench highlighter 2>&1 | tee -a benchmark-results.log
