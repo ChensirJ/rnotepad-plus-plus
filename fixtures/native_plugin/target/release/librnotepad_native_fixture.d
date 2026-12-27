@@ -1,1 +1,0 @@
-/Users/chenhao/Documents/Codex/2026-12-25/goal-https-github-com-notepad-plus-plus/fixtures/native_plugin/target/release/librnotepad_native_fixture.dylib: /Users/chenhao/Documents/Codex/2026-12-25/goal-https-github-com-notepad-plus-plus/fixtures/native_plugin/src/lib.rs
