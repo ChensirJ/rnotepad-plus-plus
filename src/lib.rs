@@ -263,6 +263,7 @@ pub mod editor;
 pub mod gui;
 
 pub mod config;
+pub mod gui_automation;
 #[cfg(feature = "gui")]
 pub mod highlighter;
 pub mod language;
