@@ -102,3 +102,25 @@ fn editing_feature_matrix_covers_word_and_line_deletion_commands() {
     editor.backspace_at_cursors(&mut cursors);
     assert!(!editor.active_document().text.contains("alpha beta"));
 }
+
+#[test]
+fn editing_feature_matrix_covers_multi_cursor_insert_and_occurrences() {
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "red blue red".into();
+    let mut cursors = CursorSet {
+        positions: vec![(0, 3)],
+    };
+    cursors.add_selection(0, 3);
+    assert_eq!(
+        cursors.select_all_occurrences(&editor.active_document().text),
+        2
+    );
+    let positions: Vec<usize> = cursors
+        .positions
+        .iter()
+        .map(|(_, position)| *position)
+        .collect();
+    editor.insert_at_cursors(&mut positions.clone(), "X");
+    assert_eq!(editor.active_document().text.matches('X').count(), 2);
+}
