@@ -47,6 +47,8 @@ jobs:
         run: cargo test --features gui --test gui_automation_workflow
       - name: Build native plugin fixture
         run: cargo build --manifest-path fixtures/native_plugin/Cargo.toml --release
+      - name: Build alternate native plugin fixture
+        run: cargo build --manifest-path fixtures/native_plugin_alt/Cargo.toml --release
       - name: Native plugin ABI fixture regression
         run: cargo test --features gui --test native_plugin_workflow
       - name: Large-file stability soak
