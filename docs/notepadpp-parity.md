@@ -19,4 +19,4 @@ row has a regression test or CI step named in the evidence column.
 | GUI | startup on Linux/macOS/Windows | `.github/workflows/build.yml` | GUI startup smoke | covered |
 | GUI | mouse/menu/shortcut interaction matrix | pending | dedicated GUI driver | planned |
 | Plugins | native NP++ ABI compatibility | pending | compatibility host and fixtures | planned |
-| Stability | long-running and large-file soak | pending | scheduled soak benchmark | planned |
+| Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 20 edit cycles | covered |
