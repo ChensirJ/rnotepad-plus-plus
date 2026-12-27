@@ -64,3 +64,15 @@ fn editing_feature_matrix_covers_transform_and_line_commands() {
     assert_eq!(editor.join_lines_at_cursors(&mut cursors), 2);
     assert!(!editor.active_document().text.is_empty());
 }
+
+#[test]
+fn editing_feature_matrix_covers_navigation_and_reordering() {
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "first\nsecond\nthird".into();
+    let mut cursors = CursorSet::primary(1);
+    assert_eq!(editor.move_lines(&mut cursors, 1), 1);
+    assert_eq!(editor.transpose_chars(&mut cursors), 1);
+    assert_eq!(editor.delete_word_forward(&mut cursors), 1);
+    assert!(!editor.active_document().text.is_empty());
+}
