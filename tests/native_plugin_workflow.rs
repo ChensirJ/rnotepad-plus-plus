@@ -36,3 +36,10 @@ fn native_plugin_fixture_rejects_incompatible_abi() {
         Err("unsupported native plugin ABI version")
     );
 }
+
+#[test]
+fn native_plugin_loader_reports_missing_fixture() {
+    let path = std::env::temp_dir().join("rnp-missing-native-plugin");
+    let result = unsafe { rnotepad_plus_plus::native_plugin::NativePlugin::load(path) };
+    assert!(result.is_err());
+}
