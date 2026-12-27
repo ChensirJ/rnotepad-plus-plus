@@ -109,16 +109,23 @@ jobs:
             sleep 3
             window=$(xdotool search --name 'rnotepad' | head -n 1)
             if [[ -n "$window" ]]; then
-              xdotool windowactivate "$window" key ctrl+n key ctrl+s
+              xdotool windowactivate "$window"
+              xdotool mousemove --window "$window" 240 120 click 1
+              xdotool key ctrl+n
+              xdotool key type --delay 10 'gui mouse and menu smoke'
+              xdotool key ctrl+s
+              xdotool key ctrl+w
             else
               echo "GUI window unavailable in headless runner; startup smoke already passed"
             fi
             kill "$gui_pid" "$xvfb_pid" || true
           elif [[ "$RUNNER_OS" == "macOS" ]]; then
-            open "target/${TARGET}/release/rnotepad-plus-plus"
-            sleep 3
-            osascript -e 'tell application "System Events" to keystroke "n" using command down'
-            osascript -e 'tell application "System Events" to keystroke "w" using command down'
+             open "target/${TARGET}/release/rnotepad-plus-plus"
+             sleep 3
+             osascript -e 'tell application "System Events" to click at {240, 120}'
+             osascript -e 'tell application "System Events" to keystroke "n" using command down'
+             osascript -e 'tell application "System Events" to keystroke "gui mouse and menu smoke"'
+             osascript -e 'tell application "System Events" to keystroke "w" using command down'
           else
             powershell -NoProfile -Command '$p = Start-Process -PassThru .\target\${env:TARGET}\release\rnotepad-plus-plus.exe; Start-Sleep 3; $ws = New-Object -ComObject WScript.Shell; $ws.AppActivate($p.Id); $ws.SendKeys("^n"); $ws.SendKeys("^w"); Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue'
           fi
