@@ -38,6 +38,20 @@ fn native_plugin_fixture_rejects_incompatible_abi() {
 }
 
 #[test]
+fn native_plugin_fixture_rejects_empty_tool_table() {
+    let name = c"fixture";
+    let api = NativePluginApi {
+        abi_version: NATIVE_PLUGIN_ABI_VERSION,
+        name: name.as_ptr(),
+        tool_count: 0,
+        call: Some(call),
+        free_string: Some(free),
+        user_data: std::ptr::null_mut(),
+    };
+    assert_eq!(validate_api(&api), Err("native plugin exposes no tools"));
+}
+
+#[test]
 fn native_plugin_loader_reports_missing_fixture() {
     let path = std::env::temp_dir().join("rnp-missing-native-plugin");
     let result = unsafe { rnotepad_plus_plus::native_plugin::NativePlugin::load(path) };

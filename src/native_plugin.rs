@@ -55,6 +55,9 @@ pub fn validate_api(api: &NativePluginApi) -> Result<(), &'static str> {
     if api.name.is_null() {
         return Err("native plugin name is null");
     }
+    if api.tool_count == 0 {
+        return Err("native plugin exposes no tools");
+    }
     if api.call.is_none() || api.free_string.is_none() {
         return Err("native plugin callbacks are incomplete");
     }
