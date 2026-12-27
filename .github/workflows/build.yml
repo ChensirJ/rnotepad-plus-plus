@@ -65,6 +65,13 @@ jobs:
           fi
       - name: Performance threshold regression
         run: cargo test --features gui --test performance_workflow
+      - name: Repeated stability regression
+        shell: bash
+        run: |
+          for iteration in 1 2 3; do
+            echo "stability-iteration=$iteration"
+            cargo test --release --features gui --test performance_workflow
+          done
       - name: Print export regression
         run: cargo test --features gui --test print_workflow
       - name: Build release GUI
