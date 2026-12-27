@@ -52,6 +52,36 @@ fn native_plugin_fixture_rejects_empty_tool_table() {
 }
 
 #[test]
+fn native_plugin_fixture_rejects_missing_name_and_callbacks() {
+    let missing_name = NativePluginApi {
+        abi_version: NATIVE_PLUGIN_ABI_VERSION,
+        name: std::ptr::null(),
+        tool_count: 1,
+        call: Some(call),
+        free_string: Some(free),
+        user_data: std::ptr::null_mut(),
+    };
+    assert_eq!(
+        validate_api(&missing_name),
+        Err("native plugin name is null")
+    );
+
+    let name = c"fixture";
+    let missing_callbacks = NativePluginApi {
+        abi_version: NATIVE_PLUGIN_ABI_VERSION,
+        name: name.as_ptr(),
+        tool_count: 1,
+        call: None,
+        free_string: None,
+        user_data: std::ptr::null_mut(),
+    };
+    assert_eq!(
+        validate_api(&missing_callbacks),
+        Err("native plugin callbacks are incomplete")
+    );
+}
+
+#[test]
 fn native_plugin_loader_reports_missing_fixture() {
     let path = std::env::temp_dir().join("rnp-missing-native-plugin");
     let result = unsafe { rnotepad_plus_plus::native_plugin::NativePlugin::load(path) };
