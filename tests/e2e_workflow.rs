@@ -89,3 +89,16 @@ fn editing_feature_matrix_covers_deletion_case_and_duplicate_commands() {
     assert_eq!(editor.delete_at_cursors(&mut cursors), 2);
     assert_eq!(editor.active_document().text.lines().count(), 2);
 }
+
+#[test]
+fn editing_feature_matrix_covers_word_and_line_deletion_commands() {
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "alpha beta\ngamma delta".into();
+    let mut cursors = CursorSet::primary(5);
+    assert_eq!(editor.delete_word_forward(&mut cursors), 1);
+    assert_eq!(editor.delete_word_backward(&mut cursors), 1);
+    assert_eq!(editor.delete_to_line_end(&mut cursors), 1);
+    editor.backspace_at_cursors(&mut cursors);
+    assert!(!editor.active_document().text.contains("alpha beta"));
+}
