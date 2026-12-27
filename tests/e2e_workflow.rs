@@ -26,3 +26,21 @@ fn core_workflow_round_trip() {
     );
     fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn editing_command_workflow_covers_common_notepad_commands() {
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "alpha\nbeta\nbeta\n".into();
+    let mut cursors = CursorSet::primary(0);
+
+    assert_eq!(editor.duplicate_lines_at_cursors(&mut cursors), 1);
+    assert_eq!(editor.remove_duplicate_lines(), 2);
+    assert_eq!(editor.trim_trailing_whitespace(), 0);
+    assert_eq!(editor.replace_all("alpha", "ALPHA"), 1);
+    editor.undo();
+    assert!(editor.active_document().text.starts_with("alpha"));
+    editor.redo();
+    assert!(editor.active_document().text.starts_with("ALPHA"));
+    assert_eq!(editor.sort_lines_at_cursors(&cursors), 1);
+}
