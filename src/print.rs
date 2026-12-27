@@ -31,13 +31,17 @@ fn print_file_with(path: impl AsRef<Path>, program: impl AsRef<std::ffi::OsStr>)
     if status.success() {
         Ok(())
     } else {
-        Err(io::Error::other(format!("printer command exited with {status}")))
+        Err(io::Error::other(format!(
+            "printer command exited with {status}"
+        )))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{print_file, print_file_with};
+    use super::print_file;
+    #[cfg(unix)]
+    use super::print_file_with;
 
     #[test]
     fn missing_print_target_returns_error() {
@@ -51,7 +55,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rnp-print-cmd-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let script = root.join("printer.sh");
-        std::fs::write(&script, "#!/bin/sh\ntest \"$1\" = \"/tmp/rnp-print-target.html\"\n").unwrap();
+        std::fs::write(
+            &script,
+            "#!/bin/sh\ntest \"$1\" = \"/tmp/rnp-print-target.html\"\n",
+        )
+        .unwrap();
         let mut permissions = std::fs::metadata(&script).unwrap().permissions();
         permissions.set_mode(0o755);
         std::fs::set_permissions(&script, permissions).unwrap();
