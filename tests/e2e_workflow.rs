@@ -76,3 +76,16 @@ fn editing_feature_matrix_covers_navigation_and_reordering() {
     assert_eq!(editor.delete_word_forward(&mut cursors), 1);
     assert!(!editor.active_document().text.is_empty());
 }
+
+#[test]
+fn editing_feature_matrix_covers_deletion_case_and_duplicate_commands() {
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "same\nsame\nMixed\n".into();
+    let mut cursors = CursorSet::primary(0);
+    assert_eq!(editor.remove_duplicate_lines(), 1);
+    cursors.add_selection(0, 4);
+    assert_eq!(editor.toggle_case_selections(&mut cursors), 1);
+    assert_eq!(editor.delete_at_cursors(&mut cursors), 2);
+    assert_eq!(editor.active_document().text.lines().count(), 2);
+}
