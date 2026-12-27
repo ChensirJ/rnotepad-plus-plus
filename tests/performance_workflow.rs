@@ -29,3 +29,26 @@ fn bulk_replace_meets_smoke_threshold() {
         "bulk replace exceeded 1 second"
     );
 }
+
+#[test]
+fn large_document_soak_keeps_indexes_and_edits_consistent() {
+    let path = std::env::temp_dir().join(format!("rnp-soak-{}.txt", std::process::id()));
+    fs::write(&path, "stable line\n".repeat(250_000)).unwrap();
+    let file = LargeFile::open(&path, 2048, 64 * 1024).unwrap();
+    assert_eq!(file.line_count(), 250_000);
+    for line in (0..250_000).step_by(17_371) {
+        assert_eq!(
+            file.read_line(line).unwrap().as_deref(),
+            Some("stable line")
+        );
+    }
+
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "needle\n".repeat(50_000);
+    for _ in 0..20 {
+        assert_eq!(editor.replace_all("needle", "stable"), 50_000);
+        assert_eq!(editor.replace_all("stable", "needle"), 50_000);
+    }
+    assert_eq!(editor.active_document().text.lines().count(), 50_000);
+    fs::remove_file(path).unwrap();
+}
