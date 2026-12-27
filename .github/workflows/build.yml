@@ -134,7 +134,7 @@ jobs:
              osascript -e 'tell application "System Events" to keystroke "gui mouse and menu smoke"'
              osascript -e 'tell application "System Events" to keystroke "w" using command down'
           else
-            powershell -NoProfile -Command '$p = Start-Process -PassThru .\target\${env:TARGET}\release\rnotepad-plus-plus.exe; Start-Sleep 3; $ws = New-Object -ComObject WScript.Shell; $ws.AppActivate($p.Id); $ws.SendKeys("^n"); $ws.SendKeys("^w"); Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue'
+             powershell -NoProfile -Command '$p = Start-Process -PassThru .\target\${env:TARGET}\release\rnotepad-plus-plus.exe; Start-Sleep 3; $ws = New-Object -ComObject WScript.Shell; $ws.AppActivate($p.Id); Add-Type @"using System; using System.Runtime.InteropServices; public static class Mouse { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra); }"@; [Mouse]::SetCursorPos(240,120); [Mouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [Mouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero); $ws.SendKeys("^n"); $ws.SendKeys("gui mouse and menu smoke"); $ws.SendKeys("^w"); Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue'
           fi
           true
         env:
