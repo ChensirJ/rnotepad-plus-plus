@@ -17,6 +17,7 @@ row has a regression test or CI step named in the evidence column.
 | Integration | external-process plugins | `src/plugin.rs` | `tests/plugin_workflow.rs` | covered |
 | Printing | HTML export and platform command | `src/print.rs` | `tests/print_workflow.rs`, CI smoke | covered |
 | GUI | startup on Linux/macOS/Windows | `.github/workflows/build.yml` | GUI startup smoke | covered |
-| GUI | mouse/menu/shortcut interaction matrix | pending | dedicated GUI driver | planned |
+| GUI | deterministic menu/shortcut action replay | `src/gui_automation.rs` | `tests/gui_automation_workflow.rs` | covered |
+| GUI | native mouse/window interaction matrix | pending | platform GUI driver | planned |
 | Plugins | native NP++ ABI compatibility | pending | compatibility host and fixtures | planned |
 | Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 20 edit cycles | covered |
