@@ -106,6 +106,11 @@ fn native_plugin_loader_loads_built_fixture() {
     assert_eq!(plugin.api.tool_count, 1);
     let name = unsafe { CStr::from_ptr(plugin.api.name) }.to_str().unwrap();
     assert_eq!(name, "rnotepad-fixture");
+    let call = plugin.api.call.unwrap();
+    let free_string = plugin.api.free_string.unwrap();
+    let result = unsafe { call(c"echo".as_ptr(), c"{}".as_ptr()) };
+    assert!(result.is_null());
+    unsafe { free_string(result) };
 }
 
 #[test]
@@ -126,4 +131,7 @@ fn native_plugin_loader_loads_alternate_fixture() {
     assert_eq!(plugin.api.tool_count, 2);
     let name = unsafe { CStr::from_ptr(plugin.api.name) }.to_str().unwrap();
     assert_eq!(name, "rnotepad-alt-fixture");
+    let call = plugin.api.call.unwrap();
+    let result = unsafe { call(c"second-tool".as_ptr(), c"{}".as_ptr()) };
+    assert!(result.is_null());
 }
