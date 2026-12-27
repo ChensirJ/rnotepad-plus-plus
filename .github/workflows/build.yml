@@ -9,6 +9,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
 permissions:
   contents: read
 jobs:
@@ -41,6 +43,12 @@ jobs:
         run: cargo test --features gui --test cli_workflow
       - name: Search and replace workflow regression
         run: cargo test --features gui --test search_replace_workflow
+      - name: GUI automation workflow regression
+        run: cargo test --features gui --test gui_automation_workflow
+      - name: Native plugin ABI fixture regression
+        run: cargo test --features gui --test native_plugin_workflow
+      - name: Large-file stability soak
+        run: cargo test --release --features gui --test performance_workflow
       - name: Platform printer integration smoke
         shell: bash
         run: |
