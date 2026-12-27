@@ -1,5 +1,5 @@
 use rnotepad_plus_plus::native_plugin::{validate_api, NativePluginApi, NATIVE_PLUGIN_ABI_VERSION};
-use std::ffi::{c_char, c_void};
+use std::ffi::{c_char, c_void, CStr};
 
 unsafe extern "C" fn call(_: *const c_char, _: *const c_char) -> *mut c_char {
     std::ptr::null_mut()
@@ -104,6 +104,8 @@ fn native_plugin_loader_loads_built_fixture() {
     let plugin = unsafe { rnotepad_plus_plus::native_plugin::NativePlugin::load(file) }.unwrap();
     assert!(plugin.is_loaded());
     assert_eq!(plugin.api.tool_count, 1);
+    let name = unsafe { CStr::from_ptr(plugin.api.name) }.to_str().unwrap();
+    assert_eq!(name, "rnotepad-fixture");
 }
 
 #[test]
@@ -122,4 +124,6 @@ fn native_plugin_loader_loads_alternate_fixture() {
     let plugin = unsafe { rnotepad_plus_plus::native_plugin::NativePlugin::load(file) }.unwrap();
     assert!(plugin.is_loaded());
     assert_eq!(plugin.api.tool_count, 2);
+    let name = unsafe { CStr::from_ptr(plugin.api.name) }.to_str().unwrap();
+    assert_eq!(name, "rnotepad-alt-fixture");
 }
