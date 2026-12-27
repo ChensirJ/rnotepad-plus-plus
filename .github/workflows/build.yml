@@ -94,6 +94,32 @@ jobs:
           PY
         env:
           TARGET: ${{ matrix.target }}
+      - name: GUI menu and shortcut interaction smoke
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            sudo apt-get update
+            sudo apt-get install -y xdotool
+            export DISPLAY=:99
+            Xvfb :99 -screen 0 1280x800x24 >/tmp/rnp-xvfb.log 2>&1 &
+            xvfb_pid=$!
+            "$PWD/target/${TARGET}/release/rnotepad-plus-plus" --gui >/tmp/rnp-gui.log 2>&1 &
+            gui_pid=$!
+            sleep 3
+            window=$(xdotool search --name 'rnotepad' | head -n 1)
+            test -n "$window"
+            xdotool windowactivate "$window" key ctrl+n key ctrl+s
+            kill "$gui_pid" "$xvfb_pid" || true
+          elif [[ "$RUNNER_OS" == "macOS" ]]; then
+            open "target/${TARGET}/release/rnotepad-plus-plus"
+            sleep 3
+            osascript -e 'tell application "System Events" to keystroke "n" using command down'
+            osascript -e 'tell application "System Events" to keystroke "w" using command down'
+          else
+            powershell -NoProfile -Command '$p = Start-Process -PassThru .\target\${env:TARGET}\release\rnotepad-plus-plus.exe; Start-Sleep 3; $ws = New-Object -ComObject WScript.Shell; $ws.AppActivate($p.Id); $ws.SendKeys("^n"); $ws.SendKeys("^w"); Stop-Process -Id $p.Id -Force'
+          fi
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Performance smoke benchmark
         shell: bash
         run: |
