@@ -32,6 +32,7 @@ fn bulk_replace_meets_smoke_threshold() {
 
 #[test]
 fn large_document_soak_keeps_indexes_and_edits_consistent() {
+    let started = Instant::now();
     let path = std::env::temp_dir().join(format!("rnp-soak-{}.txt", std::process::id()));
     fs::write(&path, "stable line\n".repeat(250_000)).unwrap();
     let file = LargeFile::open(&path, 2048, 64 * 1024).unwrap();
@@ -50,5 +51,9 @@ fn large_document_soak_keeps_indexes_and_edits_consistent() {
         assert_eq!(editor.replace_all("stable", "needle"), 50_000);
     }
     assert_eq!(editor.active_document().text.lines().count(), 50_000);
+    assert!(
+        started.elapsed().as_secs_f64() < 5.0,
+        "large-document soak exceeded 5 seconds"
+    );
     fs::remove_file(path).unwrap();
 }

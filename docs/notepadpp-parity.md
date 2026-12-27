@@ -21,4 +21,4 @@ row has a regression test or CI step named in the evidence column.
 | GUI | native mouse/window interaction matrix | pending | platform GUI driver | planned |
 | Plugins | native NP++ ABI compatibility | pending | compatibility host and fixtures | planned |
 | Plugins | stable rnotepad++ native C ABI contract | `src/native_plugin.rs` | `tests/native_plugin_workflow.rs` | covered |
-| Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 100 edit cycles | covered |
+| Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 100 edit cycles under 5 seconds | covered |
