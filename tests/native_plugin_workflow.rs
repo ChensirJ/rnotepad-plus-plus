@@ -43,3 +43,21 @@ fn native_plugin_loader_reports_missing_fixture() {
     let result = unsafe { rnotepad_plus_plus::native_plugin::NativePlugin::load(path) };
     assert!(result.is_err());
 }
+
+#[test]
+fn native_plugin_loader_loads_built_fixture() {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures/native_plugin/target/release");
+    #[cfg(target_os = "windows")]
+    let file = directory.join("rnotepad_native_fixture.dll");
+    #[cfg(target_os = "macos")]
+    let file = directory.join("librnotepad_native_fixture.dylib");
+    #[cfg(target_os = "linux")]
+    let file = directory.join("librnotepad_native_fixture.so");
+    if !file.exists() {
+        return;
+    }
+    let plugin = unsafe { rnotepad_plus_plus::native_plugin::NativePlugin::load(file) }.unwrap();
+    assert!(plugin.is_loaded());
+    assert_eq!(plugin.api.tool_count, 1);
+}

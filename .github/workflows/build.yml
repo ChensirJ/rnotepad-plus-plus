@@ -45,10 +45,10 @@ jobs:
         run: cargo test --features gui --test search_replace_workflow
       - name: GUI automation workflow regression
         run: cargo test --features gui --test gui_automation_workflow
-      - name: Native plugin ABI fixture regression
-        run: cargo test --features gui --test native_plugin_workflow
       - name: Build native plugin fixture
         run: cargo build --manifest-path fixtures/native_plugin/Cargo.toml --release
+      - name: Native plugin ABI fixture regression
+        run: cargo test --features gui --test native_plugin_workflow
       - name: Large-file stability soak
         run: cargo test --release --features gui --test performance_workflow
       - name: Platform printer integration smoke
