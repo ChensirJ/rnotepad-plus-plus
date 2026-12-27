@@ -59,3 +59,7 @@ The GUI Open button uses the native file picker. Documents retain UTF-8 and dete
 fallocate -l 100M large.txt  # Linux (use `mkfile 100m large.txt` on macOS)
 time cargo run --release -- large.txt --stats
 ```
+
+## License scope
+
+MITNC-1.1 applies only to original project material that the project copyright holder has authority to relicense. Third-party material, dependencies, and assets remain subject to their respective licenses. See [LICENSE](LICENSE).
