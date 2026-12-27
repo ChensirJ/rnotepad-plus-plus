@@ -124,3 +124,17 @@ fn editing_feature_matrix_covers_multi_cursor_insert_and_occurrences() {
     editor.insert_at_cursors(&mut positions.clone(), "X");
     assert_eq!(editor.active_document().text.matches('X').count(), 2);
 }
+
+#[test]
+fn editing_feature_matrix_covers_sort_trim_and_line_movement() {
+    let mut editor = EditorState::new();
+    editor.new_document();
+    editor.active_document_mut().text = "  zebra  \nalpha\nalpha\nbeta  \n".into();
+    let cursors = CursorSet::primary(0);
+
+    assert_eq!(editor.trim_trailing_whitespace(), 2);
+    assert_eq!(editor.sort_lines_at_cursors(&cursors), 1);
+    assert!(editor.active_document().text.contains("alpha\nbeta\n"));
+    assert_eq!(editor.remove_duplicate_lines(), 1);
+    assert_eq!(editor.active_document().text.lines().count(), 3);
+}
