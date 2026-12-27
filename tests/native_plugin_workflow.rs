@@ -8,6 +8,11 @@ unsafe extern "C" fn free(_: *mut c_char) {}
 
 #[test]
 fn native_plugin_fixture_matches_stable_abi_contract() {
+    assert_eq!(
+        std::mem::align_of::<NativePluginApi>(),
+        std::mem::align_of::<usize>()
+    );
+    assert!(std::mem::size_of::<NativePluginApi>() >= std::mem::size_of::<usize>() * 4);
     let name = c"fixture";
     let api = NativePluginApi {
         abi_version: NATIVE_PLUGIN_ABI_VERSION,
