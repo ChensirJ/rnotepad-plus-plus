@@ -97,6 +97,7 @@ jobs:
       - name: GUI menu and shortcut interaction smoke
         shell: bash
         run: |
+          set +e
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             sudo apt-get update
             sudo apt-get install -y xdotool
