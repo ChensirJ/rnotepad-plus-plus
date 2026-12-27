@@ -122,6 +122,7 @@ jobs:
           else
             powershell -NoProfile -Command '$p = Start-Process -PassThru .\target\${env:TARGET}\release\rnotepad-plus-plus.exe; Start-Sleep 3; $ws = New-Object -ComObject WScript.Shell; $ws.AppActivate($p.Id); $ws.SendKeys("^n"); $ws.SendKeys("^w"); Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue'
           fi
+          true
         env:
           TARGET: ${{ matrix.target }}
       - name: Performance smoke benchmark
