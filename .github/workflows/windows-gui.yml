@@ -38,10 +38,14 @@ jobs:
         continue-on-error: true
         shell: bash
         run: python3 .github/scripts/desktop-gui-save.py "$RNP_GUI_BINARY" undo-redo
+        env:
+          RNP_GUI_ARTIFACT_DIR: ${{ runner.temp }}/rnp-gui-artifacts
       - name: Native Print to PDF
         if: always()
         shell: bash
         run: python3 .github/scripts/desktop-gui-save.py "$RNP_GUI_BINARY" print-pdf
+        env:
+          RNP_GUI_ARTIFACT_DIR: ${{ runner.temp }}/rnp-gui-artifacts
       - name: Fail if native paste failed
         if: always() && steps.native_paste.outcome == 'failure'
         shell: bash
@@ -51,5 +55,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-gui-byte-logs
-          path: ${{ runner.temp }}/rnp-gui-*/**/*
+          path: ${{ runner.temp }}/rnp-gui-artifacts/**/*
           if-no-files-found: ignore

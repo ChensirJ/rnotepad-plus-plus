@@ -3,6 +3,7 @@ import ctypes
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -658,6 +659,10 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
+                artifact_dir = os.environ.get("RNP_GUI_ARTIFACT_DIR")
+                if artifact_dir:
+                    os.makedirs(artifact_dir, exist_ok=True)
+                    shutil.copy2(log, os.path.join(artifact_dir, "gui.log"))
 
 
 if __name__ == "__main__":
