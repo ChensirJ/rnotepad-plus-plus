@@ -656,11 +656,22 @@ impl eframe::App for RNotepadApp {
                         }
                     }
                 }
-                if ui.button("Undo").clicked() {
+                let undo = ui.button("Undo");
+                if undo.clicked() {
                     self.state.undo();
                 }
-                if ui.button("Redo").clicked() {
+                let redo = ui.button("Redo");
+                if redo.clicked() {
                     self.state.redo();
+                }
+                if report_gui_test && cfg!(target_os = "linux") {
+                    let scale = ctx.pixels_per_point();
+                    let undo = undo.rect.center() * scale;
+                    let redo = redo.rect.center() * scale;
+                    eprintln!(
+                        "RNP_GUI_HISTORY {:.0} {:.0} {:.0} {:.0}",
+                        undo.x, undo.y, redo.x, redo.y
+                    );
                 }
                 let trim_leading = ui.button("Trim Leading Space").clicked();
                 let trim_trailing = ui.button("Trim Trailing Space").clicked();

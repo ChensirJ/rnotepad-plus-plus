@@ -15,7 +15,7 @@ against the baseline. Include UTF-8, configured legacy encodings, LF/CRLF, and b
 
 | Status | Check | Evidence or gap |
 | --- | --- | --- |
-| Passed | 20 of 102 menu IDs have passing fixtures recorded | [Per-command inventory](notepadpp-edit-command-inventory.md) links to the [binary evidence matrix](notepadpp-parity.md#versioned-edit-command-comparison). Separately, the actual Scintilla Transpose Line action passed in [Windows job 161442421188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207220305/job/161442421188); legacy ID 42011 is a no-op, not an additional passed menu ID. |
+| Passed | 21 of 102 menu IDs have passing fixtures recorded | [Per-command inventory](notepadpp-edit-command-inventory.md) links to the [binary evidence matrix](notepadpp-parity.md#versioned-edit-command-comparison). Separately, the actual Scintilla Transpose Line action passed in [Windows job 161442421188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207220305/job/161442421188); legacy ID 42011 is a no-op, not an additional passed menu ID. |
 | Pending verification | Remaining command fixtures and boundary cases | Use the status in the inventory for each ID. In-flight examples: [Reverse Line Order](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52208131038) and [lexicographic descending](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52208849160). |
 | Not implemented | Complete executable parity inventory | The current inventory is limited to `IDM_EDIT_*`. Shortcut-only, Scintilla-only and other menu namespaces need their own inventory and fixtures. |
 
@@ -44,7 +44,8 @@ substitute for an OS input test.
 | Failed | Recent Save / Replace all positive fixtures | [Linux locator rerun](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206793753/job/161441068889): Replace all → Save left the original bytes on disk. [Windows Save](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207876901/job/161444532229) and [macOS Save](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205625185/job/161437338810) also left the file unchanged in those runs. |
 | Pending verification | Replace all → Save and both missed-click controls | [Linux](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206793753) stopped at the positive case; [Windows](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205625185) and [macOS](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205780051) have drivers, but no passing positive/negative set is recorded. |
 | Pending verification | Linux native file open and tab switching | The independent `open-tabs` workflow step uses the native chooser to open two files, clicks both tabs, and compares each saved file and its untouched peer. |
-| Not implemented | Full native input suite | Add native flows for selection and undo/redo, printing, and plugin UI, and extend file-open and tab coverage to Windows and macOS. |
+| Pending verification | Linux paste, undo and redo with Save | The independent `undo-redo` workflow step pastes Unicode via the X11 clipboard, clicks Undo and Redo, and requires byte-exact disk output after each Save. |
+| Not implemented | Full native input suite | Add native flows for printing and plugin UI, and extend file-open, tab, and undo/redo coverage to Windows and macOS. |
 
 ## 4. Performance and long-term stability
 

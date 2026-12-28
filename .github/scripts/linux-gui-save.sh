@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs) ;;
+    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -27,7 +27,10 @@ export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
-if [[ "$mode" == *replace* ]]; then
+if [[ "$mode" == undo-redo ]]; then
+    printf 'Before α\r\nKeep café\r\n' > "$test_dir/original.txt"
+    printf 'After β' > "$test_dir/expected.txt"
+elif [[ "$mode" == *replace* ]]; then
     printf 'alpha needle\r\nneedle beta needle\r\nkeep café\r\n' > "$test_dir/original.txt"
     printf 'alpha PATCH\r\nPATCH beta PATCH\r\nkeep café\r\n' > "$test_dir/expected.txt"
 else
@@ -90,6 +93,25 @@ expect_event() {
     echo "Expected GUI action was not observed: $event" >&2
     return 1
 }
+if [[ "$mode" == undo-redo ]]; then
+    history=$(read_locator RNP_GUI_HISTORY)
+    read -r undo_x undo_y redo_x redo_y <<< "$history"
+    xclip -selection clipboard -target UTF8_STRING -in < "$test_dir/expected.txt"
+    click "$editor_x" "$editor_y"
+    xdotool key --clearmodifiers --delay 150 ctrl+a ctrl+v
+    sleep 0.15
+    for stage in edit undo redo; do
+        case "$stage" in
+            edit) expected=expected.txt ;;
+            undo) click "$undo_x" "$undo_y"; expected=original.txt ;;
+            redo) click "$redo_x" "$redo_y"; expected=expected.txt ;;
+        esac
+        click "$save_x" "$save_y"
+        cmp "$test_dir/$expected" "$test_dir/document.txt"
+        echo "Linux GUI (undo-redo): $stage saved bytes match"
+    done
+    exit 0
+fi
 if [[ "$mode" == open-tabs ]]; then
     printf 'First document\n' > "$test_dir/first.txt"
     printf 'Second document\r\n' > "$test_dir/second.txt"
