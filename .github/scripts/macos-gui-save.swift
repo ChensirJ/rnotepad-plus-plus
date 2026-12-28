@@ -191,9 +191,6 @@ if mode == "print-pdf" {
         key(125) // Select the first PDF menu item, Save as PDF.
         key(36)
     }
-    if lookupControl(attempts: 20, matches: isSaveAsPDF) != nil {
-        if let item = lookupControl(attempts: 2, matches: isSaveAsPDF) { activate(item, "Save as PDF") }
-    }
     _ = waitForControl("Save As filename", matches: isFilename)
     key(5, flags: [.maskCommand, .maskShift])
     Thread.sleep(forTimeInterval: 0.3)
