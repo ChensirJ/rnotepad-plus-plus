@@ -354,10 +354,15 @@ def main():
                         if contents() != fixture:
                             raise AssertionError(f"Notepad++ 42098 changed the buffer at stage {stage}")
                     (root / "multiselect-undo-buffer.bin").write_bytes(contents())
-                    subprocess.run([
-                        "cargo", "test", "--test", "e2e_workflow", "multiselect_matches_notepadpp",
-                        "--", "--nocapture",
-                    ], env={**os.environ, "RNP_WHOLE_WORD_ORACLE": str(root), "RNP_MULTISELECT_UNDO_ORACLE": str(root)}, check=True, timeout=120)
+                    for test in ("whole_word_multiselect_matches_notepadpp",
+                                 "multiselect_next_matches_notepadpp",
+                                 "multiselect_undo_matches_notepadpp",
+                                 "multiselect_skip_matches_notepadpp"):
+                        subprocess.run([
+                            "cargo", "test", "--test", "e2e_workflow", test,
+                            "--", "--exact", "--nocapture",
+                        ], env={**os.environ, "RNP_WHOLE_WORD_ORACLE": str(root),
+                                "RNP_MULTISELECT_UNDO_ORACLE": str(root)}, check=True, timeout=120)
                     return
                 if copy_tabs:
                     command = 42088 if args.copy_all_paths else 42087
