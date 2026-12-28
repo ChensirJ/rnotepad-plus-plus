@@ -1168,24 +1168,37 @@ fn whole_word_multiselect_matches_notepadpp() {
     let input = "αlpha ΑLPHA xαlpha αlpha_\r\n(αlpha)\n";
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
-    let mut cursors = CursorSet {
-        positions: vec![(0, "αlpha".len())],
-    };
-    assert_eq!(editor.select_all_case_sensitive_words(&mut cursors), 2);
+    let oracle = std::env::var_os("RNP_WHOLE_WORD_ORACLE").map(std::path::PathBuf::from);
     let last = input.rfind("αlpha").unwrap();
-    assert_eq!(cursors.ranges(), &[(0, 6), (last, last + 6)]);
-    assert_eq!(editor.active_document().text, input);
-    assert!(!editor.active_document().dirty);
-    if let Some(root) = std::env::var_os("RNP_WHOLE_WORD_ORACLE").map(std::path::PathBuf::from) {
+    for (match_case, command, expected) in [
+        (false, 42092, vec![(0, 6), (7, 13), (last, last + 6)]),
+        (true, 42093, vec![(0, 6), (last, last + 6)]),
+    ] {
+        let mut cursors = CursorSet {
+            positions: vec![(0, "αlpha".len())],
+        };
         assert_eq!(
-            fs::read(root.join("whole-word-buffer.bin")).unwrap(),
-            input.as_bytes()
+            editor.select_all_word_occurrences(&mut cursors, match_case),
+            expected.len()
         );
-        assert_eq!(
-            fs::read_to_string(root.join("whole-word-ranges.txt")).unwrap(),
-            format!("0 6\n{last} {}\n", last + 6)
-        );
-        println!("Notepad++ v8.8.8 42093: case-sensitive whole-word ranges {:?} and complete buffer match", cursors.ranges());
+        assert_eq!(cursors.ranges(), expected);
+        assert_eq!(editor.active_document().text, input);
+        assert!(!editor.active_document().dirty);
+        if let Some(root) = &oracle {
+            assert_eq!(
+                fs::read(root.join(format!("whole-word-{command}-buffer.bin"))).unwrap(),
+                input.as_bytes()
+            );
+            let ranges: String = expected.iter().map(|(a, c)| format!("{a} {c}\n")).collect();
+            assert_eq!(
+                fs::read_to_string(root.join(format!("whole-word-{command}-ranges.txt"))).unwrap(),
+                ranges
+            );
+            println!(
+                "Notepad++ v8.8.8 {command}: whole-word ranges {:?} and complete buffer match",
+                cursors.ranges()
+            );
+        }
     }
 }
 

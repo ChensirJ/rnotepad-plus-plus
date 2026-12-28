@@ -90,7 +90,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42089 | `BEGINENDSELECT_COLUMNMODE` | Unverified |
 | 42090 | `MULTISELECTALL` | Unverified |
 | 42091 | `MULTISELECTALLMATCHCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42092 | `MULTISELECTALLWHOLEWORD` | Unverified |
+| 42092 | `MULTISELECTALLWHOLEWORD` | Case-insensitive whole-word selection byte ranges and unchanged-buffer fixture wired; Windows result pending |
 | 42093 | `MULTISELECTALLMATCHCASEWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42094 | `MULTISELECTNEXT` | Unverified |
 | 42095 | `MULTISELECTNEXTMATCHCASE` | Unverified |

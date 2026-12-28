@@ -2325,7 +2325,11 @@ impl EditorState {
         doc.dirty = true;
     }
 
-    pub fn select_all_case_sensitive_words(&self, cursors: &mut CursorSet) -> usize {
+    pub fn select_all_word_occurrences(
+        &self,
+        cursors: &mut CursorSet,
+        case_sensitive: bool,
+    ) -> usize {
         let text = &self.active_document().text;
         if cursors
             .positions
@@ -2342,10 +2346,17 @@ impl EditorState {
         else {
             return 0;
         };
+        let char_count = query.chars().count();
         cursors.positions = self
-            .find_all(query, true, true)
+            .find_all(query, case_sensitive, true)
             .into_iter()
-            .map(|start| (start, start + query.len()))
+            .map(|start| {
+                let end = text[start..]
+                    .char_indices()
+                    .nth(char_count)
+                    .map_or(text.len(), |(offset, _)| start + offset);
+                (start, end)
+            })
             .collect();
         cursors.positions.len()
     }

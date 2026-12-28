@@ -309,15 +309,17 @@ def main():
                         check=True, timeout=120)
                     return
                 if args.whole_word_multiselect:
-                    send(view, 2160, 0, len("αlpha".encode()))
                     send(view, 2563, 1)  # SCI_SETMULTIPLESELECTION
-                    send(frame, 0x0111, 42093)  # IDM_EDIT_MULTISELECTALLMATCHCASEWHOLEWORD
-                    ranges = sorted((send(view, 2579, i), send(view, 2577, i))
-                                    for i in range(send(view, 2570)))
-                    print(f"Notepad++ v8.8.8 42093: ranges={ranges!r}, buffer={len(contents())} bytes", flush=True)
-                    (root / "whole-word-buffer.bin").write_bytes(contents())
-                    (root / "whole-word-ranges.txt").write_bytes(
-                        "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
+                    for command in (42092, 42093):
+                        send(view, 2160, 0, len("αlpha".encode()))
+                        send(frame, 0x0111, command)
+                        ranges = sorted((send(view, 2579, i), send(view, 2577, i))
+                                        for i in range(send(view, 2570)))
+                        buffer = contents()
+                        print(f"Notepad++ v8.8.8 {command}: ranges={ranges!r}, buffer={len(buffer)} bytes", flush=True)
+                        (root / f"whole-word-{command}-buffer.bin").write_bytes(buffer)
+                        (root / f"whole-word-{command}-ranges.txt").write_bytes(
+                            "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
                     subprocess.run([
                         "cargo", "test", "--test", "e2e_workflow", "whole_word_multiselect_matches_notepadpp",
                         "--", "--exact", "--nocapture",

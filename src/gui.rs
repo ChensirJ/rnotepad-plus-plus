@@ -1237,11 +1237,17 @@ impl eframe::App for RNotepadApp {
                     });
                 });
                 ui.menu_button("Cursors", |ui| {
-                    if ui.button("Select All Case-Sensitive Words").clicked() {
-                        let count = self
-                            .state
-                            .select_all_case_sensitive_words(&mut self.cursor_set);
-                        self.status = format!("Selected {count} whole-word occurrence(s)");
+                    for (label, match_case) in [
+                        ("Select All Whole Words", false),
+                        ("Select All Whole Words (Match Case)", true),
+                    ] {
+                        if ui.button(label).clicked() {
+                            let count = self
+                                .state
+                                .select_all_word_occurrences(&mut self.cursor_set, match_case);
+                            self.status = format!("Selected {count} whole-word occurrence(s)");
+                            ui.close_menu();
+                        }
                     }
                     ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
                     ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));
