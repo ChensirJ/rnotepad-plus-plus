@@ -1415,6 +1415,55 @@ def main():
                     raise AssertionError("Notepad++ 42089 cleanup did not restore the base document")
                 if args.remaining_commands:
                     start = fixture.index(b"  keep")
+                    PROCESS_VM = 0x0008 | 0x0010 | 0x0020
+                    MEM_COMMIT_RESERVE = 0x1000 | 0x2000
+                    PAGE_READWRITE = 0x04
+                    MEM_RELEASE = 0x8000
+                    kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+                    kernel.OpenProcess.restype = w.HANDLE
+                    kernel.VirtualAllocEx.argtypes = [w.HANDLE, c.c_void_p, c.c_size_t,
+                                                      w.DWORD, w.DWORD]
+                    kernel.VirtualAllocEx.restype = c.c_void_p
+                    kernel.VirtualFreeEx.argtypes = [w.HANDLE, c.c_void_p, c.c_size_t,
+                                                     w.DWORD]
+                    kernel.VirtualFreeEx.restype = w.BOOL
+                    kernel.WriteProcessMemory.argtypes = [w.HANDLE, c.c_void_p,
+                                                          c.c_void_p, c.c_size_t,
+                                                          c.POINTER(c.c_size_t)]
+                    kernel.WriteProcessMemory.restype = w.BOOL
+                    kernel.ReadProcessMemory.argtypes = [w.HANDLE, c.c_void_p,
+                                                         c.c_void_p, c.c_size_t,
+                                                         c.POINTER(c.c_size_t)]
+                    kernel.ReadProcessMemory.restype = w.BOOL
+                    target_handle = kernel.OpenProcess(PROCESS_VM, False, process.pid)
+                    if not target_handle:
+                        raise c.WinError(c.get_last_error())
+
+                    def remote_alloc(data):
+                        address = kernel.VirtualAllocEx(
+                            target_handle, None, max(len(data), 1),
+                            MEM_COMMIT_RESERVE, PAGE_READWRITE)
+                        if not address:
+                            raise c.WinError(c.get_last_error())
+                        if data:
+                            buffer = c.create_string_buffer(data, len(data))
+                            written = c.c_size_t()
+                            if not kernel.WriteProcessMemory(
+                                    target_handle, address, buffer, len(data),
+                                    c.byref(written)):
+                                raise c.WinError(c.get_last_error())
+                        return address
+
+                    def remote_free(address):
+                        kernel.VirtualFreeEx(target_handle, address, 0, MEM_RELEASE)
+
+                    def remote_read(address, size):
+                        buffer = c.create_string_buffer(size)
+                        read = c.c_size_t()
+                        if not kernel.ReadProcessMemory(
+                                target_handle, address, buffer, size, c.byref(read)):
+                            raise c.WinError(c.get_last_error())
+                        return buffer.raw[:read.value]
 
                     user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
                     user.GetDlgItem.argtypes = [w.HWND, c.c_int]
@@ -1468,7 +1517,14 @@ def main():
                         raise RuntimeError(f"Notepad++ window {title!r} did not appear")
 
                     def reset_document(data):
-                        send(view, 2181, 0, c.c_char_p(data))  # SCI_SETTEXT
+                        # Scintilla messages above WM_USER do not marshal
+                        # pointers across processes; place the UTF-8 payload in
+                        # the Notepad++ address space before sending SCI_SETTEXT.
+                        remote = remote_alloc(data + b"\0")
+                        try:
+                            send(view, 2181, 0, remote)  # SCI_SETTEXT
+                        finally:
+                            remote_free(remote)
                         send(view, 2175)  # SCI_EMPTYUNDOBUFFER
                         deadline = time.monotonic() + 2
                         while contents() != data and time.monotonic() < deadline:
@@ -1729,15 +1785,19 @@ def main():
                         time.sleep(0.3)
                         active = send(view, 2102)  # SCI_AUTOCACTIVE
                         current = send(view, 2445)  # SCI_AUTOCGETCURRENT
-                        current_text = c.create_string_buffer(256)
-                        ptr = c.cast(current_text, c.c_void_p).value
-                        send(view, 2610, 0, ptr or 0)  # SCI_AUTOCGETCURRENTTEXT
+                        remote = remote_alloc(b"\0" * 512)
+                        try:
+                            send(view, 2610, 0, remote)  # SCI_AUTOCGETCURRENTTEXT
+                            raw_text = remote_read(remote, 512)
+                        finally:
+                            remote_free(remote)
+                        current_text = raw_text.split(b"\0", 1)[0]
                         (root / f"{stem}-active.txt").write_text(
-                            f"{active} {current} {current_text.value.decode('utf-8', 'replace')}\n",
+                            f"{active} {current} {current_text.decode('utf-8', 'replace')}\n",
                             encoding="utf-8", newline="\n")
                         send(view, 2101)
                         print(f"Notepad++ v8.8.8 {stem}: active={active} current={current} "
-                              f"text={current_text.value!r}", flush=True)
+                              f"text={current_text!r}", flush=True)
 
                     word_doc = b"alpha alphabet alpine\r\nalph"
                     reset_document(word_doc)
