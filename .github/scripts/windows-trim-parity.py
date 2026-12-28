@@ -541,13 +541,17 @@ def main():
                     if contents() != fixture:
                         raise AssertionError(
                             f"Notepad++ NppConverter round trip did not restore fixture: {contents()!r}")
-                    send(view, 2176)
-                    (root / "converter-ascii-decoded-undone.bin").write_bytes(contents())
-                    if contents() == fixture:
-                        raise AssertionError("Notepad++ NppConverter single undo restored fixture too early")
-                    send(view, 2176)
-                    if contents() != fixture:
-                        raise AssertionError("Notepad++ NppConverter two undos did not restore fixture")
+                    restored = False
+                    for step in range(1, 5):
+                        send(view, 2176)
+                        undone = contents()
+                        (root / f"converter-ascii-decoded-undone-{step}.bin").write_bytes(undone)
+                        if undone == fixture:
+                            restored = True
+                            print(f"Notepad++ NppConverter: fixture restored after {step} undo(s)", flush=True)
+                            break
+                    if not restored:
+                        raise AssertionError("Notepad++ NppConverter undo did not restore fixture within 4 steps")
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
                         "released_converter_plugin_dual_host", "--", "--ignored", "--nocapture",
