@@ -8,7 +8,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 |---:|---|---|
 | 42001 | `CUT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42002 | `COPY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42003 | `UNDO` | Unverified |
+| 42003 | `UNDO` | Windows menu dispatch and undo-byte comparison wired; result pending |
 | 42004 | `REDO` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42005 | `PASTE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42006 | `DELETE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |

@@ -162,6 +162,7 @@ def main():
                     (42005, "paste", (fixture.index(b"beta") + 4, fixture.index(b"beta"))),
                     (42007, "select-all", trim_selection),
                     (42006, "delete-selection", (fixture.index(b"beta") + 2, fixture.index(b"eep"))),
+                    (42006, "undo-menu", (fixture.index(b"lpha"), fixture.index("αlpha".encode()))),
                     (42009, "unindent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
                     (42008, "indent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
                     (42011, "transpose-line", (fixture.index(b"lpha"),) * 2),
@@ -227,7 +228,10 @@ def main():
                         (root / "invert-undone.bin").write_bytes(inverted_undo)
                         if inverted_undo != edited:
                             raise AssertionError("Notepad++ invert case single undo did not restore mixed-case fixture")
-                    send(view, 2176)  # SCI_UNDO, exactly once
+                    if name == "undo-menu":
+                        send(frame, 0x0111, 42003)  # IDM_EDIT_UNDO, exactly once
+                    else:
+                        send(view, 2176)  # SCI_UNDO, exactly once
                     undone = contents()
                     (root / f"{name}-undone.bin").write_bytes(undone)
                     if undone != fixture:

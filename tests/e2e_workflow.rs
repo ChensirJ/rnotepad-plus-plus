@@ -3,6 +3,34 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn undo_menu_restores_deleted_multibyte_character() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let start = input.find('α').unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let mut selection = CursorSet {
+        positions: vec![(start + 'α'.len_utf8(), start)],
+    };
+    assert_eq!(editor.delete_at_cursors(&mut selection), 1);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        b"\r\n  keep\r\n\tlpha \t\n  beta  \r\n\r\n \t\n\tlast"
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("undo-menu-edited.bin")).unwrap(), edited);
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(fs::read(path.join("undo-menu-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Undo menu: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn select_all_uses_utf8_byte_offsets_without_editing_document() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
