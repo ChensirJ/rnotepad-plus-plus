@@ -221,6 +221,30 @@ def main():
             with profile.open("x", encoding="ascii") as config:
                 resources.callback(profile.unlink)
                 config.write("[ENCODE]\nREPLACE_IN_SAME_FILE=1\n")
+        if args.gui_notifications:
+            bridge_trace = root / "gui-notifications.txt"
+            subprocess.run([
+                os.sys.executable, str(Path(__file__).with_name("desktop-gui-save.py")),
+                str(args.gui_notifications), "open-tabs",
+            ], env={**os.environ, "RNP_NOTIFICATION_TRACE": str(bridge_trace),
+                    "RNP_NOTEPADPP_NOTIFY_DLL": str(plugins["notifications"])}, check=True, timeout=120)
+            rows = notification_rows(bridge_trace)
+            expected = [
+                ("BUFFERACTIVATED", 1), ("READY", 0),
+                ("FILEBEFOREOPEN", 2), ("BUFFERACTIVATED", 2), ("FILEOPENED", 2),
+                ("FILEBEFOREOPEN", 3), ("BUFFERACTIVATED", 3), ("FILEOPENED", 3),
+                ("BUFFERACTIVATED", 2), ("FILEBEFORECLOSE", 2),
+                ("BUFFERACTIVATED", 3), ("FILECLOSED", 2),
+                ("FILEBEFORECLOSE", 3), ("BUFFERACTIVATED", 1), ("FILECLOSED", 3),
+                ("BEFORESHUTDOWN", 0), ("SHUTDOWN", 0),
+            ]
+            ids = {}
+            actual = [(name, sender, ids.setdefault(buffer_id, len(ids) + 1) if buffer_id else 0)
+                      for name, sender, buffer_id in rows]
+            if actual != [(name, 1, token) for name, token in expected]:
+                raise AssertionError(f"GUI notification sequence differs: {actual!r}")
+            for name, sender, token in actual:
+                print(f"GUI notification matches: {name} sender_is_main={sender} buffer={token}", flush=True)
         trace = root / "notifications.txt"
         env = {**os.environ, "RNP_NOTIFICATION_TRACE": str(trace)} if args.notifications else None
         with subprocess.Popen([str(executable), "-multiInst", "-nosession",
@@ -264,28 +288,6 @@ def main():
                     verify_notifications(trace)
                     bridge_trace = root / "bridge-notifications.txt"
                     if args.gui_notifications:
-                        subprocess.run([
-                            os.sys.executable, str(Path(__file__).with_name("desktop-gui-save.py")),
-                            str(args.gui_notifications), "open-tabs",
-                        ], env={**os.environ, "RNP_NOTIFICATION_TRACE": str(bridge_trace),
-                                "RNP_NOTEPADPP_NOTIFY_DLL": str(plugins["notifications"])}, check=True, timeout=120)
-                        rows = notification_rows(bridge_trace)
-                        expected = [
-                            ("BUFFERACTIVATED", 1), ("READY", 0),
-                            ("FILEBEFOREOPEN", 2), ("BUFFERACTIVATED", 2), ("FILEOPENED", 2),
-                            ("FILEBEFOREOPEN", 3), ("BUFFERACTIVATED", 3), ("FILEOPENED", 3),
-                            ("BUFFERACTIVATED", 2), ("FILEBEFORECLOSE", 2),
-                            ("BUFFERACTIVATED", 3), ("FILECLOSED", 2),
-                            ("FILEBEFORECLOSE", 3), ("BUFFERACTIVATED", 1), ("FILECLOSED", 3),
-                            ("BEFORESHUTDOWN", 0), ("SHUTDOWN", 0),
-                        ]
-                        ids = {}
-                        actual = [(name, sender, ids.setdefault(buffer_id, len(ids) + 1) if buffer_id else 0)
-                                  for name, sender, buffer_id in rows]
-                        if actual != [(name, 1, token) for name, token in expected]:
-                            raise AssertionError(f"GUI notification sequence differs: {actual!r}")
-                        for name, sender, token in actual:
-                            print(f"GUI notification matches: {name} sender_is_main={sender} buffer={token}", flush=True)
                         return
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",

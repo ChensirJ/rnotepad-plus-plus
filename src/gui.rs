@@ -708,10 +708,23 @@ impl eframe::App for RNotepadApp {
                     if report_gui_test && cfg!(target_os = "macos") {
                         eprintln!("RNP_GUI_OPEN_CLICKED");
                     }
-                    if let Some(path) = rfd::FileDialog::new()
-                        .set_title("Open document")
-                        .pick_file()
+                    let dialog = rfd::FileDialog::new().set_title("Open document");
+                    #[cfg(windows)]
+                    let dialog = if let Some(directory) = self
+                        .state
+                        .active_document()
+                        .path
+                        .as_deref()
+                        .and_then(std::path::Path::parent)
+                        .filter(|path| path.is_dir())
+                        .map(std::path::Path::to_path_buf)
+                        .or_else(|| std::env::current_dir().ok())
                     {
+                        dialog.set_directory(directory)
+                    } else {
+                        dialog
+                    };
+                    if let Some(path) = dialog.pick_file() {
                         match self.state.open_document(path) {
                             Ok(()) => {
                                 #[cfg(windows)]

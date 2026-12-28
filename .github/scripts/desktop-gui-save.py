@@ -371,7 +371,6 @@ def windows_input(process, log, mode):
         for name, original in files.items():
             (log.parent / name).write_bytes(original)
         for name in files:
-            path = log.parent / name
             wait_foreground(lambda foreground: foreground == window, f"editor before opening {name}")
             offset = log.stat().st_size
             click(*locator(b"RNP_GUI_OPEN"))
@@ -381,7 +380,7 @@ def windows_input(process, log, mode):
             press(ord("A"), 0x11)
             if user.GetForegroundWindow() != dialog:
                 raise RuntimeError(f"Native file chooser lost focus before typing {name}")
-            type_path(path)
+            type_path(name)
             time.sleep(0.2)
             click_open_button(dialog, name)
             wait_foreground(lambda foreground: foreground == window, f"editor after opening {name}")
@@ -479,7 +478,7 @@ def main():
             launch.append(str(document))
         with log.open("wb") as output, subprocess.Popen(
             launch, stdout=output, stderr=output,
-            env=env,
+            env=env, cwd=root if sys.platform == "win32" and mode == "open-tabs" else None,
         ) as process:
             try:
                 if sys.platform == "win32":
