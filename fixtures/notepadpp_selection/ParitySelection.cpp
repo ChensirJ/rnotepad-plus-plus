@@ -38,8 +38,13 @@ static void reportDocumentLines() {
 }
 
 static void seedCaseSort() {
-    // UTF-8 Βeta and αlpha: case-sensitive order differs from folded order.
-    const char text[] = "\xCE\x92" "eta\r\n" "\xCE\xB1" "lpha";
+    // ASCII initials distinguish the sort orders independently of CRT locale.
+    const char text[] = "Beta \xCE\x92\r\nalpha \xCE\xB1";
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
+}
+
+static void seedCaseSortDescending() {
+    const char text[] = "alpha \xCE\xB1\r\nBeta \xCE\x92";
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
 }
 
@@ -59,10 +64,11 @@ FuncItem *getFuncsArray(int *count) {
         {L"Insert parity marker at caret", insertAtCaret},
         {L"Report parity document lines", reportDocumentLines},
         {L"Seed parity case sort", seedCaseSort},
+        {L"Seed parity descending case sort", seedCaseSortDescending},
         {L"Seed parity integer sort", seedIntegerSort},
         {L"Seed parity decimal sort", seedDecimalSort},
     };
-    *count = 6;
+    *count = sizeof(commands) / sizeof(commands[0]);
     return commands;
 }
 void beNotified(SCNotification *) {}

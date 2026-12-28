@@ -131,8 +131,8 @@ fn integer_ascending_sort_compares_negative_and_multi_digit_lines_and_undoes() {
 }
 
 #[test]
-fn case_insensitive_descending_sort_reorders_mixed_case_greek_and_undoes() {
-    let input = "\r\nαlpha\r\nΒeta\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+fn case_insensitive_descending_sort_reorders_unicode_lines_and_undoes() {
+    let input = "\r\nalpha α\r\nBeta Β\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
     editor.active_document_mut().newline = "CRLF".into();
@@ -143,12 +143,12 @@ fn case_insensitive_descending_sort_reorders_mixed_case_greek_and_undoes() {
     let edited = editor.active_document().text.as_bytes();
     assert_eq!(
         edited,
-        "\r\nΒeta\r\nαlpha\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
+        "\r\nBeta Β\r\nalpha α\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
     );
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
         assert_eq!(
-            fs::read(path.join("sort-ignore-case-edited.bin")).unwrap(),
+            fs::read(path.join("sort-ignore-case-descending-input.bin")).unwrap(),
             input.as_bytes()
         );
         assert_eq!(
@@ -171,8 +171,8 @@ fn case_insensitive_descending_sort_reorders_mixed_case_greek_and_undoes() {
 }
 
 #[test]
-fn case_insensitive_ascending_sort_reorders_mixed_case_greek_and_undoes() {
-    let input = "\r\nΒeta\r\nαlpha\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+fn case_insensitive_ascending_sort_reorders_unicode_lines_and_undoes() {
+    let input = "\r\nBeta Β\r\nalpha α\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
     editor.active_document_mut().newline = "CRLF".into();
@@ -183,7 +183,7 @@ fn case_insensitive_ascending_sort_reorders_mixed_case_greek_and_undoes() {
     let edited = editor.active_document().text.as_bytes();
     assert_eq!(
         edited,
-        "\r\nαlpha\r\nΒeta\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
+        "\r\nalpha α\r\nBeta Β\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
     );
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {

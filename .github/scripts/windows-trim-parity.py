@@ -409,34 +409,36 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ ascending sort fixture cleanup did not restore the base document")
-                seed = find_command(user.GetMenu(frame), "Seed parity case sort")
-                if seed is None:
-                    raise RuntimeError("Notepad++ did not load the case-sort fixture command")
-                start = fixture.index(b"  keep")
-                send(view, 2160, start, start + len(b"  keep"))
-                send(frame, 0x0111, seed)
-                seeded = contents()
-                (root / "sort-ignore-case-input.bin").write_bytes(seeded)
-                send(view, 2160, seeded.index(b"lpha"), seeded.index(b"eta"))
-                send(frame, 0x0111, 42080)  # IDM_EDIT_SORTLINES_LEXICO_CASE_INSENS_ASCENDING
-                ascending = contents()
-                (root / "sort-ignore-case-edited.bin").write_bytes(ascending)
-                send(view, 2160, ascending.index(b"eta"), ascending.index(b"lpha"))
-                send(frame, 0x0111, 42081)  # IDM_EDIT_SORTLINES_LEXICO_CASE_INSENS_DESCENDING
-                (root / "sort-ignore-case-descending-edited.bin").write_bytes(contents())
-                send(view, 2176)
-                undone = contents()
-                (root / "sort-ignore-case-descending-undone.bin").write_bytes(undone)
-                if undone != ascending:
-                    raise AssertionError("Notepad++ case-insensitive descending sort undo did not restore the ascending bytes")
-                send(view, 2176)
-                undone = contents()
-                (root / "sort-ignore-case-undone.bin").write_bytes(undone)
-                if undone != seeded:
-                    raise AssertionError("Notepad++ case-insensitive sort undo did not restore seeded bytes")
-                send(view, 2176)
-                if contents() != fixture:
-                    raise AssertionError("Notepad++ case-sort fixture cleanup did not restore the base document")
+                for command, label, stem, first, second in [
+                    (42080, "Seed parity case sort", "sort-ignore-case", "Beta Β", "alpha α"),
+                    (42081, "Seed parity descending case sort", "sort-ignore-case-descending", "alpha α", "Beta Β"),
+                ]:
+                    seed = find_command(user.GetMenu(frame), label)
+                    if seed is None:
+                        raise RuntimeError(f"Missing fixture command: {label}")
+                    start = fixture.index(b"  keep")
+                    send(view, 2160, start, start + len(b"  keep"))
+                    send(frame, 0x0111, seed)
+                    seeded = fixture.replace(b"  keep", f"{first}\r\n{second}".encode(), 1)
+                    if contents() != seeded:
+                        raise AssertionError(f"Notepad++ {command}: incorrect seed bytes: {contents()!r}")
+                    (root / f"{stem}-input.bin").write_bytes(seeded)
+                    send(view, 2160, start + len(first.encode()) + 3, start + 1)
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    expected = fixture.replace(b"  keep", f"{second}\r\n{first}".encode(), 1)
+                    if edited != expected:
+                        raise AssertionError(f"Notepad++ {command}: sorted bytes {edited!r}, expected {expected!r}")
+                    (root / f"{stem}-edited.bin").write_bytes(edited)
+                    send(view, 2176)
+                    undone = contents()
+                    if undone != seeded:
+                        raise AssertionError(f"Notepad++ {command}: single undo produced {undone!r}, expected {seeded!r}")
+                    (root / f"{stem}-undone.bin").write_bytes(undone)
+                    print(f"Notepad++ {command}: sort and single undo matched expected bytes", flush=True)
+                    send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError(f"Notepad++ {command}: fixture cleanup did not restore the base document")
                 seed = find_command(user.GetMenu(frame), "Seed parity integer sort")
                 if seed is None:
                     raise RuntimeError("Notepad++ did not load the integer-sort fixture command")
