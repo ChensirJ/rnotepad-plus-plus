@@ -122,7 +122,7 @@ The [cross-platform build workflow](.github/workflows/build.yml) runs functional
 | Editor parity | **59 of 102** inventoried edit menu commands have passing Notepad++ v8.8.8 fixtures. See the [command inventory](docs/notepadpp-edit-command-inventory.md), [shortcut inventory](docs/notepadpp-shortcut-action-inventory.md), and [binary comparison details](docs/notepadpp-parity.md). |
 | Plugin ecosystem | Several Windows ABI fixtures and one unchanged third-party plugin command have passed. This is not complete plugin ecosystem compatibility. |
 | Native GUI coverage | Save and Replace All → Save have platform evidence; Linux and Windows also have verified two-tab saves, and Windows has a verified GUI notification fixture. The redesigned GUI is awaiting cross-platform native revalidation; printing and other coverage gaps are tracked by platform. |
-| Stability | Five of six planned hosted 30-minute samples have been verified: two Linux, two Windows, and one macOS. Longer-duration trends and regression thresholds are still open. |
+| Stability | All six hosted 30-minute samples have been verified: two each on Linux, Windows, and macOS. Longer-duration trends and regression thresholds are still open. |
 
 See the [acceptance matrix](docs/acceptance-matrix.md) for exact scope, linked CI evidence and outstanding checks. A passing fixture applies to the named command, platform and revision, not to the entire feature group.
 
