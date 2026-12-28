@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -25,6 +26,25 @@ def validate_report(result, seconds):
         if not (0 < latency["p50_upper_ns"] <= latency["p95_upper_ns"]
                 <= latency["p99_upper_ns"] <= latency["max_ns"]):
             raise ValueError(f"Invalid latency bounds for {operation}")
+
+
+def report_summary(result, name):
+    lines = [
+        f"### Stability sample: {name}",
+        "",
+        f"- Platform: `{result['platform']}`; commit: `{result['commit']}`",
+        f"- Elapsed: {result['elapsed_seconds']:.3f} s; cycles: {result['cycles']:,}; "
+        f"consistency checks: {result['consistency_checks']:,}",
+        f"- Peak memory: {result['peak_rss_bytes']:,} bytes (`{result['peak_memory_metric']}`)",
+        "",
+        "| Operation | Samples | p50 upper (ms) | p95 upper (ms) | p99 upper (ms) | Max (ms) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for operation, latency in result["latency"].items():
+        timings = " | ".join(f"{latency[key] / 1_000_000:.4f}"
+                             for key in ("p50_upper_ns", "p95_upper_ns", "p99_upper_ns", "max_ns"))
+        lines.append(f"| `{operation}` | {latency['samples']:,} | {timings} |")
+    return "\n".join(lines) + "\n\n"
 
 
 def main():
@@ -74,6 +94,9 @@ def main():
     )
     validate_report(result, args.seconds)
     args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as output:
+            output.write(report_summary(result, args.report.name))
     print(json.dumps(result, indent=2))
 
 
