@@ -6,7 +6,8 @@ use std::fs;
 fn tabs_to_spaces_compares_expanded_selection_buffer_undo_and_redo() {
     assert_tab_conversion(
         "tabs-spaces",
-        "lpha",
+        ("lpha", 3),
+        ("lpha", 1),
         "\tαlpha \t",
         "    αlpha   ",
         EditorState::tabs_to_spaces,
@@ -17,16 +18,30 @@ fn tabs_to_spaces_compares_expanded_selection_buffer_undo_and_redo() {
 fn spaces_to_tabs_compares_expanded_selection_buffer_undo_and_redo() {
     assert_tab_conversion(
         "spaces-tabs",
-        "beta",
+        ("beta", 3),
+        ("beta", 1),
         "  beta  ",
         "  beta\t",
         EditorState::spaces_to_tabs,
     );
 }
 
+#[test]
+fn leading_spaces_to_tabs_compares_expanded_selection_buffer_undo_and_redo() {
+    assert_tab_conversion(
+        "leading-spaces-tabs",
+        (" \t\n\tlast", 1),
+        ("beta", 1),
+        "  beta  \r\n\r\n \t",
+        "  beta  \r\n\r\n\t",
+        EditorState::leading_spaces_to_tabs,
+    );
+}
+
 fn assert_tab_conversion(
     stem: &str,
-    marker: &str,
+    anchor: (&str, usize),
+    caret: (&str, usize),
     original_line: &str,
     converted_line: &str,
     convert: impl FnOnce(&mut EditorState, usize, usize, usize) -> Option<(usize, usize)>,
@@ -35,9 +50,9 @@ fn assert_tab_conversion(
     let expected = input.replacen(original_line, converted_line, 1);
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
-    let start = input.find(marker).unwrap();
     let line_start = input.find(original_line).unwrap();
-    let selection = convert(&mut editor, start + 3, start + 1, 4).unwrap();
+    let offset = |(marker, offset): (&str, usize)| input.find(marker).unwrap() + offset;
+    let selection = convert(&mut editor, offset(anchor), offset(caret), 4).unwrap();
     assert_eq!(selection, (line_start, line_start + converted_line.len()));
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {

@@ -9,6 +9,13 @@ fn strip_line_ending(line: &str) -> &str {
         .unwrap_or(line)
 }
 
+#[derive(Clone, Copy)]
+enum TabConversion {
+    Expand,
+    CompressAll,
+    CompressLeading,
+}
+
 #[derive(Clone, Debug)]
 pub struct Document {
     pub title: String,
@@ -1100,7 +1107,7 @@ impl EditorState {
         caret: usize,
         width: usize,
     ) -> Option<(usize, usize)> {
-        self.convert_tab_stops(anchor, caret, width, false)
+        self.convert_tab_stops(anchor, caret, width, TabConversion::Expand)
     }
 
     /// Compress spaces at fixed tab stops, including runs after non-whitespace.
@@ -1110,7 +1117,16 @@ impl EditorState {
         caret: usize,
         width: usize,
     ) -> Option<(usize, usize)> {
-        self.convert_tab_stops(anchor, caret, width, true)
+        self.convert_tab_stops(anchor, caret, width, TabConversion::CompressAll)
+    }
+
+    pub fn leading_spaces_to_tabs(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        width: usize,
+    ) -> Option<(usize, usize)> {
+        self.convert_tab_stops(anchor, caret, width, TabConversion::CompressLeading)
     }
 
     fn convert_tab_stops(
@@ -1118,7 +1134,7 @@ impl EditorState {
         anchor: usize,
         caret: usize,
         width: usize,
-        compress: bool,
+        conversion: TabConversion,
     ) -> Option<(usize, usize)> {
         let text = &self.active_document().text;
         let (lower, upper) = (anchor.min(caret), anchor.max(caret));
@@ -1143,6 +1159,8 @@ impl EditorState {
         let selected = &text[start..end];
         let mut converted = String::with_capacity(selected.len());
         let mut column = 0;
+        let mut leading = true;
+        let compress = !matches!(conversion, TabConversion::Expand);
         let mut new_caret = 0;
         let mut chars = selected.char_indices().peekable();
         while let Some((offset, ch)) = chars.next() {
@@ -1150,7 +1168,9 @@ impl EditorState {
                 new_caret = converted.len();
             }
             match ch {
-                ' ' if compress => {
+                ' ' if compress
+                    && (leading || matches!(conversion, TabConversion::CompressAll)) =>
+                {
                     let to_stop = width - column % width;
                     let mut spaces = 1;
                     while spaces < to_stop && chars.next_if(|&(_, ch)| ch == ' ').is_some() {
@@ -1180,10 +1200,12 @@ impl EditorState {
                 '\r' | '\n' => {
                     converted.push(ch);
                     column = 0;
+                    leading = true;
                 }
                 _ => {
                     converted.push(ch);
                     column += 1;
+                    leading = false;
                 }
             }
         }

@@ -285,10 +285,12 @@ def main():
                     raise AssertionError("Notepad++ 42044 cleanup did not restore the base document")
                 tab_width = send(view, 2121)  # SCI_GETTABWIDTH
                 send(view, 2036, 4)  # SCI_SETTABWIDTH
-                for command, stem, marker in [(42046, "tabs-spaces", b"lpha"),
-                                              (42054, "spaces-tabs", b"beta")]:
-                    start = fixture.index(marker)
-                    send(view, 2160, start + 3, start + 1)
+                for command, stem, anchor, caret in [
+                    (42046, "tabs-spaces", fixture.index(b"lpha") + 3, fixture.index(b"lpha") + 1),
+                    (42054, "spaces-tabs", fixture.index(b"beta") + 3, fixture.index(b"beta") + 1),
+                    (42053, "leading-spaces-tabs", fixture.index(b" \t\n\tlast") + 1, fixture.index(b"beta") + 1),
+                ]:
+                    send(view, 2160, anchor, caret)
                     send(frame, 0x0111, command)
                     edited = contents()
                     if edited == fixture:

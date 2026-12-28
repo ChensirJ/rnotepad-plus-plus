@@ -51,7 +51,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42050 | `PASTE_BINARY` | Unverified |
 | 42051 | `CHAR_PANEL` | Unverified |
 | 42052 | `CLIPBOARDHISTORY_PANEL` | Unverified |
-| 42053 | `SW2TAB_LEADING` | Unverified |
+| 42053 | `SW2TAB_LEADING` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
 | 42054 | `SW2TAB_ALL` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
 | 42055 | `REMOVEEMPTYLINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42056 | `REMOVEEMPTYLINESWITHBLANK` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
