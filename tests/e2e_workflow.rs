@@ -60,6 +60,31 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         assert_eq!(fs::read(path.join("move-up-undone.bin")).unwrap(), restored);
         println!("Notepad++ v8.8.8 Move Line Up: edit and single undo bytes match");
     }
+    let mut moved = CursorSet {
+        positions: vec![(start, input.find("eep").unwrap())],
+    };
+    assert_eq!(editor.move_lines(&mut moved, 1), 1);
+    let moved_bytes = editor.active_document().text.as_bytes();
+    assert_eq!(
+        moved_bytes,
+        "\r\n  beta  \r\n  keep\r\n\tαlpha \t\n\r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("move-down-edited.bin")).unwrap(),
+            moved_bytes
+        );
+    }
+    editor.undo();
+    let restored = editor.active_document().text.as_bytes();
+    assert_eq!(restored, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("move-down-undone.bin")).unwrap(),
+            restored
+        );
+        println!("Notepad++ v8.8.8 Move Line Down: edit and single undo bytes match");
+    }
     let mut deletion = CursorSet {
         positions: vec![(input.find("beta").unwrap() + 2, input.find("eep").unwrap())],
     };

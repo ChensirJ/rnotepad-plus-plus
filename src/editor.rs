@@ -3,6 +3,12 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+fn strip_line_ending(line: &str) -> &str {
+    line.strip_suffix("\r\n")
+        .or_else(|| line.strip_suffix(['\r', '\n']))
+        .unwrap_or(line)
+}
+
 #[derive(Clone, Debug)]
 pub struct Document {
     pub title: String,
@@ -1018,34 +1024,6 @@ impl EditorState {
         if direction == 0 || cursors.positions.is_empty() {
             return 0;
         }
-        if direction < 0 {
-            return self.move_selected_lines_up(cursors);
-        }
-        let position = cursors.positions[0].1;
-        let text = &self.active_document().text;
-        let start = text[..position.min(text.len())]
-            .rfind('\n')
-            .map_or(0, |index| index + 1);
-        let end = text[start..]
-            .find('\n')
-            .map_or(text.len(), |offset| start + offset + 1);
-        if end >= text.len() {
-            return 0;
-        }
-        let next_end = text[end..]
-            .find('\n')
-            .map_or(text.len(), |offset| end + offset + 1);
-        self.save_undo();
-        let doc = self.active_document_mut();
-        let replacement = format!("{}{}", &doc.text[end..next_end], &doc.text[start..end]);
-        doc.text.replace_range(start..next_end, &replacement);
-        doc.dirty = true;
-        let shift = start + next_end - end;
-        cursors.positions[0] = (shift, shift);
-        1
-    }
-
-    fn move_selected_lines_up(&mut self, cursors: &mut CursorSet) -> usize {
         let (anchor, caret) = cursors.positions[0];
         let doc = self.active_document();
         let text = &doc.text;
@@ -1057,9 +1035,6 @@ impl EditorState {
             }))
             .collect();
         let first = starts.partition_point(|&i| i <= anchor.min(caret)) - 1;
-        if first == 0 {
-            return 0;
-        }
         let selection_end = anchor.max(caret).min(text.len());
         let start = starts[first];
         let after = if selection_end == start {
@@ -1067,31 +1042,53 @@ impl EditorState {
         } else {
             starts.partition_point(|&i| i < selection_end)
         };
-        let previous = starts[first - 1];
         let end = starts.get(after).copied().unwrap_or(text.len());
         let moved = &text[start..end];
-        let preceding = &text[previous..start];
-        let (separator, preceding) = if after >= starts.len() {
-            let separator = match doc.newline.as_str() {
-                "CRLF" => "\r\n",
-                "CR" => "\r",
-                _ => "\n",
-            };
-            let preceding = preceding
-                .strip_suffix("\r\n")
-                .or_else(|| preceding.strip_suffix(['\r', '\n']))
-                .unwrap_or(preceding);
-            (separator, preceding)
-        } else {
-            ("", preceding)
+        let newline = match doc.newline.as_str() {
+            "CRLF" => "\r\n",
+            "CR" => "\r",
+            _ => "\n",
         };
-        let new_end = previous + moved.len() + separator.len();
-        let replacement = format!("{moved}{separator}{preceding}");
+        let (range, replacement, new_start, new_end) = if direction < 0 {
+            let Some(previous) = first.checked_sub(1).map(|i| starts[i]) else {
+                return 0;
+            };
+            let preceding = &text[previous..start];
+            let (separator, preceding) = if after >= starts.len() {
+                (newline, strip_line_ending(preceding))
+            } else {
+                ("", preceding)
+            };
+            (
+                previous..end,
+                format!("{moved}{separator}{preceding}"),
+                previous,
+                previous + moved.len() + separator.len(),
+            )
+        } else {
+            if after >= starts.len() {
+                return 0;
+            }
+            let next_end = starts.get(after + 1).copied().unwrap_or(text.len());
+            let following = &text[end..next_end];
+            let (separator, moved) = if after + 1 == starts.len() {
+                (newline, strip_line_ending(moved))
+            } else {
+                ("", moved)
+            };
+            let new_start = start + following.len() + separator.len();
+            (
+                start..next_end,
+                format!("{following}{separator}{moved}"),
+                new_start,
+                new_start + moved.len(),
+            )
+        };
         self.save_undo();
         let doc = self.active_document_mut();
-        doc.text.replace_range(previous..end, &replacement);
+        doc.text.replace_range(range, &replacement);
         doc.dirty = true;
-        cursors.positions[0] = (new_end, previous);
+        cursors.positions[0] = (new_end, new_start);
         1
     }
 

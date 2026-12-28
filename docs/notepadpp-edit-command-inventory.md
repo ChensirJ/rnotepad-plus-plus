@@ -11,7 +11,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42003 | `UNDO` | Unverified |
 | 42004 | `REDO` | Unverified |
 | 42005 | `PASTE` | Unverified |
-| 42006 | `DELETE` | Windows comparison wired; result pending |
+| 42006 | `DELETE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42007 | `SELECTALL` | Unverified |
 | 42008 | `INS_TAB` | Unverified |
 | 42009 | `RMV_TAB` | Unverified |
@@ -20,7 +20,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42012 | `SPLIT_LINES` | Unverified |
 | 42013 | `JOIN_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42014 | `LINE_UP` | Windows comparison wired; result pending |
-| 42015 | `LINE_DOWN` | Unverified |
+| 42015 | `LINE_DOWN` | Windows comparison wired; result pending |
 | 42016 | `UPPERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42017 | `LOWERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42020 | `BEGINENDSELECT` | Unverified |
