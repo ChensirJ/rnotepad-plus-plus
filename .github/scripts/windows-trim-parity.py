@@ -117,6 +117,9 @@ def main():
 
     with ExitStack() as resources:
         root = Path(resources.enter_context(tempfile.TemporaryDirectory(prefix="rnp-npp-8.8.8-")))
+        # Windows runner TEMP can contain an 8.3 alias; both hosts need the
+        # same long spelling before comparing clipboard paths byte for byte.
+        root = root.resolve(strict=True)
         archive = root / "npp.zip"
         subprocess.run([
             "curl.exe", "--fail", "--location", "--retry", "2", "--max-time", "90",
