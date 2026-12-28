@@ -257,16 +257,18 @@ def main():
             finally:
                 process.kill()
 
-        subprocess.run([
+        editor_tests = subprocess.run([
             "cargo", "test", "--features", "gui", "--test", "e2e_workflow",
             "--", "--nocapture",
-        ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root)}, check=True)
-        subprocess.run([
+        ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root)})
+        plugin_tests = subprocess.run([
             "cargo", "test", "--test", "native_plugin_workflow",
             "matches_official_host", "--", "--ignored", "--nocapture",
         ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
                 "RNP_NOTEPADPP_PLUGIN": str(plugins["append"]),
-                "RNP_NOTEPADPP_SELECTION_PLUGIN": str(plugins["selection"])}, check=True)
+                "RNP_NOTEPADPP_SELECTION_PLUGIN": str(plugins["selection"])})
+        if editor_tests.returncode or plugin_tests.returncode:
+            raise SystemExit(f"Windows parity failed: editor={editor_tests.returncode}, plugins={plugin_tests.returncode}")
 
 
 if __name__ == "__main__":

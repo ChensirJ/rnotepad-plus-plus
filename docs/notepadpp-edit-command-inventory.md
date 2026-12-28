@@ -6,17 +6,17 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 
 | ID | Upstream command (`IDM_EDIT_` suffix) | Official binary comparison |
 |---:|---|---|
-| 42001 | `CUT` | Windows clipboard, edit and undo comparison wired; result pending |
-| 42002 | `COPY` | Windows Unicode clipboard and unchanged-buffer comparison wired; result pending |
+| 42001 | `CUT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42002 | `COPY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42003 | `UNDO` | Unverified |
-| 42004 | `REDO` | Windows edit, undo and redo comparison wired; result pending |
-| 42005 | `PASTE` | Windows Unicode paste and single-undo comparison wired; result pending |
+| 42004 | `REDO` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42005 | `PASTE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42006 | `DELETE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42007 | `SELECTALL` | Windows selection byte-range and unchanged-buffer comparison wired; result pending |
-| 42008 | `INS_TAB` | Windows comparison wired; result pending |
-| 42009 | `RMV_TAB` | Official fixture captured; two-host comparison pending |
+| 42007 | `SELECTALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42008 | `INS_TAB` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42009 | `RMV_TAB` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42010 | `DUP_LINE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42011 | `TRANSPOSE_LINE` | Windows comparison wired; result pending |
+| 42011 | `TRANSPOSE_LINE` | [Edited buffer mismatch](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42012 | `SPLIT_LINES` | Unverified |
 | 42013 | `JOIN_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42014 | `LINE_UP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
