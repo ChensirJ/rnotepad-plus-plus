@@ -1,11 +1,24 @@
-//! Windows-only compatibility bridge for synchronous Scintilla append commands.
+//! Windows-only compatibility bridge for a subset of synchronous Scintilla commands.
 use crate::editor::EditorState;
-use std::{cell::RefCell, ffi::c_void, path::Path, ptr, slice};
+use std::{
+    cell::RefCell,
+    ffi::{c_char, c_void, CStr},
+    ops::Range,
+    path::Path,
+    ptr, slice,
+};
 
 type Window = *mut c_void;
 type Command = unsafe extern "C" fn();
 type WindowProc = unsafe extern "system" fn(Window, u32, usize, isize) -> isize;
 const SCI_APPENDTEXT: u32 = 2282;
+const SCI_GETSELTEXT: u32 = 2161;
+const SCI_REPLACESEL: u32 = 2170;
+
+struct PluginDocument {
+    bytes: Vec<u8>,
+    selection: Range<usize>,
+}
 
 #[repr(C)]
 struct NppData {
@@ -45,17 +58,39 @@ extern "system" {
 }
 
 thread_local! {
-    static APPENDED: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+    static DOCUMENT: RefCell<Option<PluginDocument>> = const { RefCell::new(None) };
 }
 
 unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
-    if msg == SCI_APPENDTEXT && wp != 0 && wp <= isize::MAX as usize && lp != 0 {
-        APPENDED.with(|slot| {
-            if let Some(bytes) = slot.borrow_mut().as_mut() {
-                bytes.extend_from_slice(slice::from_raw_parts(lp as *const u8, wp));
+    if matches!(msg, SCI_APPENDTEXT | SCI_GETSELTEXT | SCI_REPLACESEL) {
+        return DOCUMENT.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let Some(doc) = slot.as_mut() else { return 0 };
+            match msg {
+                SCI_APPENDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
+                    doc.bytes
+                        .extend_from_slice(slice::from_raw_parts(lp as *const u8, wp));
+                }
+                SCI_GETSELTEXT => {
+                    let selected = &doc.bytes[doc.selection.clone()];
+                    if lp != 0 {
+                        let output = lp as *mut u8;
+                        ptr::copy_nonoverlapping(selected.as_ptr(), output, selected.len());
+                        output.add(selected.len()).write(0);
+                    }
+                    return selected.len() as isize;
+                }
+                SCI_REPLACESEL if lp != 0 => {
+                    let replacement = CStr::from_ptr(lp as *const c_char).to_bytes();
+                    let caret = doc.selection.start + replacement.len();
+                    doc.bytes
+                        .splice(doc.selection.clone(), replacement.iter().copied());
+                    doc.selection = caret..caret;
+                }
+                _ => {}
             }
+            0
         });
-        return 0;
     }
     DefWindowProcW(window, msg, wp, lp)
 }
@@ -79,6 +114,24 @@ pub unsafe fn run_append_command(
     name: &str,
     editor: &mut EditorState,
 ) -> Result<(), String> {
+    let end = editor.active_document().text.len();
+    run_command(path, name, editor, end..end)
+}
+
+/// Invoke a command with a UTF-8 byte selection in the primary view.
+///
+/// # Safety
+/// The DLL must obey the same requirements as [`run_append_command`].
+pub unsafe fn run_command(
+    path: impl AsRef<Path>,
+    name: &str,
+    editor: &mut EditorState,
+    selection: Range<usize>,
+) -> Result<(), String> {
+    let text = &editor.active_document().text;
+    if text.get(selection.clone()).is_none() {
+        return Err("Invalid UTF-8 selection range".into());
+    }
     let library = libloading::Library::new(path.as_ref()).map_err(|err| err.to_string())?;
     let set_info = library
         .get::<unsafe extern "C" fn(NppData)>(b"setInfo\0")
@@ -130,13 +183,19 @@ pub unsafe fn run_append_command(
                 .flatten()
         })
         .ok_or_else(|| format!("Unknown Notepad++ plugin command: {name}"))?;
-    APPENDED.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
+    DOCUMENT.with(|slot| {
+        *slot.borrow_mut() = Some(PluginDocument {
+            bytes: text.as_bytes().to_vec(),
+            selection,
+        })
+    });
     command();
-    let bytes = APPENDED.with(|slot| slot.borrow_mut().take().unwrap_or_default());
-    let appended = String::from_utf8(bytes).map_err(|err| err.to_string())?;
-    let mut end = [editor.active_document().text.len()];
-    if !appended.is_empty() {
-        editor.insert_at_cursors(&mut end, &appended);
+    let document = DOCUMENT
+        .with(|slot| slot.borrow_mut().take())
+        .ok_or("Plugin document missing")?;
+    let edited = String::from_utf8(document.bytes).map_err(|err| err.to_string())?;
+    if edited != *text {
+        editor.replace_selections(&mut [(0, text.len())], &edited);
     }
     Ok(())
 }

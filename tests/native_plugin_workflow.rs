@@ -17,10 +17,50 @@ fn notepadpp_append_plugin_matches_official_host() {
     let expected = format!("{input} [native plugin]");
     assert_eq!(editor.active_document().text, expected);
     assert_eq!(
-        fs::read(oracle.join("plugin-edited.bin")).unwrap(),
+        fs::read(oracle.join("plugin-append-edited.bin")).unwrap(),
         expected.as_bytes()
     );
     println!("Notepad++ v8.8.8 native append plugin: output bytes match");
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires the Windows CI-built DLL and Notepad++ output"]
+fn notepadpp_selection_plugin_matches_official_host() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
+    use std::{fs, path::PathBuf};
+
+    let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
+    let plugin = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_SELECTION_PLUGIN").unwrap());
+    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.clone();
+    let selected = "αlpha";
+    let start = input.find(selected).unwrap();
+    unsafe {
+        run_command(
+            plugin,
+            "Wrap parity selection",
+            &mut editor,
+            start..start + selected.len(),
+        )
+    }
+    .unwrap();
+    assert_eq!(
+        editor.active_document().text,
+        input.replacen(selected, "[αlpha]", 1)
+    );
+    assert_eq!(
+        fs::read(oracle.join("plugin-selection-edited.bin")).unwrap(),
+        editor.active_document().text.as_bytes()
+    );
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    assert_eq!(
+        fs::read(oracle.join("plugin-selection-undone.bin")).unwrap(),
+        editor.active_document().text.as_bytes()
+    );
+    println!("Notepad++ v8.8.8 native selection plugin: edit and undo bytes match");
 }
 
 unsafe extern "C" fn call(_: *const c_char, _: *const c_char) -> *mut c_char {

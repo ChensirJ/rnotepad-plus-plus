@@ -38,5 +38,6 @@ results apply to the fixtures, not full command parity.
 | GUI | deterministic menu/shortcut action replay | `src/gui_automation.rs` | `tests/gui_automation_workflow.rs` | covered |
 | GUI | native mouse/window interaction matrix | pending | platform GUI driver | planned |
 | Plugins | Notepad++ v8.8.8 Unicode plugin ABI | `src/notepadpp_plugin.rs`, `fixtures/notepadpp_append/` | [Windows job 161412658690](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197877871/job/161412658690) at `537f634`: the same DLL ran **Append parity marker** in both hosts; `notepadpp_append_plugin_matches_official_host` passed. | Byte-exact output verified for synchronous `SCI_APPENDTEXT` only |
+| Plugins | Notepad++ Unicode selection command | `src/notepadpp_plugin.rs`, `fixtures/notepadpp_selection/` | Same DLL reads a UTF-8 selection via `SCI_GETSELTEXT` and wraps it via `SCI_REPLACESEL`; CI compares edited and single-undo bytes. | Windows execution pending |
 | Plugins | stable rnotepad++ native C ABI contract | `src/native_plugin.rs` | `tests/native_plugin_workflow.rs` | covered |
 | Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 100 edit cycles under 5 seconds | covered |

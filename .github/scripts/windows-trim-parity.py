@@ -55,14 +55,14 @@ def main():
             user.EnumChildWindows(parent, visit, 0)
         return matches
 
-    def find_command(menu):
+    def find_command(menu, label):
         for index in range(user.GetMenuItemCount(menu)):
             text = c.create_unicode_buffer(128)
             user.GetMenuStringW(menu, index, text, len(text), 0x0400)  # MF_BYPOSITION
-            if text.value.replace("&", "") == "Append parity marker":
+            if text.value.replace("&", "") == label:
                 return user.GetMenuItemID(menu, index)
             submenu = user.GetSubMenu(menu, index)
-            if submenu and (command := find_command(submenu)) is not None:
+            if submenu and (command := find_command(submenu, label)) is not None:
                 return command
         return None
 
@@ -85,9 +85,6 @@ def main():
         document = root / "mixed-eol.txt"
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
-        plugin_dir = executable.parent / "plugins" / "ParityAppend"
-        plugin_dir.mkdir(parents=True)
-        plugin = plugin_dir / "ParityAppend.dll"
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
         for name, source in {
             "PluginInterface.h": "PowerEditor/src/MISC/PluginsManager/",
@@ -97,9 +94,15 @@ def main():
         }.items():
             subprocess.run(["curl.exe", "-fsSL", "--max-time", "30", "-o", str(root / name),
                             upstream + source + name], check=True)
-        source = Path(__file__).resolve().parents[2] / "fixtures/notepadpp_append/ParityAppend.cpp"
-        subprocess.run(["cl.exe", "/nologo", "/LD", "/EHsc", f"/I{root}", str(source),
-                        "/link", f"/OUT:{plugin}", "user32.lib"], cwd=root, check=True)
+        fixtures = Path(__file__).resolve().parents[2] / "fixtures"
+        plugins = {}
+        for kind, stem in [("append", "ParityAppend"), ("selection", "ParitySelection")]:
+            plugin_dir = executable.parent / "plugins" / stem
+            plugin_dir.mkdir(parents=True)
+            plugins[kind] = plugin = plugin_dir / f"{stem}.dll"
+            source = fixtures / f"notepadpp_{kind}" / f"{stem}.cpp"
+            subprocess.run(["cl.exe", "/nologo", "/LD", "/EHsc", "/std:c++17", f"/I{root}", str(source),
+                            "/link", f"/OUT:{plugin}", "user32.lib"], cwd=root, check=True)
         with subprocess.Popen([str(executable), "-multiInst", "-nosession",
                                str(document)]) as process:
             try:
@@ -143,11 +146,21 @@ def main():
                     (root / f"{name}-undone.bin").write_bytes(undone)
                     if undone != fixture:
                         raise AssertionError(f"Notepad++ {name} single undo did not restore the fixture")
-                command = find_command(user.GetMenu(frame))
-                if command is None or command == 0xFFFFFFFF:
-                    raise RuntimeError("Notepad++ did not load the Parity Append plugin command")
-                send(frame, 0x0111, command)
-                (root / "plugin-edited.bin").write_bytes(contents())
+                for kind, label in [("selection", "Wrap parity selection"), ("append", "Append parity marker")]:
+                    command = find_command(user.GetMenu(frame), label)
+                    if command is None or command == 0xFFFFFFFF:
+                        raise RuntimeError(f"Notepad++ did not load the {label} command")
+                    if kind == "selection":
+                        selected = "αlpha".encode()
+                        start = fixture.index(selected)
+                        send(view, 2160, start + len(selected), start)
+                    send(frame, 0x0111, command)
+                    (root / f"plugin-{kind}-edited.bin").write_bytes(contents())
+                    if kind == "selection":
+                        send(view, 2176)
+                        (root / "plugin-selection-undone.bin").write_bytes(contents())
+                        if contents() != fixture:
+                            raise AssertionError("Notepad++ selection plugin undo did not restore fixture")
             finally:
                 process.kill()
 
@@ -158,9 +171,10 @@ def main():
         ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root)}, check=True)
         subprocess.run([
             "cargo", "test", "--test", "native_plugin_workflow",
-            "notepadpp_append_plugin_matches_official_host", "--", "--exact", "--ignored", "--nocapture",
+            "matches_official_host", "--", "--ignored", "--nocapture",
         ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
-                "RNP_NOTEPADPP_PLUGIN": str(plugin)}, check=True)
+                "RNP_NOTEPADPP_PLUGIN": str(plugins["append"]),
+                "RNP_NOTEPADPP_SELECTION_PLUGIN": str(plugins["selection"])}, check=True)
 
 
 if __name__ == "__main__":
