@@ -3163,10 +3163,23 @@ fn remaining_edit_commands_match_notepadpp() {
                 read_oracle("sort-random-input.bin").unwrap(),
                 input.as_bytes()
             );
-            let mut expected: Vec<&[u8]> = recorded.split(|byte| *byte == b'\n').collect();
-            let mut actual: Vec<&[u8]> = input.as_bytes().split(|byte| *byte == b'\n').collect();
-            expected.sort_unstable();
-            actual.sort_unstable();
+            assert_eq!(recorded.len(), input.len());
+            // Notepad++ shuffles line contents but leaves the document's
+            // original CRLF positions; with a missing final EOL the moved
+            // separator CR can end up as a trailing CR on another line.
+            let normalized = |bytes: &[u8]| -> Vec<String> {
+                bytes
+                    .split(|byte| *byte == b'\n')
+                    .map(|line| {
+                        let line = line.strip_suffix(b"\r").unwrap_or(line);
+                        String::from_utf8(line.to_vec()).unwrap()
+                    })
+                    .collect()
+            };
+            let mut expected = normalized(&recorded);
+            let mut actual = normalized(input.as_bytes());
+            expected.sort();
+            actual.sort();
             assert_eq!(expected, actual);
             assert_eq!(
                 read_oracle("sort-random-undone.bin").unwrap(),
