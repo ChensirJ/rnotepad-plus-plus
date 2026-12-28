@@ -61,7 +61,9 @@ def main():
     mode.add_argument("--notifications", action="store_true")
     mode.add_argument("--gui-notifications", type=Path, metavar="BINARY")
     mode.add_argument("--copy-all-names", action="store_true")
+    mode.add_argument("--copy-all-paths", action="store_true")
     args = parser.parse_args()
+    copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
     user = c.WinDLL("user32", use_last_error=True)
     kernel = c.WinDLL("kernel32", use_last_error=True)
@@ -182,7 +184,7 @@ def main():
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
-        headers = {} if args.third_party or args.copy_all_names else {
+        headers = {} if args.third_party or copy_tabs else {
             "PluginInterface.h": "PowerEditor/src/MISC/PluginsManager/",
             "Notepad_plus_msgs.h": "PowerEditor/src/MISC/PluginsManager/",
             "Scintilla.h": "scintilla/include/",
@@ -196,7 +198,7 @@ def main():
         plugin_fixtures = [("append", "ParityAppend"), ("selection", "ParitySelection")]
         if args.notifications:
             plugin_fixtures = [("notifications", "ParityNotifications")]
-        for kind, stem in ([] if args.third_party or args.copy_all_names else plugin_fixtures):
+        for kind, stem in ([] if args.third_party or copy_tabs else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
             plugins[kind] = plugin = plugin_dir / f"{stem}.dll"
@@ -249,7 +251,7 @@ def main():
         trace = root / "notifications.txt"
         env = {**os.environ, "RNP_NOTIFICATION_TRACE": str(trace)} if args.notifications else None
         startup_files = [str(document)]
-        if args.copy_all_names:
+        if copy_tabs:
             peer = document_dir / "前 α.txt"
             peer.write_bytes(b"peer\n")
             startup_files.insert(0, str(peer))
@@ -279,22 +281,25 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
-                if args.copy_all_names:
+                if copy_tabs:
+                    command = 42088 if args.copy_all_paths else 42087
+                    test = ("copy_all_paths_matches_tab_order_and_clipboard" if args.copy_all_paths
+                            else "copy_all_names_matches_tab_order_and_clipboard")
                     anchor = fixture.index(b"lpha") + 3
                     caret = fixture.index(b"keep") + 1
                     send(view, 2160, anchor, caret)
                     sequence = user.GetClipboardSequenceNumber()
-                    send(frame, 0x0111, 42087)  # IDM_EDIT_COPY_ALL_NAMES
+                    send(frame, 0x0111, command)
                     if user.GetClipboardSequenceNumber() == sequence:
-                        raise AssertionError("Notepad++ 42087 did not update the clipboard")
-                    (root / "copy-all-names-clipboard.bin").write_bytes(clipboard_text())
-                    (root / "copy-all-names-buffer.bin").write_bytes(contents())
-                    (root / "copy-all-names-selection.txt").write_bytes(
+                        raise AssertionError(f"Notepad++ {command} did not update the clipboard")
+                    (root / "copy-tabs-clipboard.bin").write_bytes(clipboard_text())
+                    (root / "copy-tabs-buffer.bin").write_bytes(contents())
+                    (root / "copy-tabs-selection.txt").write_bytes(
                         f"{send(view, 2009)} {send(view, 2008)}\n".encode("ascii"))
                     subprocess.run([
                         "cargo", "test", "--test", "e2e_workflow",
-                        "copy_all_names_matches_tab_order_and_clipboard", "--", "--exact", "--nocapture",
-                    ], env={**os.environ, "RNP_COPY_ALL_NAMES_ORACLE": str(root)}, check=True, timeout=120)
+                        test, "--", "--exact", "--nocapture",
+                    ], env={**os.environ, "RNP_COPY_TABS_ORACLE": str(root)}, check=True, timeout=120)
                     return
                 if args.notifications:
                     deadline = time.monotonic() + 10

@@ -365,9 +365,21 @@ impl EditorState {
     }
     /// Format visible document names in tab order for the Unicode clipboard.
     pub fn all_file_names_for_clipboard(&self) -> String {
+        self.document_paths_for_clipboard(false)
+    }
+
+    /// Format saved absolute paths, using the displayed name for untitled tabs.
+    pub fn all_file_paths_for_clipboard(&self) -> String {
+        self.document_paths_for_clipboard(true)
+    }
+
+    fn document_paths_for_clipboard(&self, full_path: bool) -> String {
         let mut names = String::new();
         for document in &self.documents {
-            names.push_str(&document.title);
+            let path = full_path
+                .then(|| document.full_path_for_clipboard())
+                .flatten();
+            names.push_str(path.as_deref().unwrap_or(&document.title));
             names.push_str("\r\n");
         }
         names

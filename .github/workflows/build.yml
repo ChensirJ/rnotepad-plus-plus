@@ -52,6 +52,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5
         run: python .github/scripts/windows-trim-parity.py --copy-all-names
+      - name: Notepad++ v8.8.8 Copy All File Paths comparison
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 5
+        run: python .github/scripts/windows-trim-parity.py --copy-all-paths
       - name: Notepad++ v8.8.8 dual-host plugin notification comparison
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5

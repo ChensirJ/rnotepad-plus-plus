@@ -4,13 +4,32 @@ use std::fs;
 
 #[test]
 fn copy_all_names_matches_tab_order_and_clipboard() {
+    assert_copy_tabs(false);
+}
+
+#[test]
+fn copy_all_paths_matches_tab_order_and_clipboard() {
+    assert_copy_tabs(true);
+}
+
+fn assert_copy_tabs(full_path: bool) {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
     assert_eq!(editor.all_file_names_for_clipboard(), "Untitled\r\n");
+    assert_eq!(editor.all_file_paths_for_clipboard(), "Untitled\r\n");
+    let oracle = std::env::var_os("RNP_COPY_TABS_ORACLE").map(std::path::PathBuf::from);
+    let directory = oracle
+        .clone()
+        .unwrap_or_else(|| std::env::current_dir().unwrap())
+        .join("Unicode α セクション");
+    let first = directory.join("前 α.txt");
+    let second = directory.join("mixed-eol.txt");
     editor.new_document();
     editor.active_document_mut().title = "前 α.txt".into();
+    editor.active_document_mut().path = Some(first.clone());
     editor.new_document();
     editor.active_document_mut().title = "mixed-eol.txt".into();
+    editor.active_document_mut().path = Some(second.clone());
     editor.active_document_mut().text = input.into();
     editor.close_document(0);
     let anchor = input.find("lpha").unwrap() + 3;
@@ -18,26 +37,35 @@ fn copy_all_names_matches_tab_order_and_clipboard() {
     let selection = CursorSet {
         positions: vec![(anchor, caret)],
     };
-    let clipboard = editor.all_file_names_for_clipboard();
-    assert_eq!(clipboard, "前 α.txt\r\nmixed-eol.txt\r\n");
+    let (clipboard, command) = if full_path {
+        let clipboard = editor.all_file_paths_for_clipboard();
+        assert_eq!(
+            clipboard,
+            format!("{}\r\n{}\r\n", first.display(), second.display())
+        );
+        (clipboard, 42088)
+    } else {
+        let clipboard = editor.all_file_names_for_clipboard();
+        assert_eq!(clipboard, "前 α.txt\r\nmixed-eol.txt\r\n");
+        (clipboard, 42087)
+    };
     assert_eq!(editor.active_document().text, input);
     assert!(!editor.active_document().dirty);
-    if let Some(root) = std::env::var_os("RNP_COPY_ALL_NAMES_ORACLE").map(std::path::PathBuf::from)
-    {
+    if let Some(root) = oracle {
         assert_eq!(
-            fs::read(root.join("copy-all-names-clipboard.bin")).unwrap(),
+            fs::read(root.join("copy-tabs-clipboard.bin")).unwrap(),
             clipboard.as_bytes()
         );
         assert_eq!(
-            fs::read(root.join("copy-all-names-buffer.bin")).unwrap(),
+            fs::read(root.join("copy-tabs-buffer.bin")).unwrap(),
             editor.active_document().text.as_bytes()
         );
         let (anchor, caret) = selection.positions[0];
         assert_eq!(
-            fs::read_to_string(root.join("copy-all-names-selection.txt")).unwrap(),
+            fs::read_to_string(root.join("copy-tabs-selection.txt")).unwrap(),
             format!("{anchor} {caret}\n")
         );
-        println!("Notepad++ v8.8.8 42087: Unicode tab-order clipboard, buffer and reverse selection match");
+        println!("Notepad++ v8.8.8 {command}: Unicode tab-order clipboard, buffer and reverse selection match");
     }
 }
 

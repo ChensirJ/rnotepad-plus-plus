@@ -86,7 +86,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42085 | `INSERT_DATETIME_LONG` | Unverified |
 | 42086 | `INSERT_DATETIME_CUSTOMIZED` | Unverified |
 | 42087 | `COPY_ALL_NAMES` | Unicode tab-order clipboard, buffer and reverse-selection fixture wired; Windows result pending |
-| 42088 | `COPY_ALL_PATHS` | Unverified |
+| 42088 | `COPY_ALL_PATHS` | Unicode absolute paths in tab order, unchanged buffer and reverse selection fixture wired; Windows result pending |
 | 42089 | `BEGINENDSELECT_COLUMNMODE` | Unverified |
 | 42090 | `MULTISELECTALL` | Unverified |
 | 42091 | `MULTISELECTALLMATCHCASE` | Unverified |
