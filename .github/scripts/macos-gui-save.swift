@@ -54,6 +54,9 @@ func click(_ x: CGFloat, _ y: CGFloat) {
 }
 
 func key(_ code: CGKeyCode, flags: CGEventFlags = []) {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+        fail("Editor is not the foreground application for keyboard input")
+    }
     for down in [true, false] {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else {
             fail("Could not create keyboard event")
@@ -71,7 +74,89 @@ func clickControl(_ index: Int) {
     click(CGFloat(points[index]), CGFloat(points[index + 1]))
 }
 
-if mode == "save" {
+func logSize() -> Int {
+    (try? Data(contentsOf: log).count) ?? 0
+}
+
+func waitForLog<T>(after offset: Int = 0, attempts: Int = 100, match: (Substring) -> T?) -> T? {
+    for _ in 0..<attempts {
+        if let data = try? Data(contentsOf: log) {
+            let text = String(decoding: data.dropFirst(offset), as: UTF8.self)
+            for line in text.split(whereSeparator: \.isNewline).reversed() {
+                if let value = match(line) { return value }
+            }
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    return nil
+}
+
+func observed(_ marker: String, after offset: Int, attempts: Int = 100) -> Bool {
+    waitForLog(after: offset, attempts: attempts) { $0 == marker ? true : nil } ?? false
+}
+
+func clickLocator(_ prefix: String) {
+    guard let location: (Int, Int) = waitForLog(match: { line in
+        guard line.hasPrefix(prefix + " ") else { return nil }
+        let fields = line.dropFirst(prefix.count + 1).split(separator: " ")
+        guard fields.count == 2, let x = Int(fields[0]), let y = Int(fields[1]) else { return nil }
+        return (x, y)
+    }) else { fail("Missing GUI locator: \(prefix)") }
+    click(CGFloat(location.0), CGFloat(location.1))
+}
+
+func paste(_ text: String) {
+    let board = NSPasteboard.general
+    board.clearContents()
+    guard board.setString(text, forType: .string) else { fail("Could not set the native clipboard") }
+    key(9, flags: .maskCommand) // Cmd+V
+}
+
+if mode == "open-tabs" {
+    guard points.count == 8 else { fail("Expected Save coordinates for open-tabs") }
+    let directory = log.deletingLastPathComponent()
+    let names = ["first.txt", "second.txt"]
+    let edits = ["firstedit", "secondedit"]
+    var disk = [Data("First α\n".utf8), Data("Second β\r\n".utf8)]
+    let files = names.map { directory.appendingPathComponent($0) }
+    for i in files.indices { try disk[i].write(to: files[i]) }
+    for i in files.indices {
+        let offset = logSize()
+        clickLocator("RNP_GUI_OPEN")
+        guard observed("RNP_GUI_OPEN_CLICKED", after: offset) else { fail("Open click was not observed") }
+        Thread.sleep(forTimeInterval: 0.8)
+        key(5, flags: [.maskCommand, .maskShift]) // Cmd+Shift+G: Go to Folder in NSOpenPanel.
+        Thread.sleep(forTimeInterval: 0.3)
+        paste(files[i].path)
+        Thread.sleep(forTimeInterval: 0.4)
+        key(36) // Confirm the path completion.
+        let active = "RNP_GUI_ACTIVE \(names[i])"
+        if !observed(active, after: offset, attempts: 8) {
+            key(36) // Open the selected file if Go to Folder only selected it.
+            guard observed(active, after: offset) else { fail("Native chooser did not open \(names[i])") }
+        }
+        print("darwin GUI (open-tabs): native chooser opened \(names[i])")
+    }
+    for i in files.indices {
+        var offset = logSize()
+        clickLocator("RNP_GUI_TAB \(names[i])")
+        guard observed("RNP_GUI_ACTIVE \(names[i])", after: offset) else { fail("Tab did not activate: \(names[i])") }
+        clickLocator("RNP_GUI_EDITOR")
+        offset = logSize()
+        key(0, flags: .maskCommand) // Cmd+A
+        paste(edits[i])
+        guard observed("RNP_GUI_EDITED_BYTES \(edits[i].utf8.count)", after: offset) else { fail("Input not observed in \(names[i])") }
+        offset = logSize()
+        clickControl(6) // Save
+        guard observed("RNP_GUI_SAVED", after: offset) else { fail("Save action not observed for \(names[i])") }
+        disk[i] = Data(edits[i].utf8)
+        for peer in files.indices {
+            let actual = try Data(contentsOf: files[peer])
+            guard actual == disk[peer] else { fail("After saving \(names[i]), unexpected bytes in \(names[peer]): \(actual as NSData)") }
+        }
+        print("darwin GUI (open-tabs): \(names[i]) active, saved bytes match, other file unchanged")
+    }
+} else if mode == "save" {
     guard points.count == 4 else {
         fail("Expected window-relative editor and Save coordinates")
     }

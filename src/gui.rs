@@ -612,11 +612,16 @@ impl eframe::App for RNotepadApp {
                     self.state.new_document();
                 }
                 let open = ui.button("Open");
-                if report_gui_test && cfg!(any(target_os = "linux", target_os = "windows")) {
-                    let point = open.rect.center() * ctx.pixels_per_point();
-                    eprintln!("RNP_GUI_OPEN {:.0} {:.0}", point.x, point.y);
+                if report_gui_test {
+                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                        let point = (open.rect.center() + offset) * scale;
+                        eprintln!("RNP_GUI_OPEN {:.0} {:.0}", point.x, point.y);
+                    }
                 }
                 if open.clicked() {
+                    if report_gui_test && cfg!(target_os = "macos") {
+                        eprintln!("RNP_GUI_OPEN_CLICKED");
+                    }
                     if let Some(path) = rfd::FileDialog::new()
                         .set_title("Open document")
                         .pick_file()
@@ -1280,8 +1285,8 @@ impl eframe::App for RNotepadApp {
             });
         }
         egui::CentralPanel::default().show(ctx, |ui| {
-            let report_tabs = cfg!(any(target_os = "linux", target_os = "windows"))
-                && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
+            let report_tabs = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
+            let tab_transform = report_tabs.then(|| gui_test_coordinates(ctx)).flatten();
             ui.horizontal(|ui| {
                 for (i, doc) in self.state.documents.iter().enumerate() {
                     let label = if doc.dirty {
@@ -1290,8 +1295,8 @@ impl eframe::App for RNotepadApp {
                         doc.title.clone()
                     };
                     let tab = ui.selectable_label(i == self.state.active, label);
-                    if report_tabs {
-                        let point = tab.rect.center() * ctx.pixels_per_point();
+                    if let Some((offset, scale)) = tab_transform {
+                        let point = (tab.rect.center() + offset) * scale;
                         eprintln!("RNP_GUI_TAB {} {:.0} {:.0}", doc.title, point.x, point.y);
                     }
                     if tab.clicked() {

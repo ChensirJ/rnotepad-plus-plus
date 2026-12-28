@@ -252,7 +252,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
-    if mode in ("open-tabs", "undo-redo") and sys.platform != "win32":
+    if mode == "undo-redo" and sys.platform != "win32":
         parser.error(f"{mode} is only supported by this driver on Windows")
     original, expected = b"Original text\n", b"abc"
     if mode == "undo-redo":
@@ -286,6 +286,8 @@ def main():
                         coordinates = [int(editor[1]), int(editor[2]), *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
                                     str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=90)
+                    if mode == "open-tabs":
+                        return 0
                     if mode == "save":
                         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")
                 else:

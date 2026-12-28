@@ -51,7 +51,8 @@ substitute for an OS input test.
 | Pending verification | Linux paste, undo and redo with Save | The independent `undo-redo` workflow step pastes Unicode via the X11 clipboard, clicks Undo and Redo, and requires byte-exact disk output after each Save. |
 | Pending verification | Windows native file open, tab switching and per-tab Save | [Windows job 161485123498](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52220523758/job/161485123498) is pending. The dedicated step clicks Open, checks the editor-owned native chooser, submits two paths with native input, then clicks both tabs and Save. Each Save must produce exact bytes in the active file while leaving its peer unchanged. |
 | Pending verification | Windows native paste, undo and redo with Save | The Windows driver pastes Unicode via the system clipboard and native keyboard input, clicks Undo and Redo, checks that disk bytes do not change before each Save, and compares the exact file bytes after all three Save clicks. |
-| Not implemented | Full native input suite | Add native flows for printing and plugin UI, and extend file-open, tab and undo/redo coverage to macOS. |
+| Pending verification | macOS native file open, tab switching and per-tab Save | The Quartz driver clicks Open, submits paths through the native chooser, and then clicks both tabs and Save. Each Save must produce exact bytes in the active file and leave the other file unchanged. |
+| Not implemented | Full native input suite | Add native flows for printing and plugin UI, and extend undo/redo coverage to macOS. |
 
 ## 4. Performance and long-term stability
 
