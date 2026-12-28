@@ -294,15 +294,38 @@ def windows_input(process, log, mode):
         press(ord("P"), 0x12)
         press(0x0D)
         try:
-            wait_dialog("Save Print Output As")
+            save_dialog = wait_dialog("Save Print Output As")
         except RuntimeError:
             press(ord("P"), 0x12)
             press(0x0D)
-            wait_dialog("Save Print Output As")
-        press(ord("N"), 0x12)
-        press(ord("A"), 0x11)
-        press(ord("V"), 0x11)
-        press(0x0D)
+            save_dialog = wait_dialog("Save Print Output As")
+        save_controls = []
+        user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user.SetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPCWSTR]
+
+        @callback_type
+        def collect_save(child, _):
+            caption, kind = ctypes.create_unicode_buffer(512), ctypes.create_unicode_buffer(64)
+            user.GetWindowTextW(child, caption, len(caption))
+            user.GetClassNameW(child, kind, len(kind))
+            save_controls.append((child, kind.value, caption.value))
+            return True
+
+        user.EnumChildWindows(save_dialog, collect_save, 0)
+        edits = [child for child, kind, _ in save_controls if kind == "Edit"]
+        save_buttons = [child for child, kind, caption in save_controls
+                        if kind == "Button" and caption.replace("&", "").strip() in ("Save", "OK")]
+        pdf_path = str(log.parent / "printed.pdf")
+        if edits:
+            for edit in edits:
+                user.SetWindowTextW(edit, pdf_path)
+        if save_buttons:
+            user.SendMessageW(save_buttons[0], 0x00F5, 0, 0)  # BM_CLICK
+        else:
+            press(ord("N"), 0x12)
+            press(ord("A"), 0x11)
+            press(ord("V"), 0x11)
+            press(0x0D)
         return
     if mode == "undo-redo":
         history = wait_for_gui_log(process, log, rb"^RNP_GUI_HISTORY ((?:\d+ ){3}\d+)\r?$",

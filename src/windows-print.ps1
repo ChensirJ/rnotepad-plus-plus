@@ -5,7 +5,6 @@ $script:remaining = $reader.ReadToEnd()
 $reader.Dispose()
 $document = [Drawing.Printing.PrintDocument]::new()
 $document.DocumentName = 'rnotepad++ document'
-$document.PrintController = [Drawing.Printing.StandardPrintController]::new()
 $font = [Drawing.Font]::new('Consolas', 11)
 $format = [Drawing.StringFormat]::new([Drawing.StringFormat]::GenericTypographic)
 $format.FormatFlags = $format.FormatFlags -bor [Drawing.StringFormatFlags]::LineLimit
