@@ -866,6 +866,25 @@ impl eframe::App for RNotepadApp {
                 }
                 ui.menu_button("Edit", |ui| {
                     ui.set_min_width(240.0);
+                    if ui.button("Toggle Read-Only").clicked() {
+                        let read_only = self.state.toggle_user_read_only();
+                        self.status = if read_only {
+                            "Current document is read-only".into()
+                        } else {
+                            "Current document is editable".into()
+                        };
+                        ui.close_menu();
+                    }
+                    if ui.button("Set Read-Only for All Documents").clicked() {
+                        let count = self.state.set_all_user_read_only(true);
+                        self.status = format!("{count} document(s) set read-only");
+                        ui.close_menu();
+                    }
+                    if ui.button("Clear Read-Only for All Documents").clicked() {
+                        let count = self.state.set_all_user_read_only(false);
+                        self.status = format!("{count} document(s) made editable");
+                        ui.close_menu();
+                    }
                     egui::ScrollArea::vertical()
                         .max_height(420.0)
                         .show(ui, |ui| {
@@ -1701,8 +1720,8 @@ impl eframe::App for RNotepadApp {
             };
             let editor_id = egui::Id::new(("document-editor", self.state.active));
             let editable = self.config.keymap != "vim" || self.vim_insert;
-            let editor_owns_paste =
-                ctx.memory(|memory| memory.has_focus(editor_id) || memory.focused().is_none());
+            let editor_owns_paste = !self.state.active_document().read_only
+                && ctx.memory(|memory| memory.has_focus(editor_id) || memory.focused().is_none());
             let mut paste_changed = false;
             if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
                 let pasted = ctx.input(|input| {
@@ -1798,7 +1817,7 @@ impl eframe::App for RNotepadApp {
                             &mut rendered
                         })
                         .id(editor_id)
-                        .interactive(editable && folded.is_empty())
+                        .interactive(editable && !doc.read_only && folded.is_empty())
                         .desired_rows(1)
                         .desired_width(editor_width)
                         .min_size(egui::vec2(0.0, editor_min_height))

@@ -2278,3 +2278,22 @@ fn editing_feature_matrix_detects_existing_crlf_documents() {
         .any(|pair| pair == b"\r\n"));
     fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn user_read_only_toggles_active_document_and_all_documents() {
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "first\n".into();
+    editor.new_document();
+    editor.active_document_mut().text = "second\n".into();
+    assert!(editor.documents.iter().all(|doc| !doc.read_only));
+    assert!(editor.toggle_user_read_only());
+    assert!(editor.active_document().read_only);
+    assert!(!editor.documents[0].read_only);
+    assert_eq!(editor.active_document().text, "second\n");
+    assert!(!editor.toggle_user_read_only());
+    assert!(!editor.active_document().read_only);
+    assert_eq!(editor.set_all_user_read_only(true), 2);
+    assert!(editor.documents.iter().all(|doc| doc.read_only));
+    assert_eq!(editor.set_all_user_read_only(false), 2);
+    assert!(editor.documents.iter().all(|doc| !doc.read_only));
+}

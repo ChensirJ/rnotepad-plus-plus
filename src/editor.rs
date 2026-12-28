@@ -45,6 +45,7 @@ pub struct Document {
     pub path: Option<PathBuf>,
     pub text: String,
     pub dirty: bool,
+    pub read_only: bool,
     pub encoding: String,
     pub newline: String,
 }
@@ -55,6 +56,7 @@ impl Document {
             path: None,
             text: String::new(),
             dirty: false,
+            read_only: false,
             encoding: "UTF-8".into(),
             newline: "LF".into(),
         }
@@ -121,6 +123,7 @@ impl Document {
             },
             text,
             dirty: false,
+            read_only: false,
             encoding: encoding.into(),
         })
     }
@@ -427,6 +430,21 @@ impl EditorState {
         self.active = self.documents.len() - 1;
         Ok(())
     }
+    /// Toggle the user read-only state of the active document (Notepad++ 42028).
+    pub fn toggle_user_read_only(&mut self) -> bool {
+        let doc = self.active_document_mut();
+        doc.read_only = !doc.read_only;
+        doc.read_only
+    }
+
+    /// Set or clear the user read-only state on every open document (42102/42103).
+    pub fn set_all_user_read_only(&mut self, value: bool) -> usize {
+        for doc in &mut self.documents {
+            doc.read_only = value;
+        }
+        self.documents.len()
+    }
+
     pub fn save_undo(&mut self) {
         self.selection_mark = None;
         self.undo
