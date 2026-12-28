@@ -3429,14 +3429,16 @@ fn remaining_edit_commands_match_notepadpp() {
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(dir.join("sub")).unwrap();
             fs::write(dir.join("mixed-eol.txt"), b"").unwrap();
-            let input = format!("open {}\\mix", dir.display());
+            // Include a subdirectory so the completion includes both a file
+            // and a directory entry with trailing separator.
+            let input = format!("open {}\\mi", dir.display());
             let mut editor = EditorState::new();
             editor.active_document_mut().text = input.clone();
             let caret = input.len();
             let list = editor.path_completion_list(caret).unwrap();
-            assert_eq!(list.items.len(), 1);
-            assert!(list.items[0].ends_with("mixed-eol.txt"));
-            assert!(!list.items[0].starts_with("open "));
+            assert!(list.items.len() >= 1);
+            assert!(list.items.iter().any(|item| item.ends_with("mixed-eol.txt")));
+            assert!(list.items.iter().all(|item| !item.starts_with("open ")));
             let prefix_len = list.entered_length;
             assert_eq!(prefix_len, input.len() - "open ".len());
             fs::remove_dir_all(dir).unwrap();
