@@ -662,28 +662,21 @@ impl eframe::App for RNotepadApp {
                 ui.menu_button("Copy Path", |ui| {
                     let document = self.state.active_document();
                     let has_path = document.path.is_some();
-                    let name = ui
-                        .add_enabled(has_path, egui::Button::new("Copy File Name"))
-                        .clicked();
-                    let full = ui
-                        .add_enabled(has_path, egui::Button::new("Copy Full Path"))
-                        .clicked();
-                    let payload = if name {
-                        document.file_name_for_clipboard()
-                    } else if full {
-                        document.full_path_for_clipboard()
-                    } else {
-                        None
-                    };
-                    if let Some(payload) = payload {
-                        ctx.copy_text(payload);
-                        self.status = if name {
-                            "Copied file name"
-                        } else {
-                            "Copied full path"
+                    use crate::editor::Document;
+                    type CopyPath = fn(&Document) -> Option<String>;
+                    let actions: [(&str, CopyPath); 3] = [
+                        ("Copy File Name", Document::file_name_for_clipboard),
+                        ("Copy Full Path", Document::full_path_for_clipboard),
+                        ("Copy Directory", Document::directory_for_clipboard),
+                    ];
+                    for (label, copy) in actions {
+                        if ui.add_enabled(has_path, egui::Button::new(label)).clicked() {
+                            if let Some(payload) = copy(document) {
+                                ctx.copy_text(payload);
+                                self.status = format!("{label}: copied to clipboard");
+                                ui.close_menu();
+                            }
                         }
-                        .into();
-                        ui.close_menu();
                     }
                 });
                 let print = ui.button("Print");

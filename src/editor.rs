@@ -75,6 +75,12 @@ impl Document {
             .map(|path| path.to_string_lossy().into_owned())
     }
 
+    /// Return the absolute directory containing the document.
+    pub fn directory_for_clipboard(&self) -> Option<String> {
+        let path = std::path::absolute(self.path.as_deref()?).ok()?;
+        Some(path.parent()?.to_string_lossy().into_owned())
+    }
+
     /// Returns a self-contained HTML print/export document.
     pub fn print_html(&self) -> String {
         let escaped = self

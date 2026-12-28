@@ -241,8 +241,8 @@ def main():
                     return
                 anchor = fixture.index(b"lpha") + 3
                 caret = fixture.index(b"keep") + 1
-                send(view, 2160, anchor, caret)
-                for command, stem in [(42030, "copy-file-name"), (42029, "copy-full-path")]:
+                for command, stem in [(42030, "copy-file-name"), (42029, "copy-full-path"),
+                                      (42031, "copy-directory")]:
                     send(view, 2160, anchor, caret)
                     clipboard_sequence = user.GetClipboardSequenceNumber()
                     send(frame, 0x0111, command)
