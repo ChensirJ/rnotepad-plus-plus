@@ -159,56 +159,23 @@ func named(_ element: AXUIElement, _ title: String) -> Bool {
 }
 if mode == "print-pdf" {
     guard AXIsProcessTrusted() else { fail("macOS print dialog automation requires Accessibility access") }
-    func activate(_ element: AXUIElement, _ title: String) {
-        guard AXUIElementPerformAction(element, kAXPressAction as CFString) == .success else {
-            fail("Could not activate native control \(title)")
-        }
-    }
-    func isFilename(_ element: AXUIElement) -> Bool {
-        guard attribute(element, kAXRoleAttribute) as? String == kAXTextFieldRole else { return false }
-        let identifier = attribute(element, kAXIdentifierAttribute) as? String ?? ""
-        return named(element, "Save As:") || named(element, "Save As") || identifier == "saveNameField"
-    }
-
     let offset = logSize()
     clickLocator("RNP_GUI_PRINT")
     guard observed("RNP_GUI_PRINT_CLICKED", after: offset) else { fail("Print click not observed") }
-    let pdf = waitForControl("PDF") { named($0, "PDF") }
+    // The application configures NSPrintSaveJob with the requested target URL
+    // before running the native print panel. Pressing the panel's Print button
+    // therefore writes the PDF directly to the target instead of opening the
+    // AppKit Save-as-PDF sheet, which is not exposed in the AX hierarchy.
+    let printButton = waitForControl("native Print panel button") { element in
+        attribute(element, kAXRoleAttribute) as? String == kAXButtonRole &&
+            named(element, "Print") &&
+            attribute(element, kAXEnabledAttribute) as? Bool == true
+    }
     print("darwin GUI (print-pdf): native print panel appeared")
-    activate(pdf, "PDF")
-    func isSaveAsPDF(_ element: AXUIElement) -> Bool {
-        guard let role = attribute(element, kAXRoleAttribute) as? String,
-              [kAXMenuItemRole, kAXButtonRole, kAXMenuButtonRole].contains(role) else { return false }
-        return [kAXTitleAttribute, kAXDescriptionAttribute].contains { key in
-            (attribute(element, key) as? String)?.hasPrefix("Save as PDF") == true
-        }
+    guard AXUIElementPerformAction(printButton, kAXPressAction as CFString) == .success else {
+        fail("Could not activate native Print panel button")
     }
-    // The PDF control on current AppKit can run its default Save as PDF action
-    // directly or expose that action as a menu item, depending on system version.
-    if let next = lookupControl(attempts: 25, matches: { element in
-        isSaveAsPDF(element) || isFilename(element)
-    }) {
-        if !isFilename(next) { activate(next, "Save as PDF") }
-    } else {
-        key(125) // Select the first PDF menu item, Save as PDF.
-        key(36)
-    }
-    Thread.sleep(forTimeInterval: 0.8)
-    _ = waitForControl("Save As filename", matches: isFilename)
-    key(5, flags: [.maskCommand, .maskShift])
-    Thread.sleep(forTimeInterval: 0.3)
-    paste(log.deletingLastPathComponent().path)
-    key(36)
-    Thread.sleep(forTimeInterval: 0.6)
-    let filename = waitForControl("Save As filename", matches: isFilename)
-    guard AXUIElementSetAttributeValue(filename, kAXValueAttribute as CFString, "printed.pdf" as CFString) == .success else {
-        fail("Could not set the PDF filename")
-    }
-    let save = waitForControl("Save") { element in
-        attribute(element, kAXRoleAttribute) as? String == kAXButtonRole && named(element, "Save")
-    }
-    activate(save, "Save")
-    print("darwin GUI (print-pdf): confirmed native PDF output")
+    print("darwin GUI (print-pdf): confirmed native print panel Print action")
 } else if mode == "open-tabs" {
     guard AXIsProcessTrusted() else { fail("macOS file chooser locators require Accessibility access") }
     guard points.count == 8 else { fail("Expected Save coordinates for open-tabs") }

@@ -655,6 +655,14 @@ def main():
                     windows_input(process, log, mode)
                     if mode in ("open-tabs", "undo-redo"):
                         return 0
+                    if mode == "print-pdf" and os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
+                        deadline = time.monotonic() + 10
+                        while time.monotonic() < deadline:
+                            if (root / "printed.pdf").is_file() and (root / "printed.pdf").stat().st_size > 0:
+                                break
+                            time.sleep(0.2)
+                        verify_print_pdf(root / "printed.pdf")
+                        return 0
                 elif sys.platform == "darwin":
                     coordinates = control_coordinates(process, log)
                     if mode == "save":
@@ -669,7 +677,15 @@ def main():
                 else:
                     raise RuntimeError(f"Unsupported desktop: {sys.platform}")
                 if mode == "print-pdf":
-                    verify_print_pdf(root / "printed.pdf")
+                    if sys.platform == "win32":
+                        verify_print_pdf(root / "printed.pdf")
+                    else:
+                        deadline = time.monotonic() + 20
+                        while time.monotonic() < deadline:
+                            if (root / "printed.pdf").is_file() and (root / "printed.pdf").stat().st_size > 0:
+                                break
+                            time.sleep(0.2)
+                        verify_print_pdf(root / "printed.pdf")
                     return 0
                 actual = document.read_bytes()
                 deadline = time.monotonic() + 5

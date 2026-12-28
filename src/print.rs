@@ -6,8 +6,10 @@ use std::process::Command;
 #[cfg(all(feature = "gui", target_os = "macos"))]
 pub fn print_text_dialog(text: &str) -> io::Result<bool> {
     use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSFont, NSPrintOperation, NSTextView};
-    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+    use objc2_app_kit::{
+        NSFont, NSPrintJobSavingURL, NSPrintOperation, NSPrintSaveJob, NSTextView,
+    };
+    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSURL};
 
     let main = MainThreadMarker::new()
         .ok_or_else(|| io::Error::other("Printing requires the main thread"))?;
@@ -23,7 +25,19 @@ pub fn print_text_dialog(text: &str) -> io::Result<bool> {
     view.setString(&NSString::from_str(text));
     view.sizeToFit();
     let operation = NSPrintOperation::printOperationWithView(&view);
-    operation.setShowsPrintPanel(true);
+    // Target PDF printing: when the caller provides a destination path, ask
+    // AppKit to run the same print pipeline with the Save-as-PDF disposition
+    // and write directly to that URL, avoiding the modal save sheet.
+    if let Some(target) = std::env::var_os("RNP_PRINT_TARGET") {
+        let target_path = NSString::from_str(&target.to_string_lossy());
+        let url = NSURL::fileURLWithPath(&target_path);
+        let info = operation.printInfo();
+        unsafe {
+            info.setJobDisposition(NSPrintSaveJob);
+            let dictionary = info.dictionary();
+            dictionary.setValue_forKey(Some(url.as_ref()), NSPrintJobSavingURL);
+        }
+    }
     Ok(operation.runOperation())
 }
 
