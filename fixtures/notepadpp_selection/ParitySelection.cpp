@@ -22,12 +22,28 @@ static void insertAtCaret() {
     SendMessageW(host._scintillaMainHandle, SCI_INSERTTEXT, caret,
                  reinterpret_cast<LPARAM>("<caret>"));
 }
+static void reportDocumentLines() {
+    const auto view = host._scintillaMainHandle;
+    const auto bytes = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto lines = SendMessageW(view, SCI_GETLINECOUNT, 0, 0);
+    std::string report = "\n<lines " + std::to_string(bytes) + " " + std::to_string(lines) + ">";
+    for (WPARAM line = 0; line < 3; ++line) {
+        const auto size = SendMessageW(view, SCI_GETLINE, line, 0);
+        if (size < 0 || size > 4096) return;
+        std::string buffer(static_cast<size_t>(size) + 1, '\0');
+        if (SendMessageW(view, SCI_GETLINE, line, reinterpret_cast<LPARAM>(buffer.data())) != size) return;
+        report.append(buffer.data(), static_cast<size_t>(size));
+    }
+    SendMessageW(view, SCI_APPENDTEXT, report.size(), reinterpret_cast<LPARAM>(report.data()));
+}
+
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
         {L"Wrap parity selection", wrapSelection},
         {L"Insert parity marker at caret", insertAtCaret},
+        {L"Report parity document lines", reportDocumentLines},
     };
-    *count = 2;
+    *count = 3;
     return commands;
 }
 void beNotified(SCNotification *) {}

@@ -178,6 +178,7 @@ def main():
                         raise AssertionError(f"Notepad++ {name} single undo did not restore the fixture")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
+                                    ("lines", "Report parity document lines"),
                                     ("append", "Append parity marker")]:
                     command = find_command(user.GetMenu(frame), label)
                     if command is None or command == 0xFFFFFFFF:
@@ -201,8 +202,7 @@ def main():
 
         subprocess.run([
             "cargo", "test", "--features", "gui", "--test", "e2e_workflow",
-            "trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step",
-            "--", "--exact", "--nocapture",
+            "--", "--nocapture",
         ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root)}, check=True)
         subprocess.run([
             "cargo", "test", "--test", "native_plugin_workflow",

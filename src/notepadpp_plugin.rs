@@ -16,6 +16,19 @@ const SCI_GETSELTEXT: u32 = 2161;
 const SCI_REPLACESEL: u32 = 2170;
 const SCI_GETCURRENTPOS: u32 = 2008;
 const SCI_INSERTTEXT: u32 = 2003;
+const SCI_GETLENGTH: u32 = 2006;
+const SCI_GETLINE: u32 = 2153;
+const SCI_GETLINECOUNT: u32 = 2154;
+
+fn line_ends(bytes: &[u8]) -> impl Iterator<Item = usize> + '_ {
+    bytes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &byte)| {
+            (byte == b'\n' || (byte == b'\r' && bytes.get(i + 1) != Some(&b'\n'))).then_some(i + 1)
+        })
+        .chain(std::iter::once(bytes.len()))
+}
 
 struct PluginDocument {
     bytes: Vec<u8>,
@@ -66,12 +79,35 @@ thread_local! {
 unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
     if matches!(
         msg,
-        SCI_APPENDTEXT | SCI_GETSELTEXT | SCI_REPLACESEL | SCI_GETCURRENTPOS | SCI_INSERTTEXT
+        SCI_APPENDTEXT
+            | SCI_GETSELTEXT
+            | SCI_REPLACESEL
+            | SCI_GETCURRENTPOS
+            | SCI_INSERTTEXT
+            | SCI_GETLENGTH
+            | SCI_GETLINE
+            | SCI_GETLINECOUNT
     ) {
         return DOCUMENT.with(|slot| {
             let mut slot = slot.borrow_mut();
             let Some(doc) = slot.as_mut() else { return 0 };
             match msg {
+                SCI_GETLENGTH => return doc.bytes.len() as isize,
+                SCI_GETLINECOUNT => return line_ends(&doc.bytes).count() as isize,
+                SCI_GETLINE => {
+                    let mut boundaries = std::iter::once(0).chain(line_ends(&doc.bytes)).skip(wp);
+                    let (Some(start), Some(end)) = (boundaries.next(), boundaries.next()) else {
+                        return 0;
+                    };
+                    if lp != 0 {
+                        ptr::copy_nonoverlapping(
+                            doc.bytes.as_ptr().add(start),
+                            lp as *mut u8,
+                            end - start,
+                        );
+                    }
+                    return (end - start) as isize;
+                }
                 SCI_GETCURRENTPOS => return doc.selection.end as isize,
                 SCI_INSERTTEXT if lp != 0 => {
                     let caret = doc.selection.end;

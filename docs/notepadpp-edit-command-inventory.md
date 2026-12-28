@@ -14,7 +14,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42006 | `DELETE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42007 | `SELECTALL` | Unverified |
 | 42008 | `INS_TAB` | Windows comparison wired; result pending |
-| 42009 | `RMV_TAB` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42009 | `RMV_TAB` | Official fixture captured; two-host comparison pending |
 | 42010 | `DUP_LINE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42011 | `TRANSPOSE_LINE` | Windows comparison wired; result pending |
 | 42012 | `SPLIT_LINES` | Unverified |

@@ -65,7 +65,7 @@ fn notepadpp_selection_plugin_matches_official_host() {
     let caret = start + 'α'.len_utf8();
     unsafe {
         run_command(
-            plugin,
+            &plugin,
             "Insert parity marker at caret",
             &mut editor,
             caret..caret,
@@ -87,6 +87,26 @@ fn notepadpp_selection_plugin_matches_official_host() {
         editor.active_document().text.as_bytes()
     );
     println!("Notepad++ v8.8.8 native caret insertion: edit and undo bytes match");
+
+    unsafe { run_command(plugin, "Report parity document lines", &mut editor, 0..0) }.unwrap();
+    let expected = format!(
+        "{input}\n<lines {} 8>\r\n  keep\r\n\tαlpha \t\n",
+        input.len()
+    );
+    assert_eq!(editor.active_document().text, expected);
+    assert_eq!(
+        fs::read(oracle.join("plugin-lines-edited.bin")).unwrap(),
+        expected.as_bytes()
+    );
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    assert_eq!(
+        fs::read(oracle.join("plugin-lines-undone.bin")).unwrap(),
+        input.as_bytes()
+    );
+    println!(
+        "Notepad++ v8.8.8 native document read: byte length, line count, line bytes and undo match"
+    );
 }
 
 unsafe extern "C" fn call(_: *const c_char, _: *const c_char) -> *mut c_char {
