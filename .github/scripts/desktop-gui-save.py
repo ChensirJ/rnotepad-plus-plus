@@ -287,17 +287,18 @@ def windows_input(process, log, mode):
         offset = log.stat().st_size
         press(ord("A"), 0x11)
         press(ord("V"), 0x11)
-        # The first click can land before the native window receives focus on
-        # software-rendered Windows runners; retry the paste once after focus
-        # has settled, while retaining the same byte assertion offset.
-        if log.stat().st_size == offset:
+        # Software-rendered runners can deliver the click after the first
+        # keyboard event; retry the complete focus/select/paste sequence.
+        for _ in range(3):
+            if log.stat().st_size != offset:
+                break
             click(*locator(b"RNP_GUI_EDITOR"))
-            time.sleep(0.25)
+            time.sleep(0.4)
             press(ord("A"), 0x11)
             press(ord("V"), 0x11)
         if log.stat().st_size == offset:
             click(*locator(b"RNP_GUI_EDITOR"))
-            time.sleep(0.25)
+            time.sleep(0.4)
             press(ord("A"), 0x11)
             type_unicode(HISTORY_PASTE.decode())
         expect_action(process, log, f"RNP_GUI_EDITED_BYTES {len(HISTORY_PASTE)}".encode(),
