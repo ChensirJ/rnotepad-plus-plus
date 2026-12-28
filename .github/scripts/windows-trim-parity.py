@@ -184,6 +184,14 @@ def main():
                         # Use the real Unicode clipboard populated by the immediately preceding Copy.
                         (root / "paste-clipboard.bin").write_bytes(clipboard_text())
                     send(frame, 0x0111, command)  # WM_COMMAND
+                    if name == "transpose-line":
+                        # v8.8.8 binds Ctrl+T directly to SCI_LINETRANSPOSE;
+                        # the legacy menu ID has no editor-command handler.
+                        legacy = contents()
+                        if legacy != fixture:
+                            raise AssertionError("Notepad++ legacy Transpose Line menu ID unexpectedly edited the buffer")
+                        (root / "transpose-line-legacy.bin").write_bytes(legacy)
+                        send(view, 2339)  # SCI_LINETRANSPOSE
                     if clipboard_sequence is not None:
                         if user.GetClipboardSequenceNumber() == clipboard_sequence:
                             raise AssertionError(f"Notepad++ {name} did not update the system clipboard")

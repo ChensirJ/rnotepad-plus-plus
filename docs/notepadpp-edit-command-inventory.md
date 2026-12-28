@@ -16,7 +16,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42008 | `INS_TAB` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42009 | `RMV_TAB` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42010 | `DUP_LINE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42011 | `TRANSPOSE_LINE` | [Edited buffer mismatch](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42011 | `TRANSPOSE_LINE` | [Legacy menu dispatch left buffer unchanged; actual action uses Scintilla 2339](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42012 | `SPLIT_LINES` | Unverified |
 | 42013 | `JOIN_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42014 | `LINE_UP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |

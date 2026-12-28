@@ -142,7 +142,11 @@ fn transpose_line_preserves_separator_bytes_and_undoes_once() {
             fs::read(path.join("transpose-line-undone.bin")).unwrap(),
             undone
         );
-        println!("Notepad++ v8.8.8 Transpose Line: edit and single undo bytes match");
+        assert_eq!(
+            fs::read(path.join("transpose-line-legacy.bin")).unwrap(),
+            input.as_bytes()
+        );
+        println!("Notepad++ v8.8.8 Transpose Line: legacy ID 42011 unchanged; SCI_LINETRANSPOSE edit and single undo bytes match");
     }
 }
 
