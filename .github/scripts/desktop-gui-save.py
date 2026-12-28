@@ -652,6 +652,11 @@ def main():
             finally:
                 if process.poll() is None:
                     process.kill()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
 
 if __name__ == "__main__":
