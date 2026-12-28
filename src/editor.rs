@@ -487,6 +487,19 @@ impl EditorState {
         ranges
     }
 
+    pub fn cut_selection(&mut self, anchor: usize, caret: usize) -> Option<String> {
+        if anchor == caret {
+            return None;
+        }
+        let range = anchor.min(caret)..anchor.max(caret);
+        let clipboard = self.active_document().text.get(range.clone())?.to_owned();
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(range, "");
+        doc.dirty = true;
+        Some(clipboard)
+    }
+
     pub fn delete_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
         let text = &self.active_document().text;
         let mut ranges: Vec<(usize, usize)> = cursors

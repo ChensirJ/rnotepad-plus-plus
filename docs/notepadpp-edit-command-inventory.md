@@ -6,7 +6,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 
 | ID | Upstream command (`IDM_EDIT_` suffix) | Official binary comparison |
 |---:|---|---|
-| 42001 | `CUT` | Unverified |
+| 42001 | `CUT` | Windows clipboard, edit and undo comparison wired; result pending |
 | 42002 | `COPY` | Unverified |
 | 42003 | `UNDO` | Unverified |
 | 42004 | `REDO` | Unverified |
@@ -19,7 +19,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42011 | `TRANSPOSE_LINE` | Windows comparison wired; result pending |
 | 42012 | `SPLIT_LINES` | Unverified |
 | 42013 | `JOIN_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42014 | `LINE_UP` | Windows comparison wired; result pending |
+| 42014 | `LINE_UP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42015 | `LINE_DOWN` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42016 | `UPPERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42017 | `LOWERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |

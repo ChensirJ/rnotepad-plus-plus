@@ -15,7 +15,8 @@ results apply to the fixtures, not full command parity.
 
 | Notepad++ command | Rust implementation | Comparison scope | Status |
 |---|---|---|---|
-| Move Line Up | `EditorState::move_lines` | Command 42014; move the complete lines of a partial reverse selection above the preceding CRLF line. | Local regression passes; Windows edit and single-undo comparison pending |
+| Cut | `EditorState::cut_selection`, top-panel button | Command 42001; reverse-select `αlpha` in a mixed-EOL document. Compare Notepad++ system clipboard text (decoded from UTF-16 and encoded as UTF-8) with the rnotepad++ clipboard payload, then compare edited and single-undo buffer bytes. | Windows comparison pending |
+| Move Line Up | `EditorState::move_lines` | Command 42014; move the complete lines of a partial reverse selection above the preceding CRLF line. | Edit and single-undo bytes match in [Windows job 161433485610](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52204414564/job/161433485610) |
 | Indent | `EditorState::indent_lines_at_cursors` | Command 42008; add one leading tab to an already tab-indented Unicode line with a partial reverse selection in the mixed-EOL fixture. | Windows edit and single-undo comparison pending |
 | Unindent | `EditorState::unindent_lines_at_cursors` | Command 42009; remove one leading tab from an LF-terminated Unicode line. [Earlier Windows run](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52204768506/job/161434611587) captured official output but filtered out the Rust comparison test. | Two-host comparison pending |
 | Transpose Line | `EditorState::transpose_line`, top-panel button | Command 42011; swap the Unicode caret line and the preceding line without moving either line ending. | Windows edit and single-undo comparison pending |

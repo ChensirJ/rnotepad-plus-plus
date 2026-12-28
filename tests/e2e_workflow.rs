@@ -3,6 +3,34 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn cut_unicode_selection_compares_clipboard_edit_and_single_undo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let start = input.find("αlpha").unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    assert_eq!(editor.cut_selection(start, start), None);
+    let clipboard = editor.cut_selection(start + "αlpha".len(), start).unwrap();
+    let edited = editor.active_document().text.clone();
+    assert_eq!(clipboard.as_bytes(), "αlpha".as_bytes());
+    assert_eq!(edited, "\r\n  keep\r\n\t \t\n  beta  \r\n\r\n \t\n\tlast");
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(path.join("cut-clipboard.bin")).unwrap(),
+            clipboard.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("cut-edited.bin")).unwrap(),
+            edited.as_bytes()
+        );
+        assert_eq!(fs::read(path.join("cut-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Cut: clipboard payload, edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn transpose_line_preserves_separator_bytes_and_undoes_once() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

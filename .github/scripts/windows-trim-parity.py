@@ -12,6 +12,13 @@ import zipfile
 
 def main():
     user = c.WinDLL("user32", use_last_error=True)
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    user.OpenClipboard.argtypes = [w.HWND]
+    user.GetClipboardData.argtypes = [w.UINT]
+    user.GetClipboardData.restype = w.HANDLE
+    kernel.GlobalLock.argtypes = [w.HANDLE]
+    kernel.GlobalLock.restype = c.c_void_p
+    kernel.GlobalUnlock.argtypes = [w.HANDLE]
     pointer = c.c_size_t
     callback = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     user.EnumWindows.argtypes = [callback, w.LPARAM]
@@ -29,6 +36,24 @@ def main():
     user.SendMessageTimeoutW.argtypes = [w.HWND, w.UINT, pointer, w.LPARAM,
                                          w.UINT, w.UINT, c.POINTER(pointer)]
     user.SendMessageTimeoutW.restype = w.LPARAM
+
+    def clipboard_text():
+        for _ in range(20):
+            if user.OpenClipboard(None):
+                break
+            time.sleep(0.05)
+        else:
+            raise c.WinError(c.get_last_error())
+        try:
+            handle = user.GetClipboardData(13)  # CF_UNICODETEXT
+            if not handle or not (address := kernel.GlobalLock(handle)):
+                raise c.WinError(c.get_last_error())
+            try:
+                return c.wstring_at(address).encode("utf-8")
+            finally:
+                kernel.GlobalUnlock(handle)
+        finally:
+            user.CloseClipboard()
 
     def send(window, message, wp=0, lp=0):
         result = pointer()
@@ -132,6 +157,7 @@ def main():
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [
+                    (42001, "cut", (fixture.index(b"lpha") + 4, fixture.index("αlpha".encode()))),
                     (42006, "delete-selection", (fixture.index(b"beta") + 2, fixture.index(b"eep"))),
                     (42009, "unindent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
                     (42008, "indent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
@@ -150,7 +176,12 @@ def main():
                     (42056, "blank", (0, 0)),
                 ]:
                     send(view, 2160, anchor, caret)  # SCI_SETSEL
+                    clipboard_sequence = user.GetClipboardSequenceNumber() if name == "cut" else None
                     send(frame, 0x0111, command)  # WM_COMMAND
+                    if name == "cut":
+                        if user.GetClipboardSequenceNumber() == clipboard_sequence:
+                            raise AssertionError("Notepad++ Cut did not update the system clipboard")
+                        (root / "cut-clipboard.bin").write_bytes(clipboard_text())
                     edited = contents()
                     (root / f"{name}-edited.bin").write_bytes(edited)
                     if name == "uppercase":
