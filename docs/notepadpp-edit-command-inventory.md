@@ -9,7 +9,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42001 | `CUT` | Windows clipboard, edit and undo comparison wired; result pending |
 | 42002 | `COPY` | Windows Unicode clipboard and unchanged-buffer comparison wired; result pending |
 | 42003 | `UNDO` | Unverified |
-| 42004 | `REDO` | Unverified |
+| 42004 | `REDO` | Windows edit, undo and redo comparison wired; result pending |
 | 42005 | `PASTE` | Windows Unicode paste and single-undo comparison wired; result pending |
 | 42006 | `DELETE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42007 | `SELECTALL` | Unverified |

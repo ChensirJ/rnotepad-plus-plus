@@ -217,6 +217,15 @@ def main():
                     (root / f"{name}-undone.bin").write_bytes(undone)
                     if undone != fixture:
                         raise AssertionError(f"Notepad++ {name} single undo did not restore the fixture")
+                    if name == "delete-selection":
+                        send(frame, 0x0111, 42004)  # IDM_EDIT_REDO
+                        redone = contents()
+                        (root / "redo-buffer.bin").write_bytes(redone)
+                        if redone != edited:
+                            raise AssertionError("Notepad++ Redo did not restore the edited bytes")
+                        send(view, 2176)
+                        if contents() != fixture:
+                            raise AssertionError("Notepad++ Undo after Redo did not restore the fixture")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),

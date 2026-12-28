@@ -280,6 +280,15 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         );
         println!("Notepad++ v8.8.8 Delete selection: edit and single undo bytes match");
     }
+    editor.redo();
+    let redone = editor.active_document().text.as_bytes();
+    assert_eq!(redone, b"\r\n  kta  \r\n\r\n \t\n\tlast");
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("redo-buffer.bin")).unwrap(), redone);
+        println!("Notepad++ v8.8.8 Redo: edited, undone and redone buffer bytes match");
+    }
+    editor.undo();
+    assert_eq!(editor.active_document().text.as_bytes(), input.as_bytes());
     let mut uppercase = CursorSet {
         positions: vec![(
             input.find("beta").unwrap() + 4,
