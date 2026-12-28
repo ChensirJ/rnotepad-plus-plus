@@ -1862,8 +1862,10 @@ def main():
                     send(frame, 0x0111, 50000)
                     current_completion("autocomplete-strc")
 
-                    # Path completion requires a drive-letter path; use the oracle root.
-                    path_text = ("open " + str(root / "Unicode α セクション\\mix")).encode("utf-8")
+                    # Path completion requires a drive-letter path; use the oracle
+                    # root with a trailing backslash so the directory exists.
+                    path_text = ("open " + str(root) + "\\").encode("utf-8")
+                    print(f"Notepad++ 50006 path fixture: {path_text!r} len={len(path_text)}", flush=True)
                     reset_document(path_text)
                     send(view, 2160, len(path_text), len(path_text))
                     send(frame, 0x0111, 50006)
