@@ -534,7 +534,7 @@ def main():
                     decode = find_command(converter_menu, "HEX -> ASCII")
                     if decode is None:
                         raise RuntimeError("Notepad++ HEX -> ASCII command was not registered")
-                    hex_end = edited.index(b"20", start) + 2
+                    hex_end = start + len(b"keep") * 2
                     send(view, 2160, start, hex_end)
                     send(frame, 0x0111, decode)
                     (root / "converter-ascii-decoded.bin").write_bytes(contents())
