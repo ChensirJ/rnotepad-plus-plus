@@ -83,24 +83,20 @@ struct Notification {
     character_source: i32,
 }
 
-/// A synchronous DLL notification session for opening and closing a startup file.
-pub struct NotificationSession {
-    host: EditorWindow,
+pub(crate) struct NotificationPlugin {
+    sender: Window,
     _view: EditorWindow,
     notify: unsafe extern "C" fn(*mut Notification),
     _library: libloading::Library,
-    editor: EditorState,
-    buffer: Option<usize>,
-    ready: bool,
 }
 
-impl NotificationSession {
+impl NotificationPlugin {
     /// Load one trusted DLL and initialize its host handles.
     ///
     /// # Safety
     /// The DLL must obey the synchronous Notepad++ Unicode ABI and must not
     /// retain the notification pointer or use the handles after this session.
-    pub unsafe fn load(path: impl AsRef<Path>) -> Result<Self, String> {
+    pub(crate) unsafe fn load(path: impl AsRef<Path>, sender: Window) -> Result<Self, String> {
         let library = libloading::Library::new(path.as_ref()).map_err(|err| err.to_string())?;
         let set_info = *library
             .get::<unsafe extern "C" fn(NppData)>(b"setInfo\0")
@@ -114,32 +110,56 @@ impl NotificationSession {
         let notify = *library
             .get::<unsafe extern "C" fn(*mut Notification)>(b"beNotified\0")
             .map_err(|err| err.to_string())?;
-        let host = create_message_window(host_window)?;
         let view = create_message_window(editor_window)?;
         set_info(NppData {
-            main: host.0,
+            main: sender,
             primary: view.0,
             secondary: ptr::null_mut(),
         });
         Ok(Self {
-            host,
+            sender,
             _view: view,
             notify,
             _library: library,
+        })
+    }
+
+    pub(crate) fn emit(&self, code: u32, id: usize) {
+        // SCNotification contains only integers and raw pointers. The unused
+        // Scintilla payload fields are zero for these NPPN events.
+        let mut event: Notification = unsafe { std::mem::zeroed() };
+        event.sender = self.sender;
+        event.id = id;
+        event.code = code;
+        unsafe { (self.notify)(&mut event) };
+    }
+}
+
+/// A synchronous DLL notification session for opening and closing a startup file.
+pub struct NotificationSession {
+    plugin: NotificationPlugin,
+    _host: EditorWindow,
+    editor: EditorState,
+    buffer: Option<usize>,
+    ready: bool,
+}
+
+impl NotificationSession {
+    /// Load a trusted synchronous Notepad++ Unicode DLL.
+    ///
+    /// # Safety
+    /// The DLL must follow the ABI and must not retain notification pointers or
+    /// use the host handles after the session ends.
+    pub unsafe fn load(path: impl AsRef<Path>) -> Result<Self, String> {
+        let host = create_message_window(host_window)?;
+        let plugin = NotificationPlugin::load(path, host.0)?;
+        Ok(Self {
+            plugin,
+            _host: host,
             editor: EditorState::new(),
             buffer: None,
             ready: false,
         })
-    }
-
-    fn emit(&self, code: u32, id: usize) {
-        // SCNotification contains only integers and raw pointers. The unused
-        // Scintilla payload fields are zero for these NPPN events.
-        let mut event: Notification = unsafe { std::mem::zeroed() };
-        event.sender = self.host.0;
-        event.id = id;
-        event.code = code;
-        unsafe { (self.notify)(&mut event) };
     }
 
     pub fn start(&mut self, file: impl AsRef<Path>) -> Result<(), String> {
@@ -151,19 +171,19 @@ impl NotificationSession {
             .map_err(|err| err.to_string())?;
         let id = 1;
         self.buffer = Some(id);
-        self.emit(1006, id); // FILEBEFOREOPEN
-        self.emit(1010, id); // BUFFERACTIVATED
-        self.emit(1004, id); // FILEOPENED
-        self.emit(1001, 0); // READY
+        self.plugin.emit(1006, id); // FILEBEFOREOPEN
+        self.plugin.emit(1010, id); // BUFFERACTIVATED
+        self.plugin.emit(1004, id); // FILEOPENED
+        self.plugin.emit(1001, 0); // READY
         self.ready = true;
         Ok(())
     }
 
     pub fn close_file(&mut self) {
         if let Some(id) = self.buffer.take() {
-            self.emit(1003, id); // FILEBEFORECLOSE
+            self.plugin.emit(1003, id); // FILEBEFORECLOSE
             self.editor.close_document(self.editor.active);
-            self.emit(1005, id); // FILECLOSED
+            self.plugin.emit(1005, id); // FILECLOSED
         }
     }
 }
@@ -171,9 +191,9 @@ impl NotificationSession {
 impl Drop for NotificationSession {
     fn drop(&mut self) {
         if self.ready {
-            self.emit(1019, 0); // BEFORESHUTDOWN
+            self.plugin.emit(1019, 0); // BEFORESHUTDOWN
             self.close_file();
-            self.emit(1009, 0); // SHUTDOWN
+            self.plugin.emit(1009, 0); // SHUTDOWN
         }
     }
 }

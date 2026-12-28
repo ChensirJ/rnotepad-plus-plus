@@ -386,6 +386,18 @@ def windows_input(process, log, mode):
             click_open_button(dialog, name)
             wait_foreground(lambda foreground: foreground == window, f"editor after opening {name}")
             expect_action(process, log, f"RNP_GUI_ACTIVE {name}".encode(), f"opened {name}", offset=offset)
+        if os.environ.get("RNP_NOTEPADPP_NOTIFY_DLL") and os.environ.get("RNP_NOTIFICATION_TRACE"):
+            for name, next_name in [("first.txt", "second.txt"), ("second.txt", "Untitled")]:
+                offset = log.stat().st_size
+                click(*locator(f"RNP_GUI_TAB {name}".encode()))
+                expect_action(process, log, f"RNP_GUI_ACTIVE {name}".encode(), f"activated {name}", offset=offset)
+                offset = log.stat().st_size
+                click(*locator(b"RNP_GUI_CLOSE_TAB"))
+                expect_action(process, log, f"RNP_GUI_ACTIVE {next_name}".encode(), f"closed {name}", offset=offset)
+            press(0x73, 0x12)  # Alt+F4: normal shutdown, not process termination.
+            if process.wait(timeout=10) != 0:
+                raise RuntimeError(f"GUI notification probe exited with {process.returncode}")
+            return
         expected_disk = files.copy()
         for name, expected in edited.items():
             offset = log.stat().st_size

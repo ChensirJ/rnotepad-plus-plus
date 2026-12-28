@@ -59,7 +59,9 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--third-party", action="store_true")
     mode.add_argument("--notifications", action="store_true")
+    mode.add_argument("--gui-notifications", type=Path, metavar="BINARY")
     args = parser.parse_args()
+    args.notifications = args.notifications or args.gui_notifications is not None
     user = c.WinDLL("user32", use_last_error=True)
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user.OpenClipboard.argtypes = [w.HWND]
@@ -261,6 +263,30 @@ def main():
                         raise RuntimeError(f"Notepad++ shutdown exited with {process.returncode}")
                     verify_notifications(trace)
                     bridge_trace = root / "bridge-notifications.txt"
+                    if args.gui_notifications:
+                        subprocess.run([
+                            os.sys.executable, str(Path(__file__).with_name("desktop-gui-save.py")),
+                            str(args.gui_notifications), "open-tabs",
+                        ], env={**os.environ, "RNP_NOTIFICATION_TRACE": str(bridge_trace),
+                                "RNP_NOTEPADPP_NOTIFY_DLL": str(plugins["notifications"])}, check=True, timeout=120)
+                        rows = notification_rows(bridge_trace)
+                        expected = [
+                            ("BUFFERACTIVATED", 1), ("READY", 0),
+                            ("FILEBEFOREOPEN", 2), ("BUFFERACTIVATED", 2), ("FILEOPENED", 2),
+                            ("FILEBEFOREOPEN", 3), ("BUFFERACTIVATED", 3), ("FILEOPENED", 3),
+                            ("BUFFERACTIVATED", 2), ("FILEBEFORECLOSE", 2),
+                            ("BUFFERACTIVATED", 3), ("FILECLOSED", 2),
+                            ("FILEBEFORECLOSE", 3), ("BUFFERACTIVATED", 1), ("FILECLOSED", 3),
+                            ("BEFORESHUTDOWN", 0), ("SHUTDOWN", 0),
+                        ]
+                        ids = {}
+                        actual = [(name, sender, ids.setdefault(buffer_id, len(ids) + 1) if buffer_id else 0)
+                                  for name, sender, buffer_id in rows]
+                        if actual != [(name, 1, token) for name, token in expected]:
+                            raise AssertionError(f"GUI notification sequence differs: {actual!r}")
+                        for name, sender, token in actual:
+                            print(f"GUI notification matches: {name} sender_is_main={sender} buffer={token}", flush=True)
+                        return
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
                         "notepadpp_lifecycle_probe", "--", "--exact", "--ignored", "--nocapture",

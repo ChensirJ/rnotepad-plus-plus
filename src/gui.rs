@@ -15,6 +15,8 @@ use std::fs;
 
 pub struct RNotepadApp {
     state: EditorState,
+    #[cfg(windows)]
+    native_notifications: Option<NativeNotifications>,
     search: String,
     replacement: String,
     case_sensitive: bool,
@@ -34,6 +36,29 @@ pub struct RNotepadApp {
     macro_recording: EditorMacro,
     recording_macro: bool,
     folded_blocks: HashSet<usize>,
+}
+
+#[cfg(windows)]
+struct NativeNotifications {
+    plugin: crate::notepadpp_plugin::NotificationPlugin,
+    ids: Vec<usize>,
+    next: usize,
+}
+
+#[cfg(windows)]
+impl NativeNotifications {
+    fn add_tab(&mut self, is_file: bool) {
+        let id = self.next;
+        self.next += 1;
+        self.ids.push(id);
+        if is_file {
+            self.plugin.emit(1006, id); // FILEBEFOREOPEN
+        }
+        self.plugin.emit(1010, id); // BUFFERACTIVATED
+        if is_file {
+            self.plugin.emit(1004, id); // FILEOPENED
+        }
+    }
 }
 
 fn plugin_directory() -> Option<std::path::PathBuf> {
@@ -57,6 +82,62 @@ fn gui_test_coordinates(ctx: &egui::Context) -> Option<(egui::Vec2, f32)> {
     }
 }
 impl RNotepadApp {
+    #[cfg(windows)]
+    fn load_native_notifications(
+        &mut self,
+        context: &eframe::CreationContext<'_>,
+    ) -> Result<(), String> {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+        // Explicit opt-in for a trusted DLL; do not scan or load DLLs from documents.
+        let Some(path) = std::env::var_os("RNP_NOTEPADPP_NOTIFY_DLL") else {
+            return Ok(());
+        };
+        let handle = context.window_handle().map_err(|error| error.to_string())?;
+        let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+            return Err("Missing Win32 editor window".into());
+        };
+        let plugin = unsafe {
+            crate::notepadpp_plugin::NotificationPlugin::load(path, handle.hwnd.get() as _)
+        }?;
+        let mut notifications = NativeNotifications {
+            plugin,
+            ids: Vec::new(),
+            next: 1,
+        };
+        for document in &self.state.documents {
+            notifications.add_tab(document.path.is_some());
+        }
+        notifications.plugin.emit(1001, 0); // READY
+        self.native_notifications = Some(notifications);
+        Ok(())
+    }
+
+    fn new_document(&mut self) {
+        self.state.new_document();
+        #[cfg(windows)]
+        if let Some(notifications) = &mut self.native_notifications {
+            notifications.add_tab(false);
+        }
+    }
+
+    fn close_active_document(&mut self) {
+        let index = self.state.active;
+        #[cfg(windows)]
+        if let Some(notifications) = &mut self.native_notifications {
+            notifications.plugin.emit(1003, notifications.ids[index]); // FILEBEFORECLOSE
+        }
+        self.state.close_document(index);
+        #[cfg(windows)]
+        if let Some(notifications) = &mut self.native_notifications {
+            let closed = notifications.ids.remove(index);
+            notifications
+                .plugin
+                .emit(1010, notifications.ids[self.state.active]); // BUFFERACTIVATED
+            notifications.plugin.emit(1005, closed); // FILECLOSED
+        }
+    }
+
     fn with_path(path: Option<std::path::PathBuf>) -> Self {
         let mut app = Self::default();
         if let Some(path) = path {
@@ -77,6 +158,8 @@ impl Default for RNotepadApp {
     fn default() -> Self {
         Self {
             state: EditorState::new(),
+            #[cfg(windows)]
+            native_notifications: None,
             search: String::new(),
             replacement: String::new(),
             case_sensitive: false,
@@ -142,7 +225,7 @@ impl eframe::App for RNotepadApp {
             self.status = format!("Moved to bookmarked line {next}");
         }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) {
-            self.state.new_document();
+            self.new_document();
         }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) {
             let _ = self.state.active_document_mut().save();
@@ -612,7 +695,7 @@ impl eframe::App for RNotepadApp {
             let mut save_center = egui::Pos2::ZERO;
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
-                    self.state.new_document();
+                    self.new_document();
                 }
                 let open = ui.button("Open");
                 if report_gui_test {
@@ -630,7 +713,13 @@ impl eframe::App for RNotepadApp {
                         .pick_file()
                     {
                         match self.state.open_document(path) {
-                            Ok(()) => self.status = "Opened".into(),
+                            Ok(()) => {
+                                #[cfg(windows)]
+                                if let Some(notifications) = &mut self.native_notifications {
+                                    notifications.add_tab(true);
+                                }
+                                self.status = "Opened".into();
+                            }
                             Err(e) => self.status = e.to_string(),
                         }
                     }
@@ -1342,9 +1431,25 @@ impl eframe::App for RNotepadApp {
                         let point = (tab.rect.center() + offset) * scale;
                         eprintln!("RNP_GUI_TAB {} {:.0} {:.0}", doc.title, point.x, point.y);
                     }
-                    if tab.clicked() {
+                    if tab.clicked() && i != self.state.active {
                         self.state.active = i;
+                        #[cfg(windows)]
+                        if let Some(notifications) = &self.native_notifications {
+                            notifications.plugin.emit(1010, notifications.ids[i]);
+                            // BUFFERACTIVATED
+                        }
                     }
+                }
+                let close = ui.add_enabled(
+                    self.state.documents.len() > 1,
+                    egui::Button::new("Close Tab"),
+                );
+                if let Some((offset, scale)) = tab_transform {
+                    let point = (close.rect.center() + offset) * scale;
+                    eprintln!("RNP_GUI_CLOSE_TAB {:.0} {:.0}", point.x, point.y);
+                }
+                if close.clicked() {
+                    self.close_active_document();
                 }
             });
             if report_tabs {
@@ -1592,6 +1697,11 @@ impl eframe::App for RNotepadApp {
         });
     }
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        #[cfg(windows)]
+        if let Some(notifications) = self.native_notifications.take() {
+            notifications.plugin.emit(1019, 0); // BEFORESHUTDOWN
+            notifications.plugin.emit(1009, 0); // SHUTDOWN
+        }
         let _ = self.config.save();
         if let Some(path) = Session::default_path() {
             let session = Session {
@@ -1610,6 +1720,18 @@ pub fn run(path: Option<std::path::PathBuf>) -> eframe::Result {
     eframe::run_native(
         "rnotepad++",
         eframe::NativeOptions::default(),
-        Box::new(|_| Ok(Box::new(RNotepadApp::with_path(path)))),
+        Box::new(|_context| {
+            let app = RNotepadApp::with_path(path);
+            #[cfg(windows)]
+            let app = {
+                let mut app = app;
+                if let Err(error) = app.load_native_notifications(_context) {
+                    app.status = format!("Native notification plugin: {error}");
+                    eprintln!("{}", app.status);
+                }
+                app
+            };
+            Ok(Box::new(app))
+        }),
     )
 }
