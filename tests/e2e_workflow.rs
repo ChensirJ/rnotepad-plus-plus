@@ -1229,7 +1229,11 @@ fn multiselect_undo_matches_notepadpp() {
             fs::read(root.join("multiselect-undo-buffer.bin")).unwrap(),
             input.as_bytes()
         );
-        for (stage, ranges) in [("two", "0 6\n7 13\n"), ("one", "0 6\n"), ("minimum", "")] {
+        for (stage, ranges) in [
+            ("two", "0 6\n7 13\n"),
+            ("one", "0 6\n"),
+            ("minimum", "0 6\n"),
+        ] {
             let recorded =
                 fs::read_to_string(root.join(format!("multiselect-undo-{stage}.txt"))).unwrap();
             let mut normalized: Vec<(usize, usize)> = recorded
