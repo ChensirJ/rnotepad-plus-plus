@@ -232,6 +232,8 @@ def windows_input(process, log, mode):
 
         set_windows_clipboard(str(log.parent / "printed.pdf"))
         click(*locator(b"RNP_GUI_PRINT"))
+        time.sleep(0.25)
+        click(*locator(b"RNP_GUI_PRINT"))
         expect_action(process, log, b"RNP_GUI_PRINT_CLICKED", "Print click")
         dialog = wait_dialog("Print")
         controls = []
