@@ -62,6 +62,59 @@ def verify_print_pdf(path):
     print(f"{sys.platform} GUI (print-pdf): 1 PDF page; extracted text matches", flush=True)
 
 
+def set_windows_clipboard(text):
+    from ctypes import wintypes
+
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    user.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR,
+                                     wintypes.DWORD, *([ctypes.c_int] * 4),
+                                     wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, ctypes.c_void_p]
+    user.CreateWindowExW.restype = wintypes.HWND
+    user.DestroyWindow.argtypes = [wintypes.HWND]
+    user.OpenClipboard.argtypes = [wintypes.HWND]
+    user.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    user.SetClipboardData.restype = wintypes.HANDLE
+    kernel.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel.GlobalAlloc.restype = wintypes.HGLOBAL
+    kernel.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel.GlobalLock.restype = ctypes.c_void_p
+    kernel.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    kernel.GlobalFree.argtypes = [wintypes.HGLOBAL]
+    kernel.GlobalFree.restype = wintypes.HGLOBAL
+
+    # Use a hidden window owned by this process; clipboard writes must not activate another process.
+    owner = user.CreateWindowExW(0, "STATIC", None, 0, 0, 0, 0, 0, None, None, None, None)
+    if not owner:
+        raise ctypes.WinError(ctypes.get_last_error())
+    memory = None
+    try:
+        for _ in range(30):
+            if user.OpenClipboard(owner):
+                break
+            time.sleep(0.05)
+        else:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            data = text.encode("utf-16-le") + b"\0\0"
+            memory = kernel.GlobalAlloc(0x0002, len(data))  # GMEM_MOVEABLE
+            if not memory or not (address := kernel.GlobalLock(memory)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                ctypes.memmove(address, data, len(data))
+            finally:
+                kernel.GlobalUnlock(memory)
+            if not user.EmptyClipboard() or not user.SetClipboardData(13, memory):  # CF_UNICODETEXT
+                raise ctypes.WinError(ctypes.get_last_error())
+            memory = None  # Ownership transferred to the system.
+        finally:
+            user.CloseClipboard()
+    finally:
+        if memory:
+            kernel.GlobalFree(memory)
+        user.DestroyWindow(owner)
+
+
 def windows_input(process, log, mode):
     from ctypes import wintypes
 
@@ -142,13 +195,6 @@ def windows_input(process, log, mode):
             user.keybd_event(modifier, 0, 2, 0)
         time.sleep(0.15)
 
-    def set_clipboard(text):
-        subprocess.run([
-            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-            "Set-Clipboard -Value $env:RNP_GUI_CLIPBOARD",
-        ], env={**os.environ, "RNP_GUI_CLIPBOARD": text}, check=True, timeout=10,
-            creationflags=subprocess.CREATE_NO_WINDOW)
-
     def locator(marker):
         match = wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb" (\d+) (\d+)\r?$", marker.decode())
         return int(match[1]), int(match[2])
@@ -170,7 +216,7 @@ def windows_input(process, log, mode):
                 time.sleep(0.1)
             raise RuntimeError(f"Native dialog {title!r} did not appear; foreground title: {last!r}")
 
-        set_clipboard(str(log.parent / "printed.pdf"))
+        set_windows_clipboard(str(log.parent / "printed.pdf"))
         click(*locator(b"RNP_GUI_PRINT"))
         expect_action(process, log, b"RNP_GUI_PRINT_CLICKED", "Print click")
         wait_dialog("Print")
@@ -186,7 +232,7 @@ def windows_input(process, log, mode):
                                    "Undo and Redo coordinates")
         points = list(map(int, history[1].split()))
         document = log.parent / "document.txt"
-        set_clipboard(HISTORY_PASTE.decode())
+        set_windows_clipboard(HISTORY_PASTE.decode())
         click(*locator(b"RNP_GUI_EDITOR"))
         offset = log.stat().st_size
         press(ord("A"), 0x11)
@@ -234,7 +280,8 @@ def windows_input(process, log, mode):
             (log.parent / name).write_bytes(original)
         for name in files:
             path = log.parent / name
-            set_clipboard(str(path))
+            set_windows_clipboard(str(path))
+            wait_foreground(lambda foreground: foreground == window, f"editor before opening {name}")
             offset = log.stat().st_size
             click(*locator(b"RNP_GUI_OPEN"))
             dialog = wait_foreground(is_file_dialog, f"native file chooser for {name}")
