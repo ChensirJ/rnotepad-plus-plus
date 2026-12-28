@@ -42,7 +42,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42039 | `PASTE_AS_RTF` | Unverified |
 | 42042 | `TRIMLINEHEAD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42043 | `TRIM_BOTH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42044 | `EOL2WS` | Windows buffer, reverse selection, undo and redo comparison wired; result pending |
+| 42044 | `EOL2WS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42045 | `TRIMALL` | Unverified |
 | 42046 | `TAB2SW` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
 | 42047 | `STREAM_UNCOMMENT` | Unverified |
@@ -55,8 +55,8 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42054 | `SW2TAB_ALL` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
 | 42055 | `REMOVEEMPTYLINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42056 | `REMOVEEMPTYLINESWITHBLANK` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42057 | `BLANKLINEABOVECURRENT` | Windows buffer, collapsed selection, undo and redo comparison wired; result pending |
-| 42058 | `BLANKLINEBELOWCURRENT` | Windows buffer, collapsed selection, undo and redo comparison wired; result pending |
+| 42057 | `BLANKLINEABOVECURRENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42058 | `BLANKLINEBELOWCURRENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42059 | `SORTLINES_LEXICOGRAPHIC_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42060 | `SORTLINES_LEXICOGRAPHIC_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42061 | `SORTLINES_INTEGER_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
