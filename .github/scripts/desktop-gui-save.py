@@ -317,6 +317,7 @@ def windows_input(process, log, mode):
             user.ClientToScreen(window, ctypes.byref(client_point))
             editor_handle = user.WindowFromPoint(client_point)
             user.SendMessageW(editor_handle, 0x0302, 0, 0)  # WM_PASTE
+            user.SendMessageW(window, 0x0302, 0, 0)  # Some egui backends expose only the top-level window.
         if log.stat().st_size == offset:
             subprocess.run([
                 "powershell", "-NoProfile", "-Command",
