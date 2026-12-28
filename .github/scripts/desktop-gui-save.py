@@ -271,6 +271,8 @@ def windows_input(process, log, mode):
             # EnumChildWindows; its focused default action is still Print.
             if not controls:
                 press(0x0D)
+                if os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
+                    return
                 wait_dialog("Save Print Output As")
                 press(ord("N"), 0x12)
                 press(ord("A"), 0x11)

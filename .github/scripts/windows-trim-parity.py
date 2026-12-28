@@ -257,7 +257,7 @@ def main():
             ):
                 raise RuntimeError("Unexpected NppConvert v4.7 x64 archive digest")
             dll = executable.parent / "plugins" / "NppConverter" / "NppConverter.dll"
-            dll.parent.mkdir(parents=True)
+            dll.parent.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(archive) as release:
                 dll.write_bytes(release.read(dll.name))
             print(
