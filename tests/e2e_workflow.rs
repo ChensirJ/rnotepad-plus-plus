@@ -3,8 +3,19 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn remove_empty_lines_removes_terminal_empty_line_but_keeps_spaces() {
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "a\r\n\n \t\r\n\r\n".into();
+    assert_eq!(editor.remove_empty_lines(), 3);
+    assert_eq!(editor.active_document().text, "a\r\n \t");
+    assert_eq!(editor.remove_empty_lines(), 0);
+    editor.undo();
+    assert_eq!(editor.active_document().text, "a\r\n\n \t\r\n\r\n");
+}
+
+#[test]
 fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
-    let input = "  keep\r\n\tαlpha \t\n  beta  \r\n\tlast";
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let start = input.find("lpha").unwrap();
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
@@ -17,12 +28,12 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     for (end, expected, count) in [
         (
             input.find("  beta").unwrap(),
-            "  keep\r\nαlpha \t\n  beta  \r\n\tlast",
+            "\r\n  keep\r\nαlpha \t\n  beta  \r\n\r\n \t\n\tlast",
             1,
         ),
         (
             input.find("eta").unwrap(),
-            "  keep\r\nαlpha \t\nbeta  \r\n\tlast",
+            "\r\n  keep\r\nαlpha \t\nbeta  \r\n\r\n \t\n\tlast",
             2,
         ),
     ] {
@@ -50,7 +61,7 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         }
     }
 
-    let expected = "  keep\r\nαlpha\nbeta\r\n\tlast";
+    let expected = "\r\n  keep\r\nαlpha\nbeta\r\n\r\n \t\n\tlast";
     assert_eq!(
         editor.trim_both_whitespace_in_selection(input.find("eta").unwrap(), start),
         2
@@ -73,6 +84,23 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
             editor.active_document().text.as_bytes()
         );
         println!("Notepad++ v8.8.8 Trim Both Edges: edit and single undo bytes match");
+    }
+
+    assert_eq!(editor.remove_empty_lines(), 2);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "  keep\r\n\tαlpha \t\n  beta  \r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("empty-edited.bin")).unwrap(), edited);
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("empty-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Remove Empty Lines: edit and single undo bytes match");
     }
 }
 

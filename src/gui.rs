@@ -678,6 +678,10 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Plugins").clicked() {
                     self.show_plugins = !self.show_plugins;
                 }
+                if ui.button("Remove Empty Lines (Document)").clicked() {
+                    let count = self.state.remove_empty_lines();
+                    self.status = format!("Removed {count} empty line(s)");
+                }
                 ui.label("Cursors:");
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));

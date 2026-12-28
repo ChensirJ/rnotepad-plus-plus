@@ -1146,6 +1146,42 @@ impl EditorState {
         changed
     }
 
+    /// Remove zero-length lines throughout the document, preserving whitespace-only lines.
+    pub fn remove_empty_lines(&mut self) -> usize {
+        let text = &self.active_document().text;
+        let mut output = String::with_capacity(text.len());
+        let mut lines = text.split_inclusive(['\r', '\n']).peekable();
+        let mut removed = 0;
+        while let Some(line) = lines.next() {
+            let crlf = line.ends_with('\r') && lines.peek() == Some(&"\n");
+            if line == "\r" || line == "\n" {
+                removed += 1;
+            } else {
+                output.push_str(line);
+                if crlf {
+                    output.push('\n');
+                }
+            }
+            if crlf {
+                lines.next();
+            }
+        }
+        // A final line ending creates an empty last line, even after removing
+        // all physical empty lines above.
+        let end = output.trim_end_matches(['\r', '\n']).len();
+        if end != output.len() {
+            output.truncate(end);
+            removed += 1;
+        }
+        if removed != 0 {
+            self.save_undo();
+            let doc = self.active_document_mut();
+            doc.text = output;
+            doc.dirty = true;
+        }
+        removed
+    }
+
     pub fn remove_duplicate_lines(&mut self) -> usize {
         let text = &self.active_document().text;
         let mut seen = std::collections::HashSet::new();

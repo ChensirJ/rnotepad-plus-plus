@@ -62,7 +62,7 @@ def main():
             raise RuntimeError("Unexpected Notepad++ v8.8.8 archive digest")
         with zipfile.ZipFile(archive) as portable:
             portable.extractall(root)
-        fixture = "  keep\r\n\tαlpha \t\n  beta  \r\n\tlast".encode()
+        fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".encode()
         document = root / "mixed-eol.txt"
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
@@ -92,8 +92,11 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
-                for command, name in [(42042, "leading"), (42043, "both")]:
-                    send(view, 2160, fixture.index(b"eta"), fixture.index(b"lpha"))  # SCI_SETSEL
+                for command, name in [(42042, "leading"), (42043, "both"), (42055, "empty")]:
+                    anchor, caret = (0, 0) if name == "empty" else (
+                        fixture.index(b"eta"), fixture.index(b"lpha")
+                    )
+                    send(view, 2160, anchor, caret)  # SCI_SETSEL
                     send(frame, 0x0111, command)  # WM_COMMAND
                     (root / f"{name}-edited.bin").write_bytes(contents())
                     send(view, 2176)  # SCI_UNDO, exactly once
