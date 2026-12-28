@@ -1650,12 +1650,17 @@ def main():
                             # reads the text-radio check state directly.
                             user.SendMessageW(dialog, 0x0111, control_id, control)
                         def set_field(control_id, value):
-                            # WM_SETTEXT is a system message below WM_USER and is
-                            # marshaled by Windows, so pass a local buffer via the
-                            # GetDlgItemText/SetDlgItemText helpers.
                             control = user.GetDlgItem(dialog, control_id)
-                            user.SetDlgItemTextW(dialog, control_id, value)
-                            user.SendMessageW(dialog, 0x0111, (2 << 16) | control_id, control)
+                            encoded = (value + "\0").encode("utf-16-le")
+                            remote = remote_alloc(encoded)
+                            try:
+                                user.SendMessageW(control, 0x000C, 0, remote)  # WM_SETTEXT
+                            finally:
+                                remote_free(remote)
+                            control = user.GetDlgItem(dialog, control_id)
+                            # EN_CHANGE = 0x0300, not 2.
+                            user.SendMessageW(dialog, 0x0111,
+                                              (0x0300 << 16) | control_id, control)
                         def select_combo(control_id, index):
                             combo = user.GetDlgItem(dialog, control_id)
                             user.SendMessageW(combo, 0x014E, index, 0)  # CB_SETCURSEL
@@ -1694,9 +1699,14 @@ def main():
                         text_check = user.SendMessageW(user.GetDlgItem(dialog, 2023), 0x00F0, 0, 0)
                         fields = {}
                         for control_id in (2034, 2021, 2022, 2037):
-                            value = c.create_unicode_buffer(256)
-                            user.GetDlgItemTextW(dialog, control_id, value, len(value))
-                            fields[control_id] = value.value
+                            control = user.GetDlgItem(dialog, control_id)
+                            remote = remote_alloc(b"\0" * 512)
+                            try:
+                                user.SendMessageW(control, 0x000D, 256, remote)  # WM_GETTEXT
+                                raw = remote_read(remote, 512)
+                            finally:
+                                remote_free(remote)
+                            fields[control_id] = raw.decode("utf-16-le", "replace").split("\0", 1)[0]
                         print(f"Notepad++ 42034 dialog text-check={text_check} fields={fields!r}", flush=True)
                         user.SendMessageW(dialog, 0x0111, 1, 0)  # WM_COMMAND IDOK
                         time.sleep(0.1)
