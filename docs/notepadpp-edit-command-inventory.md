@@ -24,8 +24,8 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42016 | `UPPERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42017 | `LOWERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42020 | `BEGINENDSELECT` | Unverified |
-| 42022 | `BLOCK_COMMENT` | Windows C++ buffer, reverse selection, undo and redo comparison wired; result pending |
-| 42023 | `STREAM_COMMENT` | Windows C++ buffer, reverse selection, undo and redo comparison wired; result pending |
+| 42022 | `BLOCK_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42023 | `STREAM_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42024 | `TRIMTRAILING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42026 | `RTL` | Unverified |
 | 42027 | `LTR` | Unverified |
@@ -45,7 +45,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42044 | `EOL2WS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42045 | `TRIMALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42046 | `TAB2SW` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42047 | `STREAM_UNCOMMENT` | Windows C++ buffer, reverse selection, undo and redo comparison wired; result pending |
+| 42047 | `STREAM_UNCOMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42048 | `COPY_BINARY` | Unverified |
 | 42049 | `CUT_BINARY` | Unverified |
 | 42050 | `PASTE_BINARY` | Unverified |
