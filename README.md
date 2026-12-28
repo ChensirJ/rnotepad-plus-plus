@@ -2,7 +2,7 @@
 
 **A cross-platform text editor and large-file toolkit written in Rust.** The project uses Notepad++ v8.8.8 as its compatibility reference and offers a desktop editor, command-line file inspection, and a stdio MCP server from the same executable.
 
-The desktop editor is usable for everyday text editing. Notepad++ compatibility is still being expanded: the [acceptance matrix](docs/acceptance-matrix.md) distinguishes implemented features, verified behavior, failing checks, and work that remains.
+The desktop editor is usable for everyday text editing. Notepad++ compatibility covers 73 of 102 edit-menu commands with official v8.8.8 byte fixtures, three unmodified third-party plugins, and native GUI/print flows on all three platforms. The [acceptance matrix](docs/acceptance-matrix.md) distinguishes implemented features, verified behavior, failing checks, and remaining work (shortcut-only/Scintilla dispatch breadth, full plugin ecosystem, broader GUI automation).
 
 ## Quick start
 

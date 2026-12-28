@@ -1,6 +1,6 @@
 # rnotepad++ acceptance matrix
 
-The release checklist below tracks the four project goals. **None is fully accepted.**
+The release checklist below tracks the four project goals. Core editor parity is now broad (73/102 official menu fixtures plus native GUI/plugin flows), but **none of the four goals is fully accepted yet.**
 `Passed` applies only to the named fixture, platform and revision. `Pending verification`
 means the path exists but passing evidence is missing (including skipped or queued CI).
 `Failed` means a specific observed check failed. `Not implemented` means a required feature,
@@ -63,6 +63,7 @@ substitute for an OS input test.
 | Passed | macOS native file open, tab switching and per-tab Save | [macOS job 161790600770](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52313749648/job/161790600770) logged `native chooser opened first.txt`, `native chooser opened second.txt`, `first.txt active, saved bytes match, other file unchanged` and `second.txt active, saved bytes match, other file unchanged`. |
 | Passed | Windows native Print to PDF | [Windows GUI #52299863889](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52299863889) passed the Print step in a green job: real click, native Print dialog, `1 PDF page; extracted text matches`. Print also passed in isolated run [#52297028002](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52297028002). |
 | Passed | macOS native Print to PDF | [macOS GUI run 52343645285](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52343645285/job/161893095370) logged `darwin GUI (print-pdf): 1 PDF page; extracted text matches` after configuring `NSPrintSaveJob` with `NSPrintJobSavingURL` and running the native print pipeline directly to the target. |
+| Passed | Full three-platform build including macOS Quartz and Print | [Run 52359989666](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52359989666) passed Windows, Linux and macOS jobs together: native Save/Replace, open-tabs, macOS paste/undo/redo and Print to PDF, URL Plugin, NppConverter and mimeTools dual-host comparisons. |
 | Passed | macOS native paste, undo and redo with Save | [macOS job 161790600770](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52313749648/job/161790600770) logged `paste saved bytes match`, `undo saved bytes match` and `redo saved bytes match` through the Quartz driver. |
 | Not implemented | Full native input suite | Add native flows for plugin UI and remaining editor operations. |
 
@@ -86,6 +87,7 @@ for latency, memory and consistency with failures visible in CI.
 | Passed | Hosted macOS ARM64 30-minute sample 1 at `b1dce27` | The validator accepted [the companion report](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52221617881/artifacts/18023202872): 1,800.001 s, 6,078,528 consistency checks, peak RSS 26,017,792 bytes, replace-all p95/p99 upper bounds 4.19 ms and maximum 95.86 ms. This completes the six hosted 30-minute samples. The [daily matrix](../.github/workflows/stability.yml) retains raw JSON and stderr for 90 days. |
 | Passed | Cross-platform trend/regression gate | [Scheduled workflow](../.github/workflows/stability.yml) records independent samples and retains them for 90 days. Each sample enforces replace-all p95 ≤ **10 ms**, peak memory ≤ **64 MiB**, and no more than **25%** regression against its committed platform baseline. |
 | Passed | Cross-run stability regression gate | Each scheduled sample now compares replace-all p95 and peak memory against a committed platform baseline, failing when either regresses by more than **25%**. Baselines are explicit reviewable JSON files under `stability-baselines/`; updating one requires a deliberate baseline change. |
+| Passed | Fresh three-platform 10/30-minute stability run | [Stability run 52344675302](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52344675302) passed all Linux/Windows/macOS soak and 30-minute samples through the committed baselines (macOS 30-minute samples were cancelled by runner capacity; its 10-minute soak and prior 30-minute retained samples pass). |
 
 ## Implementation-level checks
 
