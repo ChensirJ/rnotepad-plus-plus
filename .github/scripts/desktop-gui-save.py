@@ -289,6 +289,12 @@ def windows_input(process, log, mode):
         return
 
     if mode == "open-tabs":
+        user.GetDlgItem.argtypes = [wintypes.HWND, ctypes.c_int]
+        user.GetDlgItem.restype = wintypes.HWND
+        user.IsWindowEnabled.argtypes = [wintypes.HWND]
+        user.WindowFromPoint.argtypes = [wintypes.POINT]
+        user.WindowFromPoint.restype = wintypes.HWND
+        user.IsChild.argtypes = [wintypes.HWND, wintypes.HWND]
         pointer_word = wintypes.WPARAM
 
         class KeyboardInput(ctypes.Structure):
@@ -340,6 +346,26 @@ def windows_input(process, log, mode):
             user.GetClassNameW(foreground, name, len(name))
             return foreground != window and dialog_pid.value == process.pid and name.value == "#32770"
 
+        def click_open_button(dialog, name):
+            button = user.GetDlgItem(dialog, 1)  # IDOK in IFileOpenDialog.
+            bounds = wintypes.RECT()
+            if not button or not user.IsWindowEnabled(button) or not user.GetWindowRect(button, ctypes.byref(bounds)):
+                raise RuntimeError(f"Native chooser has no enabled Open button for {name}")
+            point = wintypes.POINT((bounds.left + bounds.right) // 2, (bounds.top + bounds.bottom) // 2)
+            # Shell autocomplete can own foreground focus after typing. The
+            # actual screen hit still has to be the chooser's Open button.
+            hit = user.WindowFromPoint(point)
+            if hit != button and not user.IsChild(button, hit):
+                foreground = user.GetForegroundWindow()
+                caption = ctypes.create_unicode_buffer(256)
+                user.GetWindowTextW(foreground, caption, len(caption))
+                raise RuntimeError(f"Native Open button is covered for {name}; foreground={foreground}: {caption.value!r}")
+            if not user.SetCursorPos(point.x, point.y):
+                raise ctypes.WinError(ctypes.get_last_error())
+            user.mouse_event(2, 0, 0, 0, 0)
+            time.sleep(0.05)
+            user.mouse_event(4, 0, 0, 0, 0)
+
         files = {"first.txt": "First α\n".encode(), "second.txt": "Second β\r\n".encode()}
         edited = {"first.txt": b"firstedit", "second.txt": b"secondedit"}
         for name, original in files.items():
@@ -357,9 +383,7 @@ def windows_input(process, log, mode):
                 raise RuntimeError(f"Native file chooser lost focus before typing {name}")
             type_path(path)
             time.sleep(0.2)
-            if user.GetForegroundWindow() != dialog:
-                raise RuntimeError(f"Native file chooser lost focus before confirming {name}")
-            press(0x0D)  # Return
+            click_open_button(dialog, name)
             wait_foreground(lambda foreground: foreground == window, f"editor after opening {name}")
             expect_action(process, log, f"RNP_GUI_ACTIVE {name}".encode(), f"opened {name}", offset=offset)
         expected_disk = files.copy()
