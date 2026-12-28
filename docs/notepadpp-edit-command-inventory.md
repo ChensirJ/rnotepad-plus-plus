@@ -30,9 +30,9 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42026 | `RTL` | Unverified |
 | 42027 | `LTR` | Unverified |
 | 42028 | `TOGGLEREADONLY` | Unverified |
-| 42029 | `FULLPATHTOCLIP` | Windows Unicode clipboard, unchanged buffer and directional selection comparison wired; result pending |
+| 42029 | `FULLPATHTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42030 | `FILENAMETOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42031 | `CURRENTDIRTOCLIP` | Unicode directory clipboard, unchanged buffer and reverse selection fixture wired; Windows result pending |
+| 42031 | `CURRENTDIRTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42033 | `TOGGLESYSTEMREADONLY` | Unverified |
 | 42034 | `COLUMNMODE` | Unverified |
 | 42035 | `BLOCK_COMMENT_SET` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
