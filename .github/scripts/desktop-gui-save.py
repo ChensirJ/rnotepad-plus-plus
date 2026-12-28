@@ -295,6 +295,12 @@ def windows_input(process, log, mode):
         user.WindowFromPoint.argtypes = [wintypes.POINT]
         user.WindowFromPoint.restype = wintypes.HWND
         user.IsChild.argtypes = [wintypes.HWND, wintypes.HWND]
+        user.GetParent.argtypes = [wintypes.HWND]
+        user.GetParent.restype = wintypes.HWND
+        user.GetDlgCtrlID.argtypes = [wintypes.HWND]
+        user.IsWindowVisible.argtypes = [wintypes.HWND]
+        callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        user.EnumChildWindows.argtypes = [wintypes.HWND, callback_type, wintypes.LPARAM]
         pointer_word = wintypes.WPARAM
 
         class KeyboardInput(ctypes.Structure):
@@ -344,27 +350,53 @@ def windows_input(process, log, mode):
             user.GetWindowThreadProcessId(foreground, ctypes.byref(dialog_pid))
             name = ctypes.create_unicode_buffer(64)
             user.GetClassNameW(foreground, name, len(name))
-            return foreground != window and dialog_pid.value == process.pid and name.value == "#32770"
+            title = ctypes.create_unicode_buffer(128)
+            user.GetWindowTextW(foreground, title, len(title))
+            return (foreground != window and dialog_pid.value == process.pid
+                    and name.value == "#32770" and title.value == "Open document")
 
-        def click_open_button(dialog, name):
-            button = user.GetDlgItem(dialog, 1)  # IDOK in IFileOpenDialog.
+        def click_chooser_control(control, description):
             bounds = wintypes.RECT()
-            if not button or not user.IsWindowEnabled(button) or not user.GetWindowRect(button, ctypes.byref(bounds)):
-                raise RuntimeError(f"Native chooser has no enabled Open button for {name}")
+            if not control or not user.IsWindowEnabled(control) or not user.GetWindowRect(control, ctypes.byref(bounds)):
+                raise RuntimeError(f"Native chooser has no enabled {description}")
             point = wintypes.POINT((bounds.left + bounds.right) // 2, (bounds.top + bounds.bottom) // 2)
             # Shell autocomplete can own foreground focus after typing. The
             # actual screen hit still has to be the chooser's Open button.
             hit = user.WindowFromPoint(point)
-            if hit != button and not user.IsChild(button, hit):
+            if hit != control and not user.IsChild(control, hit):
                 foreground = user.GetForegroundWindow()
                 caption = ctypes.create_unicode_buffer(256)
                 user.GetWindowTextW(foreground, caption, len(caption))
-                raise RuntimeError(f"Native Open button is covered for {name}; foreground={foreground}: {caption.value!r}")
+                raise RuntimeError(f"Native {description} is covered; foreground={foreground}: {caption.value!r}")
             if not user.SetCursorPos(point.x, point.y):
                 raise ctypes.WinError(ctypes.get_last_error())
             user.mouse_event(2, 0, 0, 0, 0)
             time.sleep(0.05)
             user.mouse_event(4, 0, 0, 0, 0)
+
+        def filename_field(dialog):
+            candidates = []
+            controls = []
+
+            @callback_type
+            def inspect(child, _):
+                kind = ctypes.create_unicode_buffer(64)
+                user.GetClassNameW(child, kind, len(kind))
+                if kind.value == "Edit" and user.IsWindowVisible(child):
+                    node = child
+                    ids = []
+                    while node and node != dialog:
+                        ids.append(user.GetDlgCtrlID(node))
+                        node = user.GetParent(node)
+                    controls.append(ids)
+                    if 1148 in ids or 1152 in ids:  # cmb13 and edt1 in dlgs.h.
+                        candidates.append(child)
+                return True
+
+            user.EnumChildWindows(dialog, inspect, 0)
+            if len(candidates) != 1:
+                raise RuntimeError(f"Expected one native File name edit; visible edit control IDs: {controls!r}")
+            return candidates[0]
 
         files = {"first.txt": "First α\n".encode(), "second.txt": "Second β\r\n".encode()}
         edited = {"first.txt": b"firstedit", "second.txt": b"secondedit"}
@@ -376,13 +408,13 @@ def windows_input(process, log, mode):
             click(*locator(b"RNP_GUI_OPEN"))
             dialog = wait_foreground(is_file_dialog, f"native file chooser for {name}")
             print(f"win32 GUI (open-tabs): native chooser {dialog} for {name}", flush=True)
-            press(ord("N"), 0x12)  # Alt+N: File name in the Windows file chooser.
+            click_chooser_control(filename_field(dialog), f"File name field for {name}")
             press(ord("A"), 0x11)
             if user.GetForegroundWindow() != dialog:
                 raise RuntimeError(f"Native file chooser lost focus before typing {name}")
             type_path(name)
             time.sleep(0.2)
-            click_open_button(dialog, name)
+            click_chooser_control(user.GetDlgItem(dialog, 1), f"Open button for {name}")
             wait_foreground(lambda foreground: foreground == window, f"editor after opening {name}")
             expect_action(process, log, f"RNP_GUI_ACTIVE {name}".encode(), f"opened {name}", offset=offset)
         if os.environ.get("RNP_NOTEPADPP_NOTIFY_DLL") and os.environ.get("RNP_NOTIFICATION_TRACE"):

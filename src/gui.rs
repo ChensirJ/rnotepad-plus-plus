@@ -708,7 +708,9 @@ impl eframe::App for RNotepadApp {
                     if report_gui_test && cfg!(target_os = "macos") {
                         eprintln!("RNP_GUI_OPEN_CLICKED");
                     }
-                    let dialog = rfd::FileDialog::new().set_title("Open document");
+                    let dialog = rfd::FileDialog::new()
+                        .set_title("Open document")
+                        .set_parent(_frame);
                     #[cfg(windows)]
                     let dialog = if let Some(directory) = self
                         .state
