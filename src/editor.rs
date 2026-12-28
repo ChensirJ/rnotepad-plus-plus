@@ -2325,10 +2325,11 @@ impl EditorState {
         doc.dirty = true;
     }
 
-    pub fn select_all_word_occurrences(
+    pub fn select_all_matching_occurrences(
         &self,
         cursors: &mut CursorSet,
         case_sensitive: bool,
+        whole_word: bool,
     ) -> usize {
         let text = &self.active_document().text;
         if cursors
@@ -2348,7 +2349,7 @@ impl EditorState {
         };
         let char_count = query.chars().count();
         cursors.positions = self
-            .find_all(query, case_sensitive, true)
+            .find_all(query, case_sensitive, whole_word)
             .into_iter()
             .map(|start| {
                 let end = text[start..]

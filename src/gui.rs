@@ -1237,15 +1237,18 @@ impl eframe::App for RNotepadApp {
                     });
                 });
                 ui.menu_button("Cursors", |ui| {
-                    for (label, match_case) in [
-                        ("Select All Whole Words", false),
-                        ("Select All Whole Words (Match Case)", true),
+                    for (label, match_case, whole_word) in [
+                        ("Select All Occurrences", false, false),
+                        ("Select All Whole Words", false, true),
+                        ("Select All Whole Words (Match Case)", true, true),
                     ] {
                         if ui.button(label).clicked() {
-                            let count = self
-                                .state
-                                .select_all_word_occurrences(&mut self.cursor_set, match_case);
-                            self.status = format!("Selected {count} whole-word occurrence(s)");
+                            let count = self.state.select_all_matching_occurrences(
+                                &mut self.cursor_set,
+                                match_case,
+                                whole_word,
+                            );
+                            self.status = format!("Selected {count} occurrence(s)");
                             ui.close_menu();
                         }
                     }

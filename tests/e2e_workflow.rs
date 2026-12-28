@@ -1170,15 +1170,21 @@ fn whole_word_multiselect_matches_notepadpp() {
     editor.active_document_mut().text = input.into();
     let oracle = std::env::var_os("RNP_WHOLE_WORD_ORACLE").map(std::path::PathBuf::from);
     let last = input.rfind("αlpha").unwrap();
-    for (match_case, command, expected) in [
-        (false, 42092, vec![(0, 6), (7, 13), (last, last + 6)]),
-        (true, 42093, vec![(0, 6), (last, last + 6)]),
+    for (match_case, whole_word, command, expected) in [
+        (
+            false,
+            false,
+            42090,
+            vec![(0, 6), (7, 13), (15, 21), (22, 28), (last, last + 6)],
+        ),
+        (false, true, 42092, vec![(0, 6), (7, 13), (last, last + 6)]),
+        (true, true, 42093, vec![(0, 6), (last, last + 6)]),
     ] {
         let mut cursors = CursorSet {
             positions: vec![(0, "αlpha".len())],
         };
         assert_eq!(
-            editor.select_all_word_occurrences(&mut cursors, match_case),
+            editor.select_all_matching_occurrences(&mut cursors, match_case, whole_word),
             expected.len()
         );
         assert_eq!(cursors.ranges(), expected);
@@ -1195,7 +1201,7 @@ fn whole_word_multiselect_matches_notepadpp() {
                 ranges
             );
             println!(
-                "Notepad++ v8.8.8 {command}: whole-word ranges {:?} and complete buffer match",
+                "Notepad++ v8.8.8 {command}: selection ranges {:?} and complete buffer match",
                 cursors.ranges()
             );
         }

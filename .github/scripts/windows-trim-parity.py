@@ -310,7 +310,7 @@ def main():
                     return
                 if args.whole_word_multiselect:
                     send(view, 2563, 1)  # SCI_SETMULTIPLESELECTION
-                    for command in (42092, 42093):
+                    for command in (42090, 42092, 42093):
                         send(view, 2160, 0, len("αlpha".encode()))
                         send(frame, 0x0111, command)
                         ranges = sorted((send(view, 2579, i), send(view, 2577, i))
