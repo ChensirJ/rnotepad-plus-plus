@@ -3,6 +3,36 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn copy_file_name_compares_clipboard_and_preserved_buffer_selection() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    assert_eq!(editor.active_document().file_name_for_clipboard(), None);
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().path = Some(std::path::Path::new("fixture").join("mixed-eol.txt"));
+    let anchor = input.find("lpha").unwrap() + 3;
+    let caret = input.find("keep").unwrap() + 1;
+    let clipboard = editor.active_document().file_name_for_clipboard().unwrap();
+    assert_eq!(clipboard.as_bytes(), b"mixed-eol.txt");
+    assert_eq!(editor.active_document().text.as_bytes(), input.as_bytes());
+    assert!(!editor.active_document().dirty);
+    if let Some(path) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(path.join("copy-file-name-clipboard.bin")).unwrap(),
+            clipboard.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("copy-file-name-buffer.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read_to_string(path.join("copy-file-name-selection.txt")).unwrap(),
+            format!("{anchor} {caret}\n")
+        );
+        println!("Notepad++ v8.8.8 42030: clipboard filename matches; buffer and reverse selection unchanged");
+    }
+}
+
+#[test]
 fn begin_end_select_compares_buffer_and_directional_byte_offsets() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

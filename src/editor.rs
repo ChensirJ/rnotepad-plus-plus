@@ -60,6 +60,14 @@ impl Document {
         }
     }
 
+    /// Return the saved basename without its directory; untitled documents have none.
+    pub fn file_name_for_clipboard(&self) -> Option<String> {
+        self.path
+            .as_deref()?
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+    }
+
     /// Returns a self-contained HTML print/export document.
     pub fn print_html(&self) -> String {
         let escaped = self

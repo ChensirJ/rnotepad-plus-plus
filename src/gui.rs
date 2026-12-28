@@ -659,6 +659,16 @@ impl eframe::App for RNotepadApp {
                         }
                     }
                 }
+                let file_name = self.state.active_document().file_name_for_clipboard();
+                if ui
+                    .add_enabled(file_name.is_some(), egui::Button::new("Copy File Name"))
+                    .clicked()
+                {
+                    if let Some(file_name) = file_name {
+                        ctx.copy_text(file_name);
+                        self.status = "Copied file name".into();
+                    }
+                }
                 let print = ui.button("Print");
                 if report_gui_test {
                     if let Some((offset, scale)) = gui_test_coordinates(ctx) {

@@ -31,7 +31,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42027 | `LTR` | Unverified |
 | 42028 | `TOGGLEREADONLY` | Unverified |
 | 42029 | `FULLPATHTOCLIP` | Unverified |
-| 42030 | `FILENAMETOCLIP` | Unverified |
+| 42030 | `FILENAMETOCLIP` | Windows Unicode clipboard, unchanged buffer and directional selection comparison wired; result pending |
 | 42031 | `CURRENTDIRTOCLIP` | Unverified |
 | 42033 | `TOGGLESYSTEMREADONLY` | Unverified |
 | 42034 | `COLUMNMODE` | Unverified |

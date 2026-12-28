@@ -238,6 +238,16 @@ def main():
                             "RNP_NOTEPADPP_PLUGIN_TRACE": "1"}, check=True, timeout=240)
                     return
                 anchor = fixture.index(b"lpha") + 3
+                caret = fixture.index(b"keep") + 1
+                send(view, 2160, anchor, caret)
+                clipboard_sequence = user.GetClipboardSequenceNumber()
+                send(frame, 0x0111, 42030)  # IDM_EDIT_FILENAMETOCLIP
+                if user.GetClipboardSequenceNumber() == clipboard_sequence:
+                    raise AssertionError("Notepad++ 42030 did not update the Unicode clipboard")
+                (root / "copy-file-name-clipboard.bin").write_bytes(clipboard_text())
+                (root / "copy-file-name-buffer.bin").write_bytes(contents())
+                (root / "copy-file-name-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
                 caret = fixture.index(b"lpha") + 1
                 send(view, 2160, anchor, caret)
                 send(frame, 0x0111, 42057)  # IDM_EDIT_BLANKLINEABOVECURRENT
