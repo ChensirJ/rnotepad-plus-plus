@@ -4,32 +4,49 @@ use std::fs;
 
 #[test]
 fn decimal_dot_ascending_sort_compares_negative_fractions_and_single_undo() {
+    assert_decimal_dot_sort(
+        false,
+        "sort-decimal-dot",
+        "-10.25\r\n-2.5\r\n0.125\r\n2.05\r\n10.5",
+    );
+}
+
+#[test]
+fn decimal_dot_descending_sort_compares_negative_fractions_and_single_undo() {
+    assert_decimal_dot_sort(
+        true,
+        "sort-decimal-dot-descending",
+        "10.5\r\n2.05\r\n0.125\r\n-2.5\r\n-10.25",
+    );
+}
+
+fn assert_decimal_dot_sort(descending: bool, stem: &str, expected_lines: &str) {
     let input =
         "\r\n10.5\r\n-2.5\r\n2.05\r\n-10.25\r\n0.125\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
     editor.active_document_mut().newline = "CRLF".into();
     assert_eq!(
-        editor.sort_decimal_dot_lines_ascending(
+        editor.sort_decimal_dot_lines(
             input.find("0.125").unwrap() + 2,
-            input.find("10.5").unwrap() + 1
+            input.find("10.5").unwrap() + 1,
+            descending,
         ),
         Ok(5)
     );
     let edited = editor.active_document().text.as_bytes();
     assert_eq!(
         edited,
-        "\r\n-10.25\r\n-2.5\r\n0.125\r\n2.05\r\n10.5\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast"
-            .as_bytes()
+        format!("\r\n{expected_lines}\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast").as_bytes()
     );
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
         assert_eq!(
-            fs::read(path.join("sort-decimal-dot-input.bin")).unwrap(),
+            fs::read(path.join(format!("{stem}-input.bin"))).unwrap(),
             input.as_bytes()
         );
         assert_eq!(
-            fs::read(path.join("sort-decimal-dot-edited.bin")).unwrap(),
+            fs::read(path.join(format!("{stem}-edited.bin"))).unwrap(),
             edited
         );
     }
@@ -38,10 +55,10 @@ fn decimal_dot_ascending_sort_compares_negative_fractions_and_single_undo() {
     assert_eq!(undone, input.as_bytes());
     if let Some(path) = oracle {
         assert_eq!(
-            fs::read(path.join("sort-decimal-dot-undone.bin")).unwrap(),
+            fs::read(path.join(format!("{stem}-undone.bin"))).unwrap(),
             undone
         );
-        println!("Notepad++ v8.8.8 decimal-dot ascending sort: edit and single undo bytes match");
+        println!("Notepad++ v8.8.8 {stem}: edit and single undo bytes match");
     }
 }
 

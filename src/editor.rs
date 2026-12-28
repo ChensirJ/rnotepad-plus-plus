@@ -1302,7 +1302,16 @@ impl EditorState {
         anchor: usize,
         caret: usize,
     ) -> Result<usize, &'static str> {
-        self.sort_numeric_lines(anchor, caret, false, |key| {
+        self.sort_decimal_dot_lines(anchor, caret, false)
+    }
+
+    pub fn sort_decimal_dot_lines(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        descending: bool,
+    ) -> Result<usize, &'static str> {
+        self.sort_numeric_lines(anchor, caret, descending, |key| {
             key.parse::<f64>()
                 .ok()
                 .filter(|number| number.is_finite())

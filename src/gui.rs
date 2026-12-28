@@ -700,6 +700,8 @@ impl eframe::App for RNotepadApp {
                 let sort_integer = ui.button("Sort Integers Ascending").clicked();
                 let sort_integer_descending = ui.button("Sort Integers Descending").clicked();
                 let sort_decimal_dot = ui.button("Sort Decimals Ascending (Dot)").clicked();
+                let sort_decimal_dot_descending =
+                    ui.button("Sort Decimals Descending (Dot)").clicked();
                 let sort_descending_ignore_case =
                     ui.button("Sort Descending (Ignore Case)").clicked();
                 let split = ui.button("Split Lines (80 columns)").clicked();
@@ -718,6 +720,7 @@ impl eframe::App for RNotepadApp {
                     || sort_integer
                     || sort_integer_descending
                     || sort_decimal_dot
+                    || sort_decimal_dot_descending
                     || sort_descending_ignore_case
                     || split
                     || transpose_line
@@ -740,8 +743,12 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let numeric_result = if sort_decimal_dot {
-                        Some(self.state.sort_decimal_dot_lines_ascending(anchor, caret))
+                    let numeric_result = if sort_decimal_dot || sort_decimal_dot_descending {
+                        Some(self.state.sort_decimal_dot_lines(
+                            anchor,
+                            caret,
+                            sort_decimal_dot_descending,
+                        ))
                     } else {
                         (sort_integer || sort_integer_descending).then(|| {
                             self.state

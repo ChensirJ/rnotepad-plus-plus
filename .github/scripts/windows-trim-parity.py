@@ -471,22 +471,27 @@ def main():
                 seed = find_command(user.GetMenu(frame), "Seed parity decimal sort")
                 if seed is None:
                     raise RuntimeError("Notepad++ did not load the decimal-sort fixture command")
-                start = fixture.index(b"  keep")
-                send(view, 2160, start, start + len(b"  keep"))
-                send(frame, 0x0111, seed)
-                seeded = contents()
-                (root / "sort-decimal-dot-input.bin").write_bytes(seeded)
-                send(view, 2160, seeded.index(b"0.125") + 2, seeded.index(b"10.5") + 1)
-                send(frame, 0x0111, 42065)  # IDM_EDIT_SORTLINES_DECIMALDOT_ASCENDING
-                (root / "sort-decimal-dot-edited.bin").write_bytes(contents())
-                send(view, 2176)
-                undone = contents()
-                (root / "sort-decimal-dot-undone.bin").write_bytes(undone)
-                if undone != seeded:
-                    raise AssertionError("Notepad++ decimal-dot sort undo did not restore seeded bytes")
-                send(view, 2176)
-                if contents() != fixture:
-                    raise AssertionError("Notepad++ decimal-sort fixture cleanup did not restore the base document")
+                for command, stem in [(42065, "sort-decimal-dot"),
+                                      (42066, "sort-decimal-dot-descending")]:
+                    start = fixture.index(b"  keep")
+                    send(view, 2160, start, start + len(b"  keep"))
+                    send(frame, 0x0111, seed)
+                    seeded = contents()
+                    (root / f"{stem}-input.bin").write_bytes(seeded)
+                    send(view, 2160, seeded.index(b"0.125") + 2, seeded.index(b"10.5") + 1)
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    if edited == seeded:
+                        raise AssertionError(f"Notepad++ {command}: sorting did not change the seeded bytes")
+                    (root / f"{stem}-edited.bin").write_bytes(edited)
+                    send(view, 2176)
+                    undone = contents()
+                    if undone != seeded:
+                        raise AssertionError(f"Notepad++ {command}: single undo produced {undone!r}, expected {seeded!r}")
+                    (root / f"{stem}-undone.bin").write_bytes(undone)
+                    send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError(f"Notepad++ {command}: fixture cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),
