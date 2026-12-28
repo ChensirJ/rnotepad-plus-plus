@@ -127,7 +127,7 @@ fn released_converter_plugin_dual_host() {
 
     let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
     let dll = PathBuf::from(std::env::var_os("RNP_RELEASED_CONVERTER_PLUGIN").unwrap());
-    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    let input = fs::read_to_string(std::env::var_os("RNP_NOTEPADPP_DOCUMENT").unwrap()).unwrap();
     let expected_hex = fs::read(oracle.join("converter-hex-edited.bin")).unwrap();
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.clone();
