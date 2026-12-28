@@ -43,14 +43,20 @@ static void seedCaseSort() {
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
 }
 
+static void seedIntegerSort() {
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0,
+                 reinterpret_cast<LPARAM>("10\r\n-2\r\n2\r\n-12\r\n100"));
+}
+
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
         {L"Wrap parity selection", wrapSelection},
         {L"Insert parity marker at caret", insertAtCaret},
         {L"Report parity document lines", reportDocumentLines},
         {L"Seed parity case sort", seedCaseSort},
+        {L"Seed parity integer sort", seedIntegerSort},
     };
-    *count = 4;
+    *count = 5;
     return commands;
 }
 void beNotified(SCNotification *) {}

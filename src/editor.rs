@@ -1276,6 +1276,71 @@ impl EditorState {
         count
     }
 
+    /// Sort complete signed-integer lines in a stream selection.
+    pub fn sort_integer_lines_ascending(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Result<usize, &'static str> {
+        let doc = self.active_document();
+        let text = &doc.text;
+        let newline = match doc.newline.as_str() {
+            "CRLF" => "\r\n",
+            "CR" => "\r",
+            _ => "\n",
+        };
+        let (lower, upper) = (anchor.min(caret), anchor.max(caret));
+        if text.get(lower..upper).is_none() {
+            return Err("Invalid selection");
+        }
+        let (start, end) = if lower == upper {
+            (0, text.len())
+        } else {
+            let start = text[..lower]
+                .rfind(newline)
+                .map_or(0, |offset| offset + newline.len());
+            let end = if text[..upper].ends_with(newline) {
+                upper
+            } else {
+                text[upper..]
+                    .find(newline)
+                    .map_or(text.len(), |offset| upper + offset + newline.len())
+            };
+            (start, end)
+        };
+        let selected = &text[start..end];
+        let body = selected.strip_suffix(newline).unwrap_or(selected);
+        let mut lines = Vec::new();
+        for line in body.split(newline) {
+            let key = line.trim();
+            let number = if key.is_empty() {
+                None
+            } else {
+                Some(
+                    key.parse::<i64>()
+                        .map_err(|_| "Select lines containing signed 64-bit integers")?,
+                )
+            };
+            lines.push((number, line));
+        }
+        lines.sort_by_key(|(number, _)| *number);
+        let replacement = lines
+            .iter()
+            .map(|(_, line)| *line)
+            .collect::<Vec<_>>()
+            .join(newline)
+            + &selected[body.len()..];
+        if replacement == selected {
+            return Ok(0);
+        }
+        let count = lines.len();
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(start..end, &replacement);
+        doc.dirty = true;
+        Ok(count)
+    }
+
     pub fn sort_lines_at_cursors(&mut self, cursors: &CursorSet) -> usize {
         self.sort_lines_at_cursors_with_order(cursors, false)
     }

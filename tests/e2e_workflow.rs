@@ -3,6 +3,49 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn integer_ascending_sort_compares_negative_and_multi_digit_lines_and_undoes() {
+    let input = "\r\n10\r\n-2\r\n2\r\n-12\r\n100\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    assert!(editor.sort_integer_lines_ascending(0, 0).is_err());
+    assert_eq!(editor.active_document().text, input);
+    assert_eq!(
+        editor.sort_integer_lines_ascending(
+            input.find("100").unwrap() + 2,
+            input.find("10").unwrap() + 1
+        ),
+        Ok(5)
+    );
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\n-12\r\n-2\r\n2\r\n10\r\n100\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("sort-integers-input.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("sort-integers-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("sort-integers-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 integer ascending sort: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn case_insensitive_descending_sort_reorders_mixed_case_greek_and_undoes() {
     let input = "\r\nαlpha\r\nΒeta\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

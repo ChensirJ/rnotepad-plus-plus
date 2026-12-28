@@ -437,6 +437,25 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ case-sort fixture cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity integer sort")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the integer-sort fixture command")
+                start = fixture.index(b"  keep")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, seed)
+                seeded = contents()
+                (root / "sort-integers-input.bin").write_bytes(seeded)
+                send(view, 2160, seeded.index(b"100") + 2, seeded.index(b"10") + 1)
+                send(frame, 0x0111, 42061)  # IDM_EDIT_SORTLINES_INTEGER_ASCENDING
+                (root / "sort-integers-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                undone = contents()
+                (root / "sort-integers-undone.bin").write_bytes(undone)
+                if undone != seeded:
+                    raise AssertionError("Notepad++ integer sort undo did not restore seeded bytes")
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ integer-sort fixture cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),
