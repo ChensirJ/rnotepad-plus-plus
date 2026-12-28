@@ -88,7 +88,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42087 | `COPY_ALL_NAMES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42088 | `COPY_ALL_PATHS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42089 | `BEGINENDSELECT_COLUMNMODE` | Unverified |
-| 42090 | `MULTISELECTALL` | Case-insensitive substring selection ranges and unchanged-buffer fixture wired; Windows result pending |
+| 42090 | `MULTISELECTALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42091 | `MULTISELECTALLMATCHCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42092 | `MULTISELECTALLWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42093 | `MULTISELECTALLMATCHCASEWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
