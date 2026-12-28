@@ -1250,7 +1250,8 @@ impl eframe::App for RNotepadApp {
                 .desired_rows(40)
                 .layouter(&mut layouter)
                 .show(ui);
-                if cfg!(target_os = "linux") && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
+                if cfg!(any(target_os = "linux", target_os = "windows"))
+                    && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
                 {
                     let point =
                         (output.response.rect.min + egui::vec2(20.0, 8.0)) * ctx.pixels_per_point();
@@ -1279,6 +1280,11 @@ impl eframe::App for RNotepadApp {
             });
             if changed {
                 doc.dirty = true;
+                if cfg!(target_os = "windows")
+                    && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
+                {
+                    eprintln!("RNP_GUI_EDITED_BYTES {}", doc.text.len());
+                }
             }
             if let Some(line) = clicked_line {
                 let offset = doc
