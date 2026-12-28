@@ -132,6 +132,7 @@ def main():
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [
+                    (42013, "join", (fixture.index(b"eta"), fixture.index(b"eep"))),
                     (42042, "leading", trim_selection),
                     (42024, "trailing", trim_selection),
                     (42043, "both", trim_selection),

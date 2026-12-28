@@ -25,6 +25,26 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         );
     }
     let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    assert_eq!(
+        editor.join_selected_lines(input.find("eta").unwrap(), input.find("eep").unwrap()),
+        2
+    );
+    let joined = editor.active_document().text.as_bytes();
+    assert_eq!(
+        joined,
+        "\r\n  keep \tαlpha \t   beta  \r\n\r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("join-edited.bin")).unwrap(), joined);
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("join-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Join Lines: edit and single undo bytes match");
+    }
     for (end, expected, count) in [
         (
             input.find("  beta").unwrap(),
@@ -162,6 +182,21 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         assert_eq!(fs::read(path.join("blank-undone.bin")).unwrap(), undone);
         println!("Notepad++ v8.8.8 Remove Empty Lines (Containing Blank Characters): edit and single undo bytes match");
     }
+}
+
+#[test]
+fn join_selected_lines_reuses_existing_spaces_and_keeps_unselected_breaks() {
+    let mut editor = EditorState::new();
+    let input = "a \r\n\nb\rc\nlast";
+    editor.active_document_mut().text = input.into();
+    assert_eq!(editor.join_selected_lines(1, 1), 0);
+    assert_eq!(
+        editor.join_selected_lines(0, input.find('c').unwrap() + 1),
+        3
+    );
+    assert_eq!(editor.active_document().text, "a b c\nlast");
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
 }
 
 #[test]

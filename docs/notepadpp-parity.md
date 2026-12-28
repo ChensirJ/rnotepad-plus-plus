@@ -15,6 +15,7 @@ results apply to the fixtures, not full command parity.
 
 | Notepad++ command | Rust implementation | Comparison scope | Status |
 |---|---|---|---|
+| Join Lines | `EditorState::join_selected_lines`, top-panel button | Command 42013, partial reverse selection spanning both CRLF and LF. Compare joined bytes and one undo. | Local regression passes; Windows binary comparison pending |
 | Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | Local whole-document and selection tests; Windows binary exercised on the mixed-EOL cross-line selection. | Windows edit and single-undo bytes match for the selection fixture |
 | Trim Trailing Space | `EditorState::trim_trailing_whitespace_in_selection`, top-panel button | Command 42024, mixed-EOL reverse cross-line selection; LF/CRLF bytes and leading indentation are preserved. | Local regression passes; Windows edit and single-undo comparison pending |
 | Trim Leading and Trailing Space | `EditorState::trim_both_whitespace_in_selection`, top-panel button | Command 42043, mixed-EOL cross-line selection. | Windows edit and single-undo bytes match |

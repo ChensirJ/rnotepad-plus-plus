@@ -650,7 +650,14 @@ impl eframe::App for RNotepadApp {
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
-                if trim_leading || trim_trailing || trim_both || remove_empty || remove_blank {
+                let join = ui.button("Join Lines").clicked();
+                if trim_leading
+                    || trim_trailing
+                    || trim_both
+                    || remove_empty
+                    || remove_blank
+                    || join
+                {
                     let id = egui::Id::new(("document-editor", self.state.active));
                     let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
                         .and_then(|state| state.cursor.char_range())
@@ -667,7 +674,9 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let count = if remove_blank {
+                    let count = if join {
+                        self.state.join_selected_lines(anchor, caret)
+                    } else if remove_blank {
                         self.state
                             .remove_whitespace_only_lines_in_selection(anchor, caret)
                     } else if remove_empty {
@@ -681,7 +690,9 @@ impl eframe::App for RNotepadApp {
                         self.state
                             .trim_leading_whitespace_in_selection(anchor, caret)
                     };
-                    self.status = if remove_empty || remove_blank {
+                    self.status = if join {
+                        format!("Joined {count} line break(s)")
+                    } else if remove_empty || remove_blank {
                         format!("Removed {count} empty line(s)")
                     } else {
                         format!("Trimmed whitespace on {count} line(s)")

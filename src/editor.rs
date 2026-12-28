@@ -941,6 +941,44 @@ impl EditorState {
         changed
     }
 
+    /// Join the lines spanned by a byte selection in one undo step.
+    pub fn join_selected_lines(&mut self, anchor: usize, caret: usize) -> usize {
+        let text = &self.active_document().text;
+        let start = anchor.min(caret).min(text.len());
+        let end = anchor.max(caret).min(text.len());
+        let mut output = String::with_capacity(text.len());
+        let mut copied = 0;
+        let mut joined = 0;
+        let mut breaks = text.match_indices(['\r', '\n']).peekable();
+        while let Some((offset, ending)) = breaks.next() {
+            let mut next_line = offset + 1;
+            if ending == "\r" && breaks.peek() == Some(&(next_line, "\n")) {
+                breaks.next();
+                next_line += 1;
+            }
+            if next_line > end {
+                break;
+            }
+            if next_line <= start {
+                continue;
+            }
+            output.push_str(&text[copied..offset]);
+            if !output.ends_with(' ') {
+                output.push(' ');
+            }
+            copied = next_line;
+            joined += 1;
+        }
+        if joined != 0 {
+            output.push_str(&text[copied..]);
+            self.save_undo();
+            let document = self.active_document_mut();
+            document.text = output;
+            document.dirty = true;
+        }
+        joined
+    }
+
     pub fn join_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
         let text = &self.active_document().text;
         let mut offsets = Vec::new();
