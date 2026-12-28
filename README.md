@@ -88,7 +88,7 @@ The MCP server works on files, independently of unsaved buffers in an open deskt
 
 - **External command plugins:** the GUI's Plugins panel loads JSON manifests from `~/.rnotepad-plus-plus/plugins`. A manifest declares `name`, `version`, `tools`, and, for runnable tools, `command` and optional `command_args`. The child receives the plugin name as its final argument and a JSON object with `tool` and `arguments` on stdin; its stdout must be JSON. See [`src/plugin.rs`](src/plugin.rs) and [workflow tests](tests/plugin_workflow.rs) for examples.
 - **Project native ABI:** [`src/native_plugin.rs`](src/native_plugin.rs) defines a separate versioned C-compatible ABI. This is distinct from the Notepad++ ABI.
-- **Notepad++ Windows bridge:** [`src/notepadpp_plugin.rs`](src/notepadpp_plugin.rs) covers a subset of the Unicode DLL ABI and primary-view Scintilla calls. Verified evidence includes four targeted DLL scenarios, one command from the unmodified URL Plugin 1.2.0.0 x64, and a synchronous lifecycle notification fixture. The GUI notification path, secondary view, and broad compatibility with third-party plugins are not fully verified.
+- **Notepad++ Windows bridge:** [`src/notepadpp_plugin.rs`](src/notepadpp_plugin.rs) covers a subset of the Unicode DLL ABI and Scintilla calls. Verified evidence includes targeted DLL commands, one command from the unmodified URL Plugin 1.2.0.0 x64, lifecycle notification fixtures, and synchronous reads from either active view. GUI split-view and broad third-party compatibility remain incomplete.
 
 ## Testing and performance
 
@@ -119,7 +119,7 @@ The [cross-platform build workflow](.github/workflows/build.yml) runs functional
 
 | Goal | Current evidence |
 | --- | --- |
-| Editor parity | **59 of 102** inventoried edit menu commands have passing Notepad++ v8.8.8 fixtures. See the [command inventory](docs/notepadpp-edit-command-inventory.md), [shortcut inventory](docs/notepadpp-shortcut-action-inventory.md), and [binary comparison details](docs/notepadpp-parity.md). |
+| Editor parity | **60 of 102** inventoried edit menu commands have passing Notepad++ v8.8.8 fixtures. See the [command inventory](docs/notepadpp-edit-command-inventory.md), [shortcut inventory](docs/notepadpp-shortcut-action-inventory.md), and [binary comparison details](docs/notepadpp-parity.md). |
 | Plugin ecosystem | Several Windows ABI fixtures and one unchanged third-party plugin command have passed. This is not complete plugin ecosystem compatibility. |
 | Native GUI coverage | Save and Replace All → Save have platform evidence; Linux and Windows also have verified two-tab saves, and Windows has a verified GUI notification fixture. The redesigned GUI is awaiting cross-platform native revalidation; printing and other coverage gaps are tracked by platform. |
 | Stability | All six hosted 30-minute samples have been verified: two each on Linux, Windows, and macOS. Longer-duration trends and regression thresholds are still open. |
