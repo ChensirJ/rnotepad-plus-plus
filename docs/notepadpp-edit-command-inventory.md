@@ -65,7 +65,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42064 | `SORTLINES_DECIMALCOMMA_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42065 | `SORTLINES_DECIMALDOT_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42066 | `SORTLINES_DECIMALDOT_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42067 | `PROPERCASE_FORCE` | Windows buffer, selection, undo and redo comparison wired; result pending |
+| 42067 | `PROPERCASE_FORCE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42068 | `PROPERCASE_BLEND` | Windows buffer, selection, undo and redo comparison wired; result pending |
 | 42069 | `SENTENCECASE_FORCE` | Windows buffer, selection, undo and redo comparison wired; result pending |
 | 42070 | `SENTENCECASE_BLEND` | Windows buffer, selection, undo and redo comparison wired; result pending |
