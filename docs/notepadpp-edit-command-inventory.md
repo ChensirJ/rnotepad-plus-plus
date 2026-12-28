@@ -15,14 +15,14 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42007 | `SELECTALL` | Unverified |
 | 42008 | `INS_TAB` | Unverified |
 | 42009 | `RMV_TAB` | Unverified |
-| 42010 | `DUP_LINE` | Windows comparison wired; result pending |
+| 42010 | `DUP_LINE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42011 | `TRANSPOSE_LINE` | Unverified |
 | 42012 | `SPLIT_LINES` | Unverified |
 | 42013 | `JOIN_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42014 | `LINE_UP` | Unverified |
 | 42015 | `LINE_DOWN` | Unverified |
 | 42016 | `UPPERCASE` | Windows comparison wired; result pending |
-| 42017 | `LOWERCASE` | Unverified |
+| 42017 | `LOWERCASE` | Windows comparison wired; result pending |
 | 42020 | `BEGINENDSELECT` | Unverified |
 | 42022 | `BLOCK_COMMENT` | Unverified |
 | 42023 | `STREAM_COMMENT` | Unverified |

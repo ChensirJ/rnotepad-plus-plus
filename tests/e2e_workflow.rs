@@ -35,12 +35,29 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     };
     assert_eq!(editor.uppercase_selections(&mut uppercase), 1);
     let edited = editor.active_document().text.as_bytes();
-    assert_eq!(
-        edited,
-        "\r\n  keep\r\n\tΑLPHA \t\n  BETA  \r\n\r\n \t\n\tlast".as_bytes()
-    );
+    let uppercase_fixture = "\r\n  keep\r\n\tΑLPHA \t\n  BETA  \r\n\r\n \t\n\tlast";
+    assert_eq!(edited, uppercase_fixture.as_bytes());
     if let Some(path) = &oracle {
         assert_eq!(fs::read(path.join("uppercase-edited.bin")).unwrap(), edited);
+    }
+    assert_eq!(editor.lowercase_selections(&mut uppercase), 1);
+    let lowered = editor.active_document().text.as_bytes();
+    assert_eq!(lowered, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("lowercase-edited.bin")).unwrap(),
+            lowered
+        );
+    }
+    editor.undo();
+    let lowered_undo = editor.active_document().text.as_bytes();
+    assert_eq!(lowered_undo, uppercase_fixture.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("lowercase-undone.bin")).unwrap(),
+            lowered_undo
+        );
+        println!("Notepad++ v8.8.8 Lowercase: edit and single undo bytes match");
     }
     editor.undo();
     let undone = editor.active_document().text.as_bytes();

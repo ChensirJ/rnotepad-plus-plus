@@ -145,7 +145,18 @@ def main():
                 ]:
                     send(view, 2160, anchor, caret)  # SCI_SETSEL
                     send(frame, 0x0111, command)  # WM_COMMAND
-                    (root / f"{name}-edited.bin").write_bytes(contents())
+                    edited = contents()
+                    (root / f"{name}-edited.bin").write_bytes(edited)
+                    if name == "uppercase":
+                        # Reuse the same mixed-EOL bytes with known uppercase text.
+                        send(view, 2160, anchor, caret)
+                        send(frame, 0x0111, 42017)  # IDM_EDIT_LOWERCASE
+                        (root / "lowercase-edited.bin").write_bytes(contents())
+                        send(view, 2176)
+                        lowered_undo = contents()
+                        (root / "lowercase-undone.bin").write_bytes(lowered_undo)
+                        if lowered_undo != edited:
+                            raise AssertionError("Notepad++ lowercase single undo did not restore uppercase fixture")
                     send(view, 2176)  # SCI_UNDO, exactly once
                     undone = contents()
                     (root / f"{name}-undone.bin").write_bytes(undone)
