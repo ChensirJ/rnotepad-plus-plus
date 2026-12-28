@@ -129,9 +129,11 @@ func find(_ element: AXUIElement, depth: Int, matches: (AXUIElement) -> Bool) ->
     }
     return nil
 }
+let systemWide = AXUIElementCreateSystemWide()
 func lookupControl(attempts: Int, matches: (AXUIElement) -> Bool) -> AXUIElement? {
     for _ in 0..<attempts {
         if let result = find(application, depth: 12, matches: matches) { return result }
+        if let result = find(systemWide, depth: 13, matches: matches) { return result }
         Thread.sleep(forTimeInterval: 0.1)
     }
     return nil
@@ -191,6 +193,7 @@ if mode == "print-pdf" {
         key(125) // Select the first PDF menu item, Save as PDF.
         key(36)
     }
+    Thread.sleep(forTimeInterval: 0.8)
     _ = waitForControl("Save As filename", matches: isFilename)
     key(5, flags: [.maskCommand, .maskShift])
     Thread.sleep(forTimeInterval: 0.3)
