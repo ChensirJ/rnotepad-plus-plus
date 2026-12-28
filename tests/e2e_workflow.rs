@@ -1242,6 +1242,18 @@ fn multiselect_undo_matches_notepadpp() {
 }
 
 #[test]
+fn multiselect_skip_matches_notepadpp() {
+    let mut cursors = CursorSet {
+        positions: vec![(0, 6), (7, 13), (32, 38)],
+    };
+    assert!(cursors.skip_additional_selection());
+    assert_eq!(cursors.ranges(), &[(0, 6), (7, 13)]);
+    assert!(cursors.skip_additional_selection());
+    assert_eq!(cursors.ranges(), &[(0, 6)]);
+    assert!(!cursors.skip_additional_selection());
+}
+
+#[test]
 fn select_all_occurrences_matches_case_sensitive_notepadpp_ranges() {
     let input = "\r\n  keep\r\n\tαlpha \t\r\n\tΑLPHA \t\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

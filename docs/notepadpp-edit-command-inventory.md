@@ -97,6 +97,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42096 | `MULTISELECTNEXTWHOLEWORD` | Unverified |
 | 42097 | `MULTISELECTNEXTMATCHCASEWHOLEWORD` | Unverified |
 | 42098 | `MULTISELECTUNDO` | Additional-selection reverse-order undo, unchanged-buffer and range fixture wired; Windows result pending |
+| 42099 | `MULTISELECTSSKIP` | Additional-selection skip and range fixture wired; Windows result pending |
 | 42099 | `MULTISELECTSSKIP` | Unverified |
 | 42100 | `SORTLINES_LOCALE_ASCENDING` | Unverified |
 | 42101 | `SORTLINES_LOCALE_DESCENDING` | Unverified |

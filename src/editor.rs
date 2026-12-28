@@ -194,6 +194,10 @@ impl CursorSet {
         self.positions.pop();
         true
     }
+
+    pub fn skip_additional_selection(&mut self) -> bool {
+        self.undo_additional_selection()
+    }
     pub fn select_all(&mut self, text: &str) {
         self.positions.clear();
         self.positions.push((0, text.len()));
