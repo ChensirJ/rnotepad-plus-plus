@@ -292,8 +292,13 @@ def main():
                 end = xml.index(">", start)
                 tag = xml[start:end]
                 if 'writeTechnologyEngine=' not in tag:
-                    tag += ' writeTechnologyEngine="0"'
-                xml = xml[:start] + tag + xml[end:]
+                    # Insert before the self-closing slash; appending after the
+                    # slash produces malformed XML (`/ writeTechnologyEngine=`).
+                    tag = tag.rstrip()
+                    if tag.endswith("/"):
+                        tag = tag[:-1].rstrip()
+                    tag += ' writeTechnologyEngine="0" />'
+                xml = xml[:start] + tag + xml[end + 1:]
             else:
                 xml = xml.replace(
                     "</NppGUI>",
@@ -1645,13 +1650,11 @@ def main():
                             # reads the text-radio check state directly.
                             user.SendMessageW(dialog, 0x0111, control_id, control)
                         def set_field(control_id, value):
+                            # WM_SETTEXT is a system message below WM_USER and is
+                            # marshaled by Windows, so pass a local buffer via the
+                            # GetDlgItemText/SetDlgItemText helpers.
                             control = user.GetDlgItem(dialog, control_id)
-                            encoded = (value + "\0").encode("utf-16-le")
-                            remote = remote_alloc(encoded)
-                            try:
-                                user.SendMessageW(control, 0x000C, 0, remote)  # WM_SETTEXT
-                            finally:
-                                remote_free(remote)
+                            user.SetDlgItemTextW(dialog, control_id, value)
                             user.SendMessageW(dialog, 0x0111, (2 << 16) | control_id, control)
                         def select_combo(control_id, index):
                             combo = user.GetDlgItem(dialog, control_id)
@@ -1677,6 +1680,17 @@ def main():
                                     set_field(control_id, value)
                             if leading is not None:
                                 select_combo(2039, leading)
+                        controls = []
+                        @callback
+                        def collect_control(child, _):
+                            kind = c.create_unicode_buffer(128)
+                            user.GetClassNameW(child, kind, len(kind))
+                            caption = c.create_unicode_buffer(256)
+                            user.GetWindowTextW(child, caption, len(caption))
+                            controls.append((user.GetDlgCtrlID(child), kind.value, caption.value))
+                            return True
+                        user.EnumChildWindows(dialog, collect_control, 0)
+                        print(f"Notepad++ 42034 controls={controls!r}", flush=True)
                         text_check = user.SendMessageW(user.GetDlgItem(dialog, 2023), 0x00F0, 0, 0)
                         fields = {}
                         for control_id in (2034, 2021, 2022, 2037):
