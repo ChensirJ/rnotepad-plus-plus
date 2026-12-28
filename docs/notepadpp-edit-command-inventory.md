@@ -43,16 +43,16 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42042 | `TRIMLINEHEAD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42043 | `TRIM_BOTH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42044 | `EOL2WS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42045 | `TRIMALL` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
-| 42046 | `TAB2SW` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
+| 42045 | `TRIMALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42046 | `TAB2SW` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42047 | `STREAM_UNCOMMENT` | Unverified |
 | 42048 | `COPY_BINARY` | Unverified |
 | 42049 | `CUT_BINARY` | Unverified |
 | 42050 | `PASTE_BINARY` | Unverified |
 | 42051 | `CHAR_PANEL` | Unverified |
 | 42052 | `CLIPBOARDHISTORY_PANEL` | Unverified |
-| 42053 | `SW2TAB_LEADING` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
-| 42054 | `SW2TAB_ALL` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
+| 42053 | `SW2TAB_LEADING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42054 | `SW2TAB_ALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42055 | `REMOVEEMPTYLINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42056 | `REMOVEEMPTYLINESWITHBLANK` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42057 | `BLANKLINEABOVECURRENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -61,8 +61,8 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42060 | `SORTLINES_LEXICOGRAPHIC_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42061 | `SORTLINES_INTEGER_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42062 | `SORTLINES_INTEGER_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42063 | `SORTLINES_DECIMALCOMMA_ASCENDING` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
-| 42064 | `SORTLINES_DECIMALCOMMA_DESCENDING` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
+| 42063 | `SORTLINES_DECIMALCOMMA_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42064 | `SORTLINES_DECIMALCOMMA_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42065 | `SORTLINES_DECIMALDOT_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42066 | `SORTLINES_DECIMALDOT_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42067 | `PROPERCASE_FORCE` | Windows buffer, selection, undo and redo comparison wired; result pending |

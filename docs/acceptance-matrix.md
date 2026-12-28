@@ -15,7 +15,7 @@ against the baseline. Include UTF-8, configured legacy encodings, LF/CRLF, and b
 
 | Status | Check | Evidence or gap |
 | --- | --- | --- |
-| Passed | 33 of 102 menu IDs have passing fixtures recorded | [Per-command inventory](notepadpp-edit-command-inventory.md) links to the [binary evidence matrix](notepadpp-parity.md#versioned-edit-command-comparison). Separately, the actual Scintilla Transpose Line action passed in [Windows job 161442421188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207220305/job/161442421188); legacy ID 42011 is a no-op, not an additional passed menu ID. |
+| Passed | 39 of 102 menu IDs have passing fixtures recorded | [Per-command inventory](notepadpp-edit-command-inventory.md) links to the [binary evidence matrix](notepadpp-parity.md#versioned-edit-command-comparison). Separately, the actual Scintilla Transpose Line action passed in [Windows job 161442421188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207220305/job/161442421188); legacy ID 42011 is a no-op, not an additional passed menu ID. |
 | Pending verification | Remaining command fixtures and boundary cases | Use the status in the inventory for each ID. Example: [Reverse Line Order](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52208131038). |
 | Pending verification | Shortcut and direct Scintilla dispatch | [Shortcut/action inventory](notepadpp-shortcut-action-inventory.md) lists 96 Scintilla actions and 83 default non-edit accelerator bindings. `SCI_DELETEBACK` has a pending edit, selection and undo comparison. |
 | Not implemented | Remaining executable parity coverage | The inventories do not cover all unbound non-edit menus or other Scintilla APIs. Most listed shortcut and direct-message paths still need executable fixtures. |
@@ -29,7 +29,7 @@ unchanged representative plugins. Record OS/architecture and unsupported entries
 | Status | Check | Evidence or gap |
 | --- | --- | --- |
 | Passed | Four Windows DLL fixtures | [Append](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197877871/job/161412658690), [selection read/replace](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52199656735/job/161418276689), [caret insertion](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201782326/job/161425028608), and [document reads](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207876901/job/161444532229) passed their respective binary assertions. |
-| Failed; rerun pending | Released third-party plugin fixture | The official host passed Encode URL and single undo. [Bridge diagnostics](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52213980299/job/161464188175) reached `SCI_GETTEXTRANGE` (2162) before timing out. The released DLL and the v8.8.8 host use pointer-sized range endpoints; the Rust bridge previously decoded 32-bit endpoints. Dual-host verification of the corrected layout is pending. |
+| Passed | Released third-party plugin fixture | [Windows job 161474197869](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52217105814/job/161474197869) ran Encode URL with the same hash-verified, unmodified URL Plugin 1.2.0.0 x64 DLL in both hosts. The edited and single-undo buffers matched byte for byte. This verifies one plugin command. |
 | Not implemented | Secondary Scintilla view and full notification dispatch | The [Windows bridge](../src/notepadpp_plugin.rs) supplies a null secondary view and implements only a subset of the host message/notification surface. |
 
 ## 3. Native GUI automation
