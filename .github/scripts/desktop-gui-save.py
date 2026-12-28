@@ -239,9 +239,12 @@ def windows_input(process, log, mode):
             raise RuntimeError(f"Native dialog {title!r} did not appear; foreground title: {last!r}")
 
         set_windows_clipboard(str(log.parent / "printed.pdf"))
-        click(*locator(b"RNP_GUI_PRINT"))
-        time.sleep(0.25)
-        click(*locator(b"RNP_GUI_PRINT"))
+        offset = log.stat().st_size
+        for _ in range(5):
+            click(*locator(b"RNP_GUI_PRINT"))
+            time.sleep(0.3)
+            if b"RNP_GUI_PRINT_CLICKED" in log.read_bytes()[offset:]:
+                break
         expect_action(process, log, b"RNP_GUI_PRINT_CLICKED", "Print click")
         dialog = wait_dialog("Print")
         controls = []
