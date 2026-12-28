@@ -84,9 +84,12 @@ jobs:
       - name: Print export regression
         run: cargo test --features gui --test print_workflow
       - name: Build release GUI
+        id: release_gui
+        if: ${{ !cancelled() }}
         run: cargo build --release --features gui --target ${{ matrix.target }}
       - name: Set up software OpenGL for Windows GUI tests
-        if: runner.os == 'Windows'
+        id: windows_gui_opengl
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' }}
         shell: pwsh
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'mesa3d-26.3.3.7z'
@@ -190,7 +193,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
       - name: Windows and macOS GUI mouse edit and menu save
-        if: runner.os != 'Linux'
+        if: ${{ !cancelled() && steps.release_gui.outcome == 'success' && (runner.os == 'macOS' || steps.windows_gui_opengl.outcome == 'success') }}
         shell: bash
         run: |
           binary="target/${TARGET}/release/rnotepad-plus-plus"
@@ -201,7 +204,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
       - name: Windows and macOS GUI mouse Replace all and Save
-        if: runner.os != 'Linux'
+        if: ${{ !cancelled() && steps.release_gui.outcome == 'success' && (runner.os == 'macOS' || steps.windows_gui_opengl.outcome == 'success') }}
         shell: bash
         run: |
           binary="target/${TARGET}/release/rnotepad-plus-plus"

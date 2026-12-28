@@ -199,7 +199,7 @@ def main():
                     print("Notepad++ v8.8.8: released URL Plugin encoded '  keep' as '%20%20keep'", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
-                        "released_url_plugin_matches_official_host", "--", "--exact", "--ignored", "--nocapture",
+                        "released_url_plugin_dual_host", "--", "--exact", "--ignored", "--nocapture",
                     ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
                             "RNP_RELEASED_URL_PLUGIN": str(dll)}, check=True, timeout=240)
                     return

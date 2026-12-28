@@ -4,7 +4,7 @@ use std::ffi::{c_char, c_void, CStr};
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
 #[ignore = "requires the released Windows DLL and Notepad++ output"]
-fn released_url_plugin_matches_official_host() {
+fn released_url_plugin_dual_host() {
     use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
     use std::{fs, path::PathBuf};
 
