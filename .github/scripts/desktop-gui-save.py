@@ -1,13 +1,15 @@
+import argparse
 import ctypes
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import time
 
 
-def windows_input(process):
+def windows_input(process, log, mode):
     from ctypes import wintypes
 
     user = ctypes.WinDLL("user32", use_last_error=True)
@@ -47,10 +49,10 @@ def windows_input(process):
         raise ctypes.WinError(ctypes.get_last_error())
     scale = user.GetDpiForWindow(window) / 96
 
-    def click(x, y):
+    def click(x, y, *, pixels=False):
         if user.GetForegroundWindow() != window:
             raise RuntimeError("Editor lost foreground focus")
-        point = wintypes.POINT(round(x * scale), round(y * scale))
+        point = wintypes.POINT(x, y) if pixels else wintypes.POINT(round(x * scale), round(y * scale))
         if not user.ClientToScreen(window, ctypes.byref(point)) or not user.SetCursorPos(point.x, point.y):
             raise ctypes.WinError(ctypes.get_last_error())
         user.mouse_event(2, 0, 0, 0, 0)
@@ -58,47 +60,90 @@ def windows_input(process):
         user.mouse_event(4, 0, 0, 0, 0)
         time.sleep(0.2)
 
+    def type_letters(keys):
+        for key in keys.upper():
+            user.keybd_event(ord(key), 0, 0, 0)
+            user.keybd_event(ord(key), 0, 2, 0)
+        time.sleep(0.2)
+
+    if mode != "save":
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError(f"Editor exited before reporting controls: {process.returncode}")
+            locators = re.findall(rb"^RNP_GUI_LOCATORS ((?:\d+ ){7}\d+)\r?$", log.read_bytes(), re.M)
+            if locators:
+                coordinates = list(map(int, locators[-1].split()))
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("Editor did not report Find, Replace, Replace all and Save coordinates")
+        find, replace, replace_all, save = (coordinates[i:i + 2] for i in range(0, 8, 2))
+        click(*find, pixels=True)
+        type_letters("needle")
+        click(*replace, pixels=True)
+        type_letters("patch")
+        click(*(replace if mode == "miss-replace" else replace_all), pixels=True)
+        click(*(find if mode == "miss-save" else save), pixels=True)
+        return
+
     click(180, 140)
     user.keybd_event(0x11, 0, 0, 0)  # Ctrl down
     user.keybd_event(0x41, 0, 0, 0)
     user.keybd_event(0x41, 0, 2, 0)
     user.keybd_event(0x11, 0, 2, 0)
-    for key in (0x41, 0x42, 0x43):
-        user.keybd_event(key, 0, 0, 0)
-        user.keybd_event(key, 0, 2, 0)
-    time.sleep(0.2)
+    type_letters("abc")
     click(99, 12)  # Save in the top panel
 
 
 def main():
-    binary = Path(sys.argv[1]).resolve(strict=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("mode", nargs="?", default="save",
+                        choices=("save", "replace-save", "miss-replace", "miss-save"))
+    args = parser.parse_args()
+    binary = args.binary.resolve(strict=True)
+    mode = args.mode
+    if mode != "save" and sys.platform != "win32":
+        parser.error("Replace all mouse automation requires Windows")
+    original, expected = b"Original text\n", b"abc"
+    if mode != "save":
+        original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
+        expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
     with tempfile.TemporaryDirectory(prefix="rnp-gui-") as directory:
         root = Path(directory)
         document = root / "document.txt"
-        document.write_bytes(b"Original text\n")
+        document.write_bytes(original)
         log = root / "gui.log"
+        env = {**os.environ, "HOME": directory, "USERPROFILE": directory}
+        if mode != "save":
+            env["RNP_GUI_TEST_LOCATORS"] = "1"
         with log.open("wb") as output, subprocess.Popen(
             [str(binary), "--gui", str(document)], stdout=output, stderr=output,
-            env={**os.environ, "HOME": directory, "USERPROFILE": directory},
+            env=env,
         ) as process:
             try:
                 if sys.platform == "win32":
-                    windows_input(process)
+                    windows_input(process, log, mode)
                 elif sys.platform == "darwin":
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
                                     str(process.pid)], check=True, timeout=90)
                 else:
                     raise RuntimeError(f"Unsupported desktop: {sys.platform}")
+                actual = document.read_bytes()
                 deadline = time.monotonic() + 5
                 while time.monotonic() < deadline:
                     if process.poll() is not None:
                         raise RuntimeError(f"Editor exited with status {process.returncode}")
                     actual = document.read_bytes()
-                    if actual == b"abc":
-                        print(f"{sys.platform} GUI: mouse-click Save produced the expected bytes")
-                        return
+                    if actual == expected:
+                        print(f"{sys.platform} GUI ({mode}): mouse-click Save produced the expected bytes")
+                        return 0
                     time.sleep(0.1)
-                raise AssertionError(f"Expected b'abc' on disk after clicking Save; got {actual!r}")
+                if mode.startswith("miss-") and actual == original:
+                    print(f"{sys.platform} GUI ({mode}): byte assertion failed; original bytes unchanged")
+                    return 42
+                raise AssertionError(f"Expected {expected!r} on disk in {mode}; got {actual!r}")
             except Exception:
                 print(log.read_text(errors="replace"), file=sys.stderr)
                 raise
@@ -108,4 +153,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

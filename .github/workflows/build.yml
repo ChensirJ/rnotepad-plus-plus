@@ -176,6 +176,24 @@ jobs:
           python3 .github/scripts/desktop-gui-save.py "$binary"
         env:
           TARGET: ${{ matrix.target }}
+      - name: Windows GUI mouse Replace all and Save
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          driver=(python3 .github/scripts/desktop-gui-save.py "$RNP_WINDOWS_GUI_TEST_BINARY")
+          "${driver[@]}" replace-save
+          for mode in miss-replace miss-save; do
+            if "${driver[@]}" "$mode"; then
+              echo "Unexpected byte match in $mode" >&2
+              exit 1
+            else
+              status=$?
+              if [[ "$status" != 42 ]]; then
+                echo "Expected byte mismatch in $mode, got exit $status" >&2
+                exit 1
+              fi
+            fi
+          done
       - name: Performance smoke benchmark
         shell: bash
         run: |
