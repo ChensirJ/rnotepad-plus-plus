@@ -3,6 +3,33 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn copy_unicode_selection_preserves_buffer_and_dirty_state() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let start = input.find("αlpha").unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    assert_eq!(editor.copy_selection(start, start), None);
+    let clipboard = editor.copy_selection(start + "αlp".len(), start).unwrap();
+    assert_eq!(clipboard, "αlp");
+    let document = editor.active_document();
+    assert_eq!(document.text.as_bytes(), input.as_bytes());
+    assert!(!document.dirty);
+    if let Some(path) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(path.join("copy-clipboard.bin")).unwrap(),
+            clipboard.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("copy-buffer.bin")).unwrap(),
+            document.text.as_bytes()
+        );
+        println!(
+            "Notepad++ v8.8.8 Copy: Unicode clipboard payload matches and buffer bytes unchanged"
+        );
+    }
+}
+
+#[test]
 fn cut_unicode_selection_compares_clipboard_edit_and_single_undo() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let start = input.find("αlpha").unwrap();

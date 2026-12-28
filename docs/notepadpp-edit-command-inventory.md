@@ -7,7 +7,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | ID | Upstream command (`IDM_EDIT_` suffix) | Official binary comparison |
 |---:|---|---|
 | 42001 | `CUT` | Windows clipboard, edit and undo comparison wired; result pending |
-| 42002 | `COPY` | Unverified |
+| 42002 | `COPY` | Windows Unicode clipboard and unchanged-buffer comparison wired; result pending |
 | 42003 | `UNDO` | Unverified |
 | 42004 | `REDO` | Unverified |
 | 42005 | `PASTE` | Unverified |

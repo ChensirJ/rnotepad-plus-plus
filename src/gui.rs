@@ -656,6 +656,7 @@ impl eframe::App for RNotepadApp {
                 let join = ui.button("Join Lines").clicked();
                 let transpose_line = ui.button("Transpose Line").clicked();
                 let cut = ui.button("Cut").clicked();
+                let copy = ui.button("Copy").clicked();
                 if trim_leading
                     || trim_trailing
                     || trim_both
@@ -664,6 +665,7 @@ impl eframe::App for RNotepadApp {
                     || join
                     || transpose_line
                     || cut
+                    || copy
                 {
                     let id = egui::Id::new(("document-editor", self.state.active));
                     let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
@@ -681,8 +683,13 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let count = if cut {
-                        if let Some(clipboard) = self.state.cut_selection(anchor, caret) {
+                    let count = if cut || copy {
+                        let clipboard = if cut {
+                            self.state.cut_selection(anchor, caret)
+                        } else {
+                            self.state.copy_selection(anchor, caret).map(str::to_owned)
+                        };
+                        if let Some(clipboard) = clipboard {
                             ctx.copy_text(clipboard);
                             1
                         } else {
@@ -706,11 +713,11 @@ impl eframe::App for RNotepadApp {
                         self.state
                             .trim_leading_whitespace_in_selection(anchor, caret)
                     };
-                    self.status = if cut {
-                        if count == 1 {
-                            "Cut selection"
-                        } else {
-                            "No selection"
+                    self.status = if cut || copy {
+                        match (count, cut) {
+                            (0, _) => "No selection",
+                            (_, true) => "Cut selection",
+                            (_, false) => "Copied selection",
                         }
                         .into()
                     } else if transpose_line {

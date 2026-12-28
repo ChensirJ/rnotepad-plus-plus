@@ -487,12 +487,18 @@ impl EditorState {
         ranges
     }
 
-    pub fn cut_selection(&mut self, anchor: usize, caret: usize) -> Option<String> {
+    pub fn copy_selection(&self, anchor: usize, caret: usize) -> Option<&str> {
         if anchor == caret {
             return None;
         }
+        self.active_document()
+            .text
+            .get(anchor.min(caret)..anchor.max(caret))
+    }
+
+    pub fn cut_selection(&mut self, anchor: usize, caret: usize) -> Option<String> {
+        let clipboard = self.copy_selection(anchor, caret)?.to_owned();
         let range = anchor.min(caret)..anchor.max(caret);
-        let clipboard = self.active_document().text.get(range.clone())?.to_owned();
         self.save_undo();
         let doc = self.active_document_mut();
         doc.text.replace_range(range, "");
