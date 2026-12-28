@@ -43,7 +43,8 @@ substitute for an OS input test.
 | Passed | Historical mouse Save fixtures | [Linux Xvfb](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52093878399) and [Windows](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201277397/job/161423398030) verified exact disk bytes in the named runs. These are not current-revision passes. |
 | Failed | Recent Save / Replace all positive fixtures | [Linux locator rerun](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206793753/job/161441068889): Replace all → Save left the original bytes on disk. [Windows Save](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207876901/job/161444532229) and [macOS Save](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205625185/job/161437338810) also left the file unchanged in those runs. |
 | Pending verification | Replace all → Save and both missed-click controls | [Linux](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206793753) stopped at the positive case; [Windows](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205625185) and [macOS](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205780051) have drivers, but no passing positive/negative set is recorded. |
-| Not implemented | Full native input suite | Add native flows for opening files and switching tabs, selection and undo/redo, dialogs, printing, and plugin UI. |
+| Pending verification | Linux native file open and tab switching | The independent `open-tabs` workflow step uses the native chooser to open two files, clicks both tabs, and compares each saved file and its untouched peer. |
+| Not implemented | Full native input suite | Add native flows for selection and undo/redo, printing, and plugin UI, and extend file-open and tab coverage to Windows and macOS. |
 
 ## 4. Performance and long-term stability
 

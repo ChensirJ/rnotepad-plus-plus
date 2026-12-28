@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save|replace-save|miss-replace|miss-replace-save) ;;
+    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -36,7 +36,14 @@ else
 fi
 cp "$test_dir/original.txt" "$test_dir/document.txt"
 
-"$binary" --gui "$test_dir/document.txt" > "$test_dir/gui.log" 2>&1 &
+launch=("$binary" --gui "$test_dir/document.txt")
+if [[ "$mode" == open-tabs ]]; then
+    export HOME="$test_dir"
+    # An isolated Xvfb session has no portal; rfd then uses its real Zenity chooser.
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$test_dir/no-portal"
+    launch=("$binary" --gui)
+fi
+"${launch[@]}" > "$test_dir/gui.log" 2>&1 &
 gui_pid=$!
 window=$(timeout 20s xdotool search --sync --onlyvisible --pid "$gui_pid" --name '^rnotepad\+\+$')
 # Xvfb has no window manager: focus directly rather than using EWMH activation.
@@ -83,6 +90,46 @@ expect_event() {
     echo "Expected GUI action was not observed: $event" >&2
     return 1
 }
+if [[ "$mode" == open-tabs ]]; then
+    printf 'First document\n' > "$test_dir/first.txt"
+    printf 'Second document\r\n' > "$test_dir/second.txt"
+    cp "$test_dir/first.txt" "$test_dir/first.original"
+    cp "$test_dir/second.txt" "$test_dir/second.original"
+    open=$(read_locator RNP_GUI_OPEN)
+    read -r open_x open_y <<< "$open"
+    for name in first second; do
+        click "$open_x" "$open_y"
+        dialog=$(timeout 20s xdotool search --sync --onlyvisible --name '^Open document$')
+        timeout 5s xdotool windowfocus --sync "$dialog"
+        xdotool key --clearmodifiers ctrl+l
+        xdotool type --clearmodifiers --delay 15 "$test_dir/$name.txt"
+        xdotool key --clearmodifiers Return
+        expect_event "RNP_GUI_ACTIVE $name.txt"
+        timeout 5s xdotool windowfocus --sync "$window"
+    done
+    for name in first second; do
+        tab=$(read_locator "RNP_GUI_TAB $name.txt")
+        read -r tab_x tab_y <<< "$tab"
+        click "$tab_x" "$tab_y"
+        active=$(read_locator RNP_GUI_ACTIVE)
+        [[ "$active" == "$name.txt" ]]
+        editor=$(read_locator RNP_GUI_EDITOR)
+        read -r editor_x editor_y <<< "$editor"
+        click "$editor_x" "$editor_y"
+        xdotool key --clearmodifiers ctrl+a
+        xdotool type --clearmodifiers --delay 20 "Edited $name tab"
+        click "$save_x" "$save_y"
+        printf 'Edited %s tab' "$name" > "$test_dir/$name.expected"
+        cmp "$test_dir/$name.expected" "$test_dir/$name.txt"
+        if [[ "$name" == first ]]; then
+            cmp "$test_dir/second.original" "$test_dir/second.txt"
+        else
+            cmp "$test_dir/first.expected" "$test_dir/first.txt"
+        fi
+        echo "Linux GUI (open-tabs): $name.txt active, saved bytes match, other file unchanged"
+    done
+    exit 0
+fi
 if [[ "$mode" == *replace* ]]; then
     click "$find_x" "$find_y"
     xdotool type --clearmodifiers --delay 20 needle

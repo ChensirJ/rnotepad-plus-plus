@@ -596,8 +596,16 @@ impl eframe::App for RNotepadApp {
                 if ui.button("New").clicked() {
                     self.state.new_document();
                 }
-                if ui.button("Open").clicked() {
-                    if let Some(path) = rfd::FileDialog::new().pick_file() {
+                let open = ui.button("Open");
+                if report_gui_test && cfg!(target_os = "linux") {
+                    let point = open.rect.center() * ctx.pixels_per_point();
+                    eprintln!("RNP_GUI_OPEN {:.0} {:.0}", point.x, point.y);
+                }
+                if open.clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .set_title("Open document")
+                        .pick_file()
+                    {
                         match self.state.open_document(path) {
                             Ok(()) => self.status = "Opened".into(),
                             Err(e) => self.status = e.to_string(),
@@ -1021,6 +1029,8 @@ impl eframe::App for RNotepadApp {
             });
         }
         egui::CentralPanel::default().show(ctx, |ui| {
+            let report_tabs =
+                cfg!(target_os = "linux") && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
             ui.horizontal(|ui| {
                 for (i, doc) in self.state.documents.iter().enumerate() {
                     let label = if doc.dirty {
@@ -1028,11 +1038,19 @@ impl eframe::App for RNotepadApp {
                     } else {
                         doc.title.clone()
                     };
-                    if ui.selectable_label(i == self.state.active, label).clicked() {
+                    let tab = ui.selectable_label(i == self.state.active, label);
+                    if report_tabs {
+                        let point = tab.rect.center() * ctx.pixels_per_point();
+                        eprintln!("RNP_GUI_TAB {} {:.0} {:.0}", doc.title, point.x, point.y);
+                    }
+                    if tab.clicked() {
                         self.state.active = i;
                     }
                 }
             });
+            if report_tabs {
+                eprintln!("RNP_GUI_ACTIVE {}", self.state.active_document().title);
+            }
             ui.horizontal(|ui| {
                 ui.label("Code folds:");
                 let ranges = self.state.foldable_line_ranges();
