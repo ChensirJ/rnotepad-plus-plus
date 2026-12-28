@@ -304,6 +304,11 @@ def windows_input(process, log, mode):
             time.sleep(0.4)
             press(ord("A"), 0x11)
             type_unicode(HISTORY_PASTE.decode())
+        if log.stat().st_size == offset:
+            subprocess.run([
+                "powershell", "-NoProfile", "-Command",
+                "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v')",
+            ], check=True)
         expect_action(process, log, f"RNP_GUI_EDITED_BYTES {len(HISTORY_PASTE)}".encode(),
                       "editor input after native Unicode paste", offset=offset)
         previous = HISTORY_ORIGINAL
