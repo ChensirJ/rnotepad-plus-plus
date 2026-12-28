@@ -35,12 +35,16 @@ for _ in 0..<20 {
 }
 
 func click(_ x: CGFloat, _ y: CGFloat) {
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
-        fail("Editor is not the foreground application")
-    }
     let point = CGPoint(x: bounds.minX + x, y: bounds.minY + y)
     guard bounds.contains(point) else {
         fail("Click \(point) falls outside the editor window \(bounds)")
+    }
+    clickScreen(point)
+}
+
+func clickScreen(_ point: CGPoint) {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+        fail("Editor is not the foreground application")
     }
     for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
@@ -112,47 +116,47 @@ func paste(_ text: String) {
     key(9, flags: .maskCommand) // Cmd+V
 }
 
+let application = AXUIElementCreateApplication(pid)
+func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var result: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success ? result : nil
+}
+func find(_ element: AXUIElement, depth: Int, matches: (AXUIElement) -> Bool) -> AXUIElement? {
+    if matches(element) { return element }
+    guard depth > 0 else { return nil }
+    for child in attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+        if let result = find(child, depth: depth - 1, matches: matches) { return result }
+    }
+    return nil
+}
+func lookupControl(attempts: Int, matches: (AXUIElement) -> Bool) -> AXUIElement? {
+    for _ in 0..<attempts {
+        if let result = find(application, depth: 12, matches: matches) { return result }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    return nil
+}
+func waitForControl(_ description: String, matches: (AXUIElement) -> Bool) -> AXUIElement {
+    if let control = lookupControl(attempts: 100, matches: matches) { return control }
+    var controls: [String] = []
+    _ = find(application, depth: 10) { element in
+        let role = attribute(element, kAXRoleAttribute) as? String ?? ""
+        if [kAXWindowRole, kAXSheetRole, kAXMenuItemRole, kAXButtonRole, kAXTextFieldRole].contains(role) {
+            let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute]
+                .compactMap { attribute(element, $0) as? String }
+            controls.append("\(role): \(labels.joined(separator: " / "))")
+        }
+        return controls.count >= 50
+    }
+    fail("Native dialog control not found: \(description); visible controls: \(controls.joined(separator: "; "))")
+}
+func named(_ element: AXUIElement, _ title: String) -> Bool {
+    [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].contains {
+        attribute(element, $0) as? String == title
+    }
+}
 if mode == "print-pdf" {
     guard AXIsProcessTrusted() else { fail("macOS print dialog automation requires Accessibility access") }
-    let application = AXUIElementCreateApplication(pid)
-    func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var result: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success ? result : nil
-    }
-    func find(_ element: AXUIElement, depth: Int, matches: (AXUIElement) -> Bool) -> AXUIElement? {
-        if matches(element) { return element }
-        guard depth > 0 else { return nil }
-        for child in attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
-            if let result = find(child, depth: depth - 1, matches: matches) { return result }
-        }
-        return nil
-    }
-    func lookupControl(attempts: Int, matches: (AXUIElement) -> Bool) -> AXUIElement? {
-        for _ in 0..<attempts {
-            if let result = find(application, depth: 12, matches: matches) { return result }
-            Thread.sleep(forTimeInterval: 0.1)
-        }
-        return nil
-    }
-    func waitForControl(_ description: String, matches: (AXUIElement) -> Bool) -> AXUIElement {
-        if let control = lookupControl(attempts: 100, matches: matches) { return control }
-        var controls: [String] = []
-        _ = find(application, depth: 10) { element in
-            let role = attribute(element, kAXRoleAttribute) as? String ?? ""
-            if [kAXWindowRole, kAXSheetRole, kAXMenuItemRole, kAXButtonRole, kAXTextFieldRole].contains(role) {
-                let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute]
-                    .compactMap { attribute(element, $0) as? String }
-                controls.append("\(role): \(labels.joined(separator: " / "))")
-            }
-            return controls.count >= 50
-        }
-        fail("Native print control not found: \(description); visible controls: \(controls.joined(separator: "; "))")
-    }
-    func named(_ element: AXUIElement, _ title: String) -> Bool {
-        [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].contains {
-            attribute(element, $0) as? String == title
-        }
-    }
     func activate(_ element: AXUIElement, _ title: String) {
         guard AXUIElementPerformAction(element, kAXPressAction as CFString) == .success else {
             fail("Could not activate native control \(title)")
@@ -196,6 +200,7 @@ if mode == "print-pdf" {
     activate(save, "Save")
     print("darwin GUI (print-pdf): confirmed native PDF output")
 } else if mode == "open-tabs" {
+    guard AXIsProcessTrusted() else { fail("macOS file chooser locators require Accessibility access") }
     guard points.count == 8 else { fail("Expected Save coordinates for open-tabs") }
     let directory = log.deletingLastPathComponent()
     let names = ["first.txt", "second.txt"]
@@ -207,17 +212,40 @@ if mode == "print-pdf" {
         let offset = logSize()
         clickLocator("RNP_GUI_OPEN")
         guard observed("RNP_GUI_OPEN_CLICKED", after: offset) else { fail("Open click was not observed") }
-        Thread.sleep(forTimeInterval: 0.8)
+        _ = waitForControl("Open button in file chooser") {
+            attribute($0, kAXRoleAttribute) as? String == kAXButtonRole && named($0, "Open")
+        }
         key(5, flags: [.maskCommand, .maskShift]) // Cmd+Shift+G: Go to Folder in NSOpenPanel.
         Thread.sleep(forTimeInterval: 0.3)
-        paste(files[i].path)
+        key(0, flags: .maskCommand) // Replace any previous Go to Folder path.
+        paste(directory.resolvingSymlinksInPath().path)
         Thread.sleep(forTimeInterval: 0.4)
-        key(36) // Confirm the path completion.
-        let active = "RNP_GUI_ACTIVE \(names[i])"
-        if !observed(active, after: offset, attempts: 8) {
-            key(36) // Open the selected file if Go to Folder only selected it.
-            guard observed(active, after: offset) else { fail("Native chooser did not open \(names[i])") }
+        key(36) // Navigate to the directory, then select the file explicitly.
+        let entry = waitForControl("file entry \(names[i])") {
+            attribute($0, kAXRoleAttribute) as? String == kAXStaticTextRole && named($0, names[i])
         }
+        func geometry(_ element: AXUIElement, _ name: String, _ type: AXValueType, _ output: UnsafeMutableRawPointer) {
+            guard let raw = attribute(element, name), CFGetTypeID(raw) == AXValueGetTypeID(),
+                  AXValueGetValue(raw as! AXValue, type, output) else {
+                fail("Missing \(name) for a native file chooser control")
+            }
+        }
+        func clickNative(_ element: AXUIElement) {
+            var origin = CGPoint.zero
+            var size = CGSize.zero
+            geometry(element, kAXPositionAttribute, .cgPoint, &origin)
+            geometry(element, kAXSizeAttribute, .cgSize, &size)
+            guard size.width > 0, size.height > 0 else { fail("Native file chooser control is not visible") }
+            clickScreen(CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2))
+        }
+        clickNative(entry)
+        let open = waitForControl("enabled Open button") {
+            attribute($0, kAXRoleAttribute) as? String == kAXButtonRole && named($0, "Open") &&
+                attribute($0, kAXEnabledAttribute) as? Bool == true
+        }
+        clickNative(open)
+        let active = "RNP_GUI_ACTIVE \(names[i])"
+        guard observed(active, after: offset) else { fail("Native chooser did not open \(names[i])") }
         print("darwin GUI (open-tabs): native chooser opened \(names[i])")
     }
     for i in files.indices {
@@ -229,6 +257,11 @@ if mode == "print-pdf" {
         key(0, flags: .maskCommand) // Cmd+A
         paste(edits[i])
         guard observed("RNP_GUI_EDITED_BYTES \(edits[i].utf8.count)", after: offset) else { fail("Input not observed in \(names[i])") }
+        for peer in files.indices {
+            guard try Data(contentsOf: files[peer]) == disk[peer] else {
+                fail("\(names[peer]) changed before clicking Save for \(names[i])")
+            }
+        }
         offset = logSize()
         clickControl(6) // Save
         guard observed("RNP_GUI_SAVED", after: offset) else { fail("Save action not observed for \(names[i])") }
