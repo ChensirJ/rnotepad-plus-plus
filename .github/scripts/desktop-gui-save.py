@@ -343,11 +343,9 @@ def windows_input(process, log, mode):
         click(*editor_point)
         time.sleep(0.25)
         offset = log.stat().st_size
-        press(ord("A"), 0x11)
-        press(ord("V"), 0x11)
         # Software-rendered runners can deliver the click after the first
         # keyboard event; retry the complete focus/select/paste sequence.
-        for _ in range(3):
+        for _ in range(4):
             if log.stat().st_size != offset:
                 break
             click(*locator(b"RNP_GUI_EDITOR"))
@@ -356,11 +354,11 @@ def windows_input(process, log, mode):
             press(ord("V"), 0x11)
             if log.stat().st_size == offset:
                 press(0x2D, 0x10)  # Shift+Insert is the Windows paste equivalent.
-        if log.stat().st_size == offset:
-            click(*editor_point)
-            time.sleep(0.4)
-            press(ord("A"), 0x11)
-            type_unicode(HISTORY_PASTE.decode())
+            if log.stat().st_size == offset:
+                click(*editor_point)
+                time.sleep(0.3)
+                press(ord("A"), 0x11)
+                type_unicode(HISTORY_PASTE.decode())
         if log.stat().st_size == offset:
             client_point = wintypes.POINT(*editor_point)
             user.ClientToScreen(window, ctypes.byref(client_point))
