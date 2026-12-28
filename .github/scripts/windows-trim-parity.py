@@ -234,7 +234,8 @@ def main():
                         "cargo", "test", "--test", "native_plugin_workflow",
                         "released_url_plugin_dual_host", "--", "--exact", "--ignored", "--nocapture",
                     ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
-                            "RNP_RELEASED_URL_PLUGIN": str(dll)}, check=True, timeout=240)
+                            "RNP_RELEASED_URL_PLUGIN": str(dll),
+                            "RNP_NOTEPADPP_PLUGIN_TRACE": "1"}, check=True, timeout=240)
                     return
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))

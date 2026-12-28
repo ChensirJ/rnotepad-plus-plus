@@ -228,7 +228,14 @@ pub unsafe fn run_command(
     if text.get(selection.clone()).is_none() {
         return Err("Invalid UTF-8 selection range".into());
     }
+    let trace = |phase| {
+        if std::env::var_os("RNP_NOTEPADPP_PLUGIN_TRACE").is_some() {
+            eprintln!("Notepad++ plugin bridge: {phase}");
+        }
+    };
+    trace("loading DLL");
     let library = libloading::Library::new(path.as_ref()).map_err(|err| err.to_string())?;
+    trace("DLL loaded");
     let set_info = library
         .get::<unsafe extern "C" fn(NppData)>(b"setInfo\0")
         .map_err(|err| err.to_string())?;
@@ -243,12 +250,14 @@ pub unsafe fn run_command(
     }
     let window = create_message_window(editor_window)?;
     let host = create_message_window(host_window)?;
+    trace("calling setInfo");
     set_info(NppData {
         main: host.0,
         primary: window.0,
         secondary: ptr::null_mut(),
     });
     let mut count = 0;
+    trace("reading command table");
     let items = get_commands(&mut count);
     if items.is_null() || !(1..=4096).contains(&count) {
         return Err("Invalid Notepad++ command table".into());
@@ -269,7 +278,9 @@ pub unsafe fn run_command(
             selection,
         })
     });
+    trace("invoking command");
     command();
+    trace("command returned");
     let document = DOCUMENT
         .with(|slot| slot.borrow_mut().take())
         .ok_or("Plugin document missing")?;
