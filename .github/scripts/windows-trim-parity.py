@@ -417,6 +417,18 @@ def main():
                     if undone != fixture:
                         raise AssertionError("Notepad++ URL Plugin undo did not restore the original bytes")
                     (root / "url-plugin-undone.bin").write_bytes(undone)
+                    decode = find_command(url_menu, "Decode URL")
+                    if decode is None:
+                        raise RuntimeError("Notepad++ URL Plugin Decode URL command was not registered")
+                    send(view, 2160, start, start + len(b"  keep"))
+                    send(view, 2170, 0, b"%20%20keep")
+                    send(view, 2160, start, start + len(b"%20%20keep"))
+                    send(frame, 0x0111, decode)
+                    decoded = contents()
+                    if decoded != fixture:
+                        raise AssertionError(f"Notepad++ URL Plugin Decode URL produced {decoded!r}")
+                    (root / "url-plugin-decoded.bin").write_bytes(decoded)
+                    print("Notepad++ v8.8.8: released URL Plugin Encode URL and Decode URL byte fixtures passed", flush=True)
                     print("Notepad++ v8.8.8: released URL Plugin encoded '  keep' as '%20%20keep'", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
