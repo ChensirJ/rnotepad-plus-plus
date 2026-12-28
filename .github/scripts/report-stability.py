@@ -28,6 +28,17 @@ def validate_report(result, seconds):
             raise ValueError(f"Invalid latency bounds for {operation}")
 
 
+def validate_budgets(result, max_replace_p95_ms=None, max_peak_memory_mb=None):
+    if max_replace_p95_ms is not None:
+        actual = result["latency"]["replace_all"]["p95_upper_ns"] / 1_000_000
+        if actual > max_replace_p95_ms:
+            raise ValueError(f"replace_all p95 {actual:.4f} ms exceeds budget {max_replace_p95_ms:.4f} ms")
+    if max_peak_memory_mb is not None:
+        actual = result["peak_rss_bytes"] / (1024 * 1024)
+        if actual > max_peak_memory_mb:
+            raise ValueError(f"peak memory {actual:.2f} MiB exceeds budget {max_peak_memory_mb:.2f} MiB")
+
+
 def report_summary(result, name):
     lines = [
         f"### Stability sample: {name}",
@@ -52,6 +63,8 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("seconds", type=int)
     parser.add_argument("report", type=Path)
+    parser.add_argument("--max-replace-p95-ms", type=float)
+    parser.add_argument("--max-peak-memory-mb", type=float)
     args = parser.parse_args()
     if args.seconds < 1:
         parser.error("seconds must be positive")
@@ -93,6 +106,7 @@ def main():
         rustc=subprocess.check_output(["rustc", "--version"], text=True).strip(),
     )
     validate_report(result, args.seconds)
+    validate_budgets(result, args.max_replace_p95_ms, args.max_peak_memory_mb)
     args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(summary).open("a", encoding="utf-8") as output:

@@ -22,10 +22,10 @@ jobs:
       - name: Build soak binary
         run: cargo build --locked --release --example stability_soak
       - name: Check editor consistency for ten minutes
-        run: python3 .github/scripts/report-stability.py target/release/examples/stability_soak${{ matrix.executable_suffix }} 600 stability/report.json
+        run: python3 .github/scripts/report-stability.py target/release/examples/stability_soak${{ matrix.executable_suffix }} 600 stability/report.json --max-replace-p95-ms 10 --max-peak-memory-mb 64
       - name: Collect a second independent Windows sample
         if: runner.os == 'Windows'
-        run: python3 .github/scripts/report-stability.py target/release/examples/stability_soak.exe 600 stability/report-2.json
+        run: python3 .github/scripts/report-stability.py target/release/examples/stability_soak.exe 600 stability/report-2.json --max-replace-p95-ms 10 --max-peak-memory-mb 64
       - name: Retain results per run and platform
         if: always()
         uses: actions/upload-artifact@v4
@@ -51,7 +51,7 @@ jobs:
       - name: Build extended soak binary
         run: cargo build --locked --release --example stability_soak
       - name: Check editor consistency for thirty minutes
-        run: python3 .github/scripts/report-stability.py target/release/examples/stability_soak${{ matrix.executable_suffix }} 1800 stability/extended/report-${{ matrix.sample }}.json
+        run: python3 .github/scripts/report-stability.py target/release/examples/stability_soak${{ matrix.executable_suffix }} 1800 stability/extended/report-${{ matrix.sample }}.json --max-replace-p95-ms 10 --max-peak-memory-mb 64
       - name: Retain the independent sample and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
