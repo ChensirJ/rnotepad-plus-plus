@@ -139,6 +139,20 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           binary="$PWD/target/${TARGET}/release/rnotepad-plus-plus"
           driver=(xvfb-run -a -s '-screen 0 1280x800x24 -dpi 96' bash .github/scripts/linux-gui-save.sh)
+          "${driver[@]}" "$binary" replace-save
+          for mode in miss-replace miss-replace-save; do
+            if "${driver[@]}" "$binary" "$mode"; then
+              echo "Unexpected byte match in $mode" >&2
+              exit 1
+            else
+              status=$?
+              if [[ "$status" != 42 ]]; then
+                echo "Expected a byte mismatch in $mode, got driver exit $status" >&2
+                exit 1
+              fi
+              echo "Linux GUI ($mode): missing click correctly failed byte comparison"
+            fi
+          done
           "${driver[@]}" "$binary"
           if "${driver[@]}" "$binary" miss-save; then
             echo 'The unsaved document unexpectedly passed byte comparison' >&2
@@ -150,18 +164,6 @@ jobs:
               exit 1
             fi
             echo 'Linux GUI: missing Save click correctly failed byte comparison'
-          fi
-          "${driver[@]}" "$binary" replace-save
-          if "${driver[@]}" "$binary" miss-replace; then
-            echo 'Missing Replace all unexpectedly passed byte comparison' >&2
-            exit 1
-          else
-            status=$?
-            if [[ "$status" != 42 ]]; then
-              echo "Expected a byte mismatch after missing Replace all, got driver exit $status" >&2
-              exit 1
-            fi
-            echo 'Linux GUI: missing Replace all correctly failed byte comparison'
           fi
         env:
           TARGET: ${{ matrix.target }}

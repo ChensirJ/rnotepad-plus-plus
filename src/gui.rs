@@ -1190,6 +1190,12 @@ impl eframe::App for RNotepadApp {
                 .desired_rows(40)
                 .layouter(&mut layouter)
                 .show(ui);
+                if cfg!(target_os = "linux") && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
+                {
+                    let point =
+                        (output.response.rect.min + egui::vec2(20.0, 8.0)) * ctx.pixels_per_point();
+                    eprintln!("RNP_GUI_EDITOR {:.0} {:.0}", point.x, point.y);
+                }
                 changed = output.response.changed();
                 if let Some(range) = output.cursor_range.filter(|_| folded.is_empty()) {
                     let byte = |index| {

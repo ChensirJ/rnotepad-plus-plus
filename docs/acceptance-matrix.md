@@ -10,7 +10,7 @@ This matrix tracks the Notepad++-style workflows currently covered by the Rust i
 | Editing | Uppercase, lowercase and toggle case selections | `src/editor.rs`, editor tests | Covered |
 | Search | Find next, find all, replace next and replace all | `src/gui.rs`, `src/editor.rs` | Covered |
 | Search E2E | Multi-match find and replace-all workflow | `tests/search_replace_workflow.rs` | Covered |
-| Search GUI (Linux) | Mouse-focus Find and Replace, click Replace all and Save, verify all three replacements and exact UTF-8/CRLF disk bytes | `.github/scripts/linux-gui-save.sh`; missed Replace all must fail byte comparison with exit 42 and leave the original unchanged | Xvfb CI result pending |
+| Search GUI (Linux) | Mouse-focus Find and Replace, click Replace all and Save, verify all three replacements and exact UTF-8/CRLF disk bytes | `.github/scripts/linux-gui-save.sh`; missing either button must fail byte comparison with exit 42 and leave the original unchanged | [Prior CI](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205499633) stopped at the preceding Save smoke; locator-based rerun pending |
 | Search GUI (Windows) | Mouse-focus Find and Replace, click Replace all and Save, verify exact UTF-8/CRLF disk bytes | `.github/scripts/desktop-gui-save.py`; missing either button must fail byte comparison with exit 42 and leave the original unchanged | Windows CI result pending |
 | Search GUI (macOS) | Quartz mouse clicks for Find, Replace, Replace all and Save, verify exact UTF-8/CRLF disk bytes | `.github/scripts/macos-gui-save.swift` with the shared desktop byte assertions and both missed-click controls | macOS CI result pending |
 | Files | UTF-8, Windows-1252, LF/CRLF and binary detection | editor and encoding tests | Covered |
