@@ -174,15 +174,25 @@ if mode == "print-pdf" {
     let pdf = waitForControl("PDF") { named($0, "PDF") }
     print("darwin GUI (print-pdf): native print panel appeared")
     activate(pdf, "PDF")
+    func isSaveAsPDF(_ element: AXUIElement) -> Bool {
+        guard let role = attribute(element, kAXRoleAttribute) as? String,
+              [kAXMenuItemRole, kAXButtonRole, kAXMenuButtonRole].contains(role) else { return false }
+        return [kAXTitleAttribute, kAXDescriptionAttribute].contains { key in
+            (attribute(element, key) as? String)?.hasPrefix("Save as PDF") == true
+        }
+    }
     // The PDF control on current AppKit can run its default Save as PDF action
     // directly or expose that action as a menu item, depending on system version.
-    if let next = lookupControl(attempts: 15, matches: { element in
-        named(element, "Save as PDF") || isFilename(element)
+    if let next = lookupControl(attempts: 25, matches: { element in
+        isSaveAsPDF(element) || isFilename(element)
     }) {
         if !isFilename(next) { activate(next, "Save as PDF") }
     } else {
         key(125) // Select the first PDF menu item, Save as PDF.
         key(36)
+    }
+    if lookupControl(attempts: 20, matches: isSaveAsPDF) != nil {
+        if let item = lookupControl(attempts: 2, matches: isSaveAsPDF) { activate(item, "Save as PDF") }
     }
     _ = waitForControl("Save As filename", matches: isFilename)
     key(5, flags: [.maskCommand, .maskShift])
@@ -221,16 +231,29 @@ if mode == "print-pdf" {
                 (attribute($0, kAXIdentifierAttribute) as? String == "PathTextField" ||
                  attribute($0, kAXPlaceholderValueAttribute) as? String == "Go to the folder:")
         }
-        _ = pathField
-        Thread.sleep(forTimeInterval: 0.2)
-        key(0, flags: .maskCommand) // Replace any previous Go to Folder path.
-        paste(directory.resolvingSymlinksInPath().appendingPathComponent(names[i]).path)
-        Thread.sleep(forTimeInterval: 0.5)
-        key(36) // Resolve the full file path and select it in the open panel.
+        let fullPath = directory.resolvingSymlinksInPath().appendingPathComponent(names[i]).path
+        if AXUIElementSetAttributeValue(pathField, kAXValueAttribute as CFString, fullPath as CFString) != .success {
+            fail("Could not set Go to Folder path")
+        }
+        Thread.sleep(forTimeInterval: 0.3)
+        if let go = lookupControl(attempts: 8, matches: { element in
+            attribute(element, kAXRoleAttribute) as? String == kAXButtonRole && named(element, "Go")
+        }) {
+            guard AXUIElementPerformAction(go, kAXPressAction as CFString) == .success else {
+                fail("Could not activate Go in Go to Folder")
+            }
+        } else {
+            key(36)
+        }
+        Thread.sleep(forTimeInterval: 0.4)
         let open = waitForControl("enabled Open button") {
             attribute($0, kAXRoleAttribute) as? String == kAXButtonRole && named($0, "Open") &&
                 attribute($0, kAXEnabledAttribute) as? Bool == true
         }
+        let entry = waitForControl("file entry \(names[i])") {
+            attribute($0, kAXRoleAttribute) as? String == kAXStaticTextRole && named($0, names[i])
+        }
+        _ = entry
         guard AXUIElementPerformAction(open, kAXPressAction as CFString) == .success else {
             fail("Could not activate the Open button")
         }
