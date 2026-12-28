@@ -4,19 +4,45 @@ use std::fs;
 
 #[test]
 fn tabs_to_spaces_compares_expanded_selection_buffer_undo_and_redo() {
+    assert_tab_conversion(
+        "tabs-spaces",
+        "lpha",
+        "\tαlpha \t",
+        "    αlpha   ",
+        EditorState::tabs_to_spaces,
+    );
+}
+
+#[test]
+fn spaces_to_tabs_compares_expanded_selection_buffer_undo_and_redo() {
+    assert_tab_conversion(
+        "spaces-tabs",
+        "beta",
+        "  beta  ",
+        "  beta\t",
+        EditorState::spaces_to_tabs,
+    );
+}
+
+fn assert_tab_conversion(
+    stem: &str,
+    marker: &str,
+    original_line: &str,
+    converted_line: &str,
+    convert: impl FnOnce(&mut EditorState, usize, usize, usize) -> Option<(usize, usize)>,
+) {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
-    let expanded = "    αlpha   ";
-    let expected = input.replacen("\tαlpha \t", expanded, 1);
+    let expected = input.replacen(original_line, converted_line, 1);
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
-    let start = input.find("lpha").unwrap();
-    let line_start = input.find("\tα").unwrap();
-    let selection = editor.tabs_to_spaces(start + 3, start + 1, 4).unwrap();
-    assert_eq!(selection, (line_start, line_start + expanded.len()));
+    let start = input.find(marker).unwrap();
+    let line_start = input.find(original_line).unwrap();
+    let selection = convert(&mut editor, start + 3, start + 1, 4).unwrap();
+    assert_eq!(selection, (line_start, line_start + converted_line.len()));
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
         assert_eq!(
-            fs::read_to_string(path.join("tabs-spaces-selection.txt")).unwrap(),
+            fs::read_to_string(path.join(format!("{stem}-selection.txt"))).unwrap(),
             format!("{} {}\n", selection.0, selection.1)
         );
     }
@@ -33,13 +59,13 @@ fn tabs_to_spaces_compares_expanded_selection_buffer_undo_and_redo() {
         assert_eq!(editor.active_document().text, bytes);
         if let Some(path) = &oracle {
             assert_eq!(
-                fs::read(path.join(format!("tabs-spaces-{stage}.bin"))).unwrap(),
+                fs::read(path.join(format!("{stem}-{stage}.bin"))).unwrap(),
                 bytes.as_bytes()
             );
         }
     }
     if oracle.is_some() {
-        println!("Notepad++ v8.8.8 42046: buffer, expanded selection, undo and redo bytes match");
+        println!("Notepad++ v8.8.8 {stem}: buffer, expanded selection, undo and redo bytes match");
     }
 }
 

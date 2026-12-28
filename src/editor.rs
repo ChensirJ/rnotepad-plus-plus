@@ -1100,6 +1100,26 @@ impl EditorState {
         caret: usize,
         width: usize,
     ) -> Option<(usize, usize)> {
+        self.convert_tab_stops(anchor, caret, width, false)
+    }
+
+    /// Compress spaces at fixed tab stops, including runs after non-whitespace.
+    pub fn spaces_to_tabs(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        width: usize,
+    ) -> Option<(usize, usize)> {
+        self.convert_tab_stops(anchor, caret, width, true)
+    }
+
+    fn convert_tab_stops(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        width: usize,
+        compress: bool,
+    ) -> Option<(usize, usize)> {
         let text = &self.active_document().text;
         let (lower, upper) = (anchor.min(caret), anchor.max(caret));
         text.get(lower..upper)?;
@@ -1121,41 +1141,64 @@ impl EditorState {
             (line_start(lower), end)
         };
         let selected = &text[start..end];
-        if !selected.contains('\t') {
-            return Some((anchor, caret));
-        }
-        let mut expanded = String::with_capacity(selected.len());
+        let mut converted = String::with_capacity(selected.len());
         let mut column = 0;
         let mut new_caret = 0;
-        for (offset, ch) in selected.char_indices() {
-            if offset + start == caret {
-                new_caret = expanded.len();
+        let mut chars = selected.char_indices().peekable();
+        while let Some((offset, ch)) = chars.next() {
+            if offset + start <= caret {
+                new_caret = converted.len();
             }
             match ch {
+                ' ' if compress => {
+                    let to_stop = width - column % width;
+                    let mut spaces = 1;
+                    while spaces < to_stop && chars.next_if(|&(_, ch)| ch == ' ').is_some() {
+                        spaces += 1;
+                    }
+                    let reaches_stop = spaces == to_stop;
+                    let next_is_space_or_tab = matches!(chars.peek(), Some((_, ' ' | '\t')));
+                    let absorbs_tab =
+                        !reaches_stop && chars.next_if(|&(_, ch)| ch == '\t').is_some();
+                    if absorbs_tab || (reaches_stop && (spaces > 1 || next_is_space_or_tab)) {
+                        converted.push('\t');
+                        column += to_stop;
+                    } else {
+                        converted.extend(std::iter::repeat_n(' ', spaces));
+                        column += spaces;
+                    }
+                }
                 '\t' => {
                     let spaces = width - column % width;
-                    expanded.extend(std::iter::repeat_n(' ', spaces));
+                    if compress {
+                        converted.push('\t');
+                    } else {
+                        converted.extend(std::iter::repeat_n(' ', spaces));
+                    }
                     column += spaces;
                 }
                 '\r' | '\n' => {
-                    expanded.push(ch);
+                    converted.push(ch);
                     column = 0;
                 }
                 _ => {
-                    expanded.push(ch);
+                    converted.push(ch);
                     column += 1;
                 }
             }
         }
+        if converted == selected {
+            return Some((anchor, caret));
+        }
         if entire_document && caret == end {
-            new_caret = expanded.len();
+            new_caret = converted.len();
         }
         let selection = if entire_document {
             (new_caret, new_caret)
         } else {
-            (start, start + expanded.len())
+            (start, start + converted.len())
         };
-        self.replace_selections(&mut [(start, end)], &expanded);
+        self.replace_selections(&mut [(start, end)], &converted);
         Some(selection)
     }
 

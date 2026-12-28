@@ -697,6 +697,7 @@ impl eframe::App for RNotepadApp {
                 let join = ui.button("Join Lines").clicked();
                 let eol_to_spaces = ui.button("EOL to Spaces").clicked();
                 let tabs_to_spaces = ui.button("Tabs to Spaces (4 columns)").clicked();
+                let spaces_to_tabs = ui.button("Spaces to Tabs (4 columns)").clicked();
                 let reverse = ui.button("Reverse Line Order").clicked();
                 let sort_ignore_case = ui.button("Sort Ascending (Ignore Case)").clicked();
                 let sort_integer = ui.button("Sort Integers Ascending").clicked();
@@ -721,6 +722,7 @@ impl eframe::App for RNotepadApp {
                     || join
                     || eol_to_spaces
                     || tabs_to_spaces
+                    || spaces_to_tabs
                     || reverse
                     || sort_ignore_case
                     || sort_integer
@@ -805,8 +807,10 @@ impl eframe::App for RNotepadApp {
                             },
                             sort_descending_ignore_case,
                         )
-                    } else if eol_to_spaces || tabs_to_spaces {
-                        let selection = if tabs_to_spaces {
+                    } else if eol_to_spaces || tabs_to_spaces || spaces_to_tabs {
+                        let selection = if spaces_to_tabs {
+                            self.state.spaces_to_tabs(anchor, caret, 4)
+                        } else if tabs_to_spaces {
                             self.state.tabs_to_spaces(anchor, caret, 4)
                         } else {
                             self.state.replace_eol_with_spaces(anchor, caret)
@@ -865,6 +869,8 @@ impl eframe::App for RNotepadApp {
                         format!("Transposed {count} line pair(s)")
                     } else if sort_ignore_case || sort_descending_ignore_case {
                         format!("Sorted {count} line(s) ignoring case")
+                    } else if spaces_to_tabs {
+                        "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
                     } else if eol_to_spaces {
