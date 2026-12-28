@@ -454,6 +454,35 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
 }
 
 #[test]
+fn column_editor_numeric_mode_handles_radix_increase_repeat_and_leading() {
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "a\nbb\n\nc".into();
+    // Insert at column 1 from line 0: decimal 10, +5, repeated twice.
+    assert_eq!(editor.insert_column_numbers(1, 10, 5, 2, 10, false, 0), 4);
+    assert_eq!(editor.active_document().text, "a10\nb10b\n 15\nc15");
+    editor.undo();
+    assert_eq!(editor.active_document().text, "a\nbb\n\nc");
+    // Hexadecimal lowercase/uppercase.
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "x\ny".into();
+    assert_eq!(editor.insert_column_numbers(1, 0x0a, 1, 1, 16, true, 0), 2);
+    assert_eq!(editor.active_document().text, "xA\nyB");
+    editor.undo();
+    editor.insert_column_numbers(1, 0x0a, 1, 1, 16, false, 0);
+    assert_eq!(editor.active_document().text, "xa\nyb");
+    editor.undo();
+    // Binary and leading zero padding to the widest generated number.
+    editor.insert_column_numbers(1, 1, 1, 1, 2, false, 1);
+    assert_eq!(editor.active_document().text, "x01\ny10");
+    editor.undo();
+    // Octal with space leading.
+    editor.insert_column_numbers(1, 7, 1, 1, 8, false, 2);
+    assert_eq!(editor.active_document().text, "x 7\ny10");
+    // Invalid radix is rejected.
+    assert_eq!(editor.insert_column_numbers(1, 1, 1, 1, 7, false, 0), 0);
+}
+
+#[test]
 fn column_editor_text_mode_inserts_or_pads_each_line_from_caret() {
     let input = "ab\r\nlonger\r\n\r\nx";
     let mut editor = EditorState::new();

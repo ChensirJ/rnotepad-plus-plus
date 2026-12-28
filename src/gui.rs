@@ -1044,6 +1044,8 @@ impl eframe::App for RNotepadApp {
                             let sort_randomly = ui.button("Sort Lines Randomly").clicked();
                             let insert_column_text =
                                 ui.button("Column Editor (Insert Text)").clicked();
+                            let insert_column_numbers =
+                                ui.button("Column Editor (Insert Numbers)").clicked();
                             let sort_locale = ui.button("Sort Locale Ascending").clicked();
                             let sort_locale_descending =
                                 ui.button("Sort Locale Descending").clicked();
@@ -1118,6 +1120,7 @@ impl eframe::App for RNotepadApp {
                                 || sort_locale_descending
                                 || sort_randomly
                                 || insert_column_text
+                                || insert_column_numbers
                                 || split
                                 || transpose_line
                                 || blank_above
@@ -1369,6 +1372,9 @@ impl eframe::App for RNotepadApp {
                                     )
                                 } else if insert_column_text {
                                     self.state.insert_column_text(caret, "|")
+                                } else if insert_column_numbers {
+                                    self.state
+                                        .insert_column_numbers(caret, 1, 1, 1, 10, false, 0)
                                 } else if begin_end_select
                                     || remove_line_comment
                                     || add_line_comment
@@ -1521,6 +1527,8 @@ impl eframe::App for RNotepadApp {
                                     format!("Randomly reordered {count} line(s)")
                                 } else if insert_column_text {
                                     format!("Inserted column text on {count} line(s)")
+                                } else if insert_column_numbers {
+                                    format!("Inserted column numbers on {count} line(s)")
                                 } else if spaces_to_tabs || leading_spaces_to_tabs {
                                     "Converted spaces to tabs".into()
                                 } else if tabs_to_spaces {

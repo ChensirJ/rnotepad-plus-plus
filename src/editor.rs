@@ -783,6 +783,122 @@ impl EditorState {
         doc.rtl
     }
 
+    /// Column Editor numeric mode (42034): insert numbers starting at
+    /// `initial`, stepping by `increase`, repeated `repeat` times per line,
+    /// from the caret line to document end. `radix` is 2, 8, 10, or 16;
+    /// `uppercase` applies only to hexadecimal digits; `leading` is 0 None,
+    /// 1 zeros, or 2 spaces.
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_column_numbers(
+        &mut self,
+        caret: usize,
+        initial: i64,
+        increase: i64,
+        repeat: usize,
+        radix: u32,
+        uppercase: bool,
+        leading: u8,
+    ) -> usize {
+        if !matches!(radix, 2 | 8 | 10 | 16) {
+            return 0;
+        }
+        let repeat = repeat.max(1);
+        let snapshot = self.active_document().text.clone();
+        let caret = caret.min(snapshot.len());
+        let lines_snapshot = snapshot.clone();
+        let caret_line = lines_snapshot[..caret].matches('\n').count();
+        let line_start = lines_snapshot[..caret].rfind('\n').map_or(0, |i| i + 1);
+        let column = caret - line_start;
+        let mut lines: Vec<String> = lines_snapshot
+            .split_inclusive('\n')
+            .map(str::to_owned)
+            .collect();
+        if lines.is_empty() {
+            return 0;
+        }
+        let count = lines.len() - caret_line;
+        let mut numbers = Vec::with_capacity(count);
+        let mut current = initial;
+        while numbers.len() < count {
+            for _ in 0..repeat {
+                numbers.push(current);
+                if numbers.len() >= count {
+                    break;
+                }
+            }
+            current = current.wrapping_add(increase);
+        }
+        let format_number = |value: i64| -> String {
+            let digits = match radix {
+                16 if uppercase => format!("{:X}", value.unsigned_abs()),
+                16 => format!("{:x}", value.unsigned_abs()),
+                8 => format!("{:o}", value.unsigned_abs()),
+                2 => format!("{:b}", value.unsigned_abs()),
+                _ => format!("{}", value.unsigned_abs()),
+            };
+            if value < 0 {
+                format!("-{digits}")
+            } else {
+                digits
+            }
+        };
+        let min_width = numbers
+            .iter()
+            .map(|value| format_number(*value).len())
+            .max()
+            .unwrap_or(1);
+        let mut inserted = 0;
+        for (index, line) in lines.iter_mut().enumerate().skip(caret_line) {
+            let (body, ending) = match line.strip_suffix("\r\n") {
+                Some(body) => (body, "\r\n"),
+                None => match line.strip_suffix('\n') {
+                    Some(body) => (body, "\n"),
+                    None => (line.as_str(), ""),
+                },
+            };
+            let text = format_number(numbers[index - caret_line]);
+            let padded = match leading {
+                1 => format!(
+                    "{}{}",
+                    "0".repeat(min_width.saturating_sub(text.len())),
+                    text
+                ),
+                2 => format!(
+                    "{}{}",
+                    " ".repeat(min_width.saturating_sub(text.len())),
+                    text
+                ),
+                _ => text,
+            };
+            let mut body = body.to_owned();
+            let width = body.chars().count();
+            if width < column {
+                body.push_str(&" ".repeat(column - width));
+                body.push_str(&padded);
+            } else {
+                let byte = body
+                    .char_indices()
+                    .nth(column)
+                    .map_or(body.len(), |(offset, _)| offset);
+                body.insert_str(byte, &padded);
+            }
+            *line = format!("{body}{ending}");
+            inserted += 1;
+        }
+        if inserted == 0 {
+            return 0;
+        }
+        let new_text = lines.concat();
+        if new_text == snapshot {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text = new_text;
+        doc.dirty = true;
+        inserted
+    }
+
     /// Column Editor text mode (42034): insert `text` at the caret column on
     /// every line from the caret line through the end of the document. Lines
     /// shorter than the column are padded with spaces first, matching
