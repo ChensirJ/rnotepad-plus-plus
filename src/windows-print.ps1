@@ -22,7 +22,7 @@ $document.add_PrintPage({
 $dialog = [Windows.Forms.PrintDialog]::new()
 try {
     $dialog.Document = $document
-    $dialog.UseEXDialog = $true
+    $dialog.UseEXDialog = $false
     if ($dialog.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { exit 2 }
     $document.Print()
 } finally {

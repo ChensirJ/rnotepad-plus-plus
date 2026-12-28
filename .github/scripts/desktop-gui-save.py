@@ -666,6 +666,9 @@ def main():
                 print(log.read_text(errors="replace"), file=sys.stderr)
                 raise
             finally:
+                if process.poll() is None and sys.platform == "win32":
+                    subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if process.poll() is None:
                     process.kill()
                 try:
