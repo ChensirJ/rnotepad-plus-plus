@@ -316,16 +316,10 @@ def windows_input(process, log, mode):
         save_buttons = [child for child, kind, caption in save_controls
                         if kind == "Button" and caption.replace("&", "").strip() in ("Save", "OK")]
         pdf_path = str(log.parent / "printed.pdf")
-        if edits:
-            for edit in edits:
-                user.SetWindowTextW(edit, pdf_path)
-        if save_buttons:
-            user.SendMessageW(save_buttons[0], 0x00F5, 0, 0)  # BM_CLICK
-        else:
-            press(ord("N"), 0x12)
-            press(ord("A"), 0x11)
-            press(ord("V"), 0x11)
-            press(0x0D)
+        press(ord("N"), 0x12)
+        press(ord("A"), 0x11)
+        press(ord("V"), 0x11)
+        press(0x0D)
         return
     if mode == "undo-redo":
         history = wait_for_gui_log(process, log, rb"^RNP_GUI_HISTORY ((?:\d+ ){3}\d+)\r?$",
