@@ -63,6 +63,11 @@ static void seedDecimalCommaSort() {
                  reinterpret_cast<LPARAM>("10,5\r\n-2,5\r\n2,05\r\n-10,25\r\n0,125"));
 }
 
+static void seedProperCase() {
+    const char text[] = "mIXed dON\xE2\x80\x99" "T \xCE\xB1" "LPHA";
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
+}
+
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
         {L"Wrap parity selection", wrapSelection},
@@ -73,6 +78,7 @@ FuncItem *getFuncsArray(int *count) {
         {L"Seed parity integer sort", seedIntegerSort},
         {L"Seed parity decimal sort", seedDecimalSort},
         {L"Seed parity comma decimal sort", seedDecimalCommaSort},
+        {L"Seed parity proper case", seedProperCase},
     };
     *count = sizeof(commands) / sizeof(commands[0]);
     return commands;

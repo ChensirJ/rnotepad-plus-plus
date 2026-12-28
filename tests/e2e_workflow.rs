@@ -3,6 +3,51 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn proper_case_force_compares_buffer_selection_undo_and_redo() {
+    let seed = "mIXed dON’T αLPHA";
+    let converted = "Mixed Don’t Αlpha";
+    let suffix = "\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let input = format!("\r\n{seed}{suffix}");
+    let expected = format!("\r\n{converted}{suffix}");
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.clone();
+    let (anchor, caret) = editor.proper_case_force(2 + seed.len(), 2).unwrap();
+    assert_eq!((anchor, caret), (2, 2 + converted.len()));
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("proper-case-input.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read_to_string(path.join("proper-case-selection.txt")).unwrap(),
+            format!("{anchor} {caret}\n")
+        );
+    }
+    for (stage, bytes) in [
+        ("edited", &expected),
+        ("undone", &input),
+        ("redone", &expected),
+    ] {
+        match stage {
+            "undone" => editor.undo(),
+            "redone" => editor.redo(),
+            _ => {}
+        }
+        assert_eq!(&editor.active_document().text, bytes);
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("proper-case-{stage}.bin"))).unwrap(),
+                bytes.as_bytes()
+            );
+        }
+    }
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 42067: buffer, selection, undo and redo bytes match");
+    }
+}
+
+#[test]
 fn trim_all_compares_trimmed_joined_buffer_selection_undo_and_redo() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let expected = "\r\nkeep αlpha\n  beta  \r\n\r\n \t\n\tlast";

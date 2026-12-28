@@ -602,6 +602,30 @@ def main():
                     send(view, 2176)
                     if contents() != fixture:
                         raise AssertionError(f"Notepad++ {command} cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity proper case")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the proper case fixture command")
+                start = fixture.index(b"  keep")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, seed)
+                seeded = contents()
+                (root / "proper-case-input.bin").write_bytes(seeded)
+                send(view, 2160, start + len("mIXed dON’T αLPHA".encode()), start)
+                send(frame, 0x0111, 42067)  # IDM_EDIT_PROPERCASE_FORCE
+                edited = contents()
+                if edited == seeded:
+                    raise AssertionError("Notepad++ 42067 did not change the buffer")
+                (root / "proper-case-edited.bin").write_bytes(edited)
+                (root / "proper-case-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "proper-case-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "proper-case-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42067 cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),

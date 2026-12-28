@@ -843,6 +843,43 @@ impl EditorState {
         doc.dirty = true;
     }
 
+    pub fn proper_case_force(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        let (start, end) = (anchor.min(caret), anchor.max(caret));
+        let selection = self.active_document().text.get(start..end)?;
+        let mut output = String::with_capacity(selection.len());
+        let (mut previous, mut before_previous) = ('\0', '\0');
+        for ch in selection.chars() {
+            let after_apostrophe =
+                matches!(previous, '\'' | '’') && before_previous.is_alphanumeric();
+            let converted = if !ch.is_alphabetic() {
+                ch
+            } else if previous.is_alphanumeric() || after_apostrophe {
+                let mut mapped = ch.to_lowercase();
+                let first = mapped.next().unwrap_or(ch);
+                if mapped.next().is_none() {
+                    first
+                } else {
+                    ch
+                }
+            } else {
+                let mut mapped = ch.to_uppercase();
+                let first = mapped.next().unwrap_or(ch);
+                if mapped.next().is_none() {
+                    first
+                } else {
+                    ch
+                }
+            };
+            output.push(converted);
+            before_previous = previous;
+            previous = converted;
+        }
+        if output != selection {
+            self.replace_selections(&mut [(start, end)], &output);
+        }
+        Some((start, start + output.len()))
+    }
+
     pub fn uppercase_selections(&mut self, cursors: &mut CursorSet) -> usize {
         let mut ranges: Vec<(usize, usize)> = cursors
             .positions
