@@ -241,6 +241,16 @@ def windows_input(process, log, mode):
         buttons = [child for child, kind, caption in controls
                    if kind == "Button" and caption.replace("&", "").strip() == "Print"]
         if len(buttons) != 1:
+            # Windows' modern print surface can expose no child controls through
+            # EnumChildWindows; its focused default action is still Print.
+            if not controls:
+                press(0x0D)
+                wait_dialog("Save Print Output As")
+                press(ord("N"), 0x12)
+                press(ord("A"), 0x11)
+                press(ord("V"), 0x11)
+                press(0x0D)
+                return
             raise RuntimeError(f"Expected one enabled Print button; visible controls: {controls!r}")
         bounds = wintypes.RECT()
         if not user.GetWindowRect(buttons[0], ctypes.byref(bounds)):
