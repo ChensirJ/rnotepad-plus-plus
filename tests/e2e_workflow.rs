@@ -4,17 +4,37 @@ use std::fs;
 
 #[test]
 fn decimal_comma_sort_compares_buffer_selection_undo_and_redo() {
+    assert_decimal_comma_sort(
+        false,
+        "decimal-comma",
+        "-10,25\r\n-2,5\r\n0,125\r\n2,05\r\n10,5",
+    );
+}
+
+#[test]
+fn decimal_comma_descending_sort_compares_buffer_selection_undo_and_redo() {
+    assert_decimal_comma_sort(
+        true,
+        "decimal-comma-descending",
+        "10,5\r\n2,05\r\n0,125\r\n-2,5\r\n-10,25",
+    );
+}
+
+fn assert_decimal_comma_sort(descending: bool, stem: &str, sorted: &str) {
     let prefix = "\r\n";
     let suffix = "\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let unsorted = "10,5\r\n-2,5\r\n2,05\r\n-10,25\r\n0,125";
-    let sorted = "-10,25\r\n-2,5\r\n0,125\r\n2,05\r\n10,5";
     let input = format!("{prefix}{unsorted}{suffix}");
     let expected = format!("{prefix}{sorted}{suffix}");
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.clone();
     editor.active_document_mut().newline = "CRLF".into();
     let (count, (anchor, caret)) = editor
-        .sort_decimal_comma_lines_ascending(input.find("0,125").unwrap() + 2, prefix.len() + 1)
+        .sort_decimal_comma_lines(
+            input.find("0,125").unwrap() + 2,
+            prefix.len() + 1,
+            descending,
+        )
         .unwrap();
     assert_eq!(
         (count, anchor, caret),
@@ -23,11 +43,11 @@ fn decimal_comma_sort_compares_buffer_selection_undo_and_redo() {
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
         assert_eq!(
-            fs::read(path.join("decimal-comma-input.bin")).unwrap(),
+            fs::read(path.join(format!("{stem}-input.bin"))).unwrap(),
             input.as_bytes()
         );
         assert_eq!(
-            fs::read_to_string(path.join("decimal-comma-selection.txt")).unwrap(),
+            fs::read_to_string(path.join(format!("{stem}-selection.txt"))).unwrap(),
             format!("{anchor} {caret}\n")
         );
     }
@@ -44,13 +64,16 @@ fn decimal_comma_sort_compares_buffer_selection_undo_and_redo() {
         assert_eq!(&editor.active_document().text, bytes);
         if let Some(path) = &oracle {
             assert_eq!(
-                fs::read(path.join(format!("decimal-comma-{stage}.bin"))).unwrap(),
+                fs::read(path.join(format!("{stem}-{stage}.bin"))).unwrap(),
                 bytes.as_bytes()
             );
         }
     }
     if oracle.is_some() {
-        println!("Notepad++ v8.8.8 42063: buffer, expanded selection, undo and redo bytes match");
+        let command = if descending { 42064 } else { 42063 };
+        println!(
+            "Notepad++ v8.8.8 {command}: buffer, expanded selection, undo and redo bytes match"
+        );
     }
 }
 

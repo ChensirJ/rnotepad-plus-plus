@@ -1536,7 +1536,16 @@ impl EditorState {
         anchor: usize,
         caret: usize,
     ) -> Result<(usize, (usize, usize)), &'static str> {
-        self.sort_numeric_lines(anchor, caret, false, |key| {
+        self.sort_decimal_comma_lines(anchor, caret, false)
+    }
+
+    pub fn sort_decimal_comma_lines(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        descending: bool,
+    ) -> Result<(usize, (usize, usize)), &'static str> {
+        self.sort_numeric_lines(anchor, caret, descending, |key| {
             if !key.contains('.') {
                 if let Ok(value) = key.replace(',', ".").parse::<f64>() {
                     if value.is_finite() {

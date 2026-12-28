@@ -706,6 +706,8 @@ impl eframe::App for RNotepadApp {
                 let sort_integer_descending = ui.button("Sort Integers Descending").clicked();
                 let sort_decimal_dot = ui.button("Sort Decimals Ascending (Dot)").clicked();
                 let sort_decimal_comma = ui.button("Sort Decimals Ascending (Comma)").clicked();
+                let sort_decimal_comma_descending =
+                    ui.button("Sort Decimals Descending (Comma)").clicked();
                 let sort_decimal_dot_descending =
                     ui.button("Sort Decimals Descending (Dot)").clicked();
                 let sort_descending_ignore_case =
@@ -733,6 +735,7 @@ impl eframe::App for RNotepadApp {
                     || sort_integer_descending
                     || sort_decimal_dot
                     || sort_decimal_comma
+                    || sort_decimal_comma_descending
                     || sort_decimal_dot_descending
                     || sort_descending_ignore_case
                     || split
@@ -758,10 +761,14 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let numeric_result = if sort_decimal_comma {
+                    let numeric_result = if sort_decimal_comma || sort_decimal_comma_descending {
                         Some(
                             self.state
-                                .sort_decimal_comma_lines_ascending(anchor, caret)
+                                .sort_decimal_comma_lines(
+                                    anchor,
+                                    caret,
+                                    sort_decimal_comma_descending,
+                                )
                                 .map(|(count, (anchor, caret))| {
                                     let text = &self.state.active_document().text;
                                     let cursor = |offset| {
