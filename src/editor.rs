@@ -836,6 +836,34 @@ impl EditorState {
         count
     }
 
+    pub fn insert_c_stream_comment(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Option<(usize, usize)> {
+        let text = &self.active_document().text;
+        let (mut start, mut end) = (anchor.min(caret), anchor.max(caret));
+        text.get(start..end)?;
+        if start == end {
+            start = text[..caret]
+                .rfind(['\r', '\n'])
+                .map_or(0, |offset| offset + 1);
+            end = text[caret..]
+                .find(['\r', '\n'])
+                .map_or(text.len(), |offset| caret + offset);
+            let line = &text[start..end];
+            start += line.len() - line.trim_start_matches([' ', '\t']).len();
+        }
+        let replacement = format!("/* {} */", &text[start..end]);
+        self.replace_selections(&mut [(start, end)], &replacement);
+        let (start, end) = (start + 3, end + 3);
+        Some(if anchor > caret {
+            (end, start)
+        } else {
+            (start, end)
+        })
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;

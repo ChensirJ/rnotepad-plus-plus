@@ -3,6 +3,46 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn stream_comment_compares_buffer_reverse_selection_undo_and_redo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let expected = input.replacen("αlpha", "/* αlpha */", 1);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let start = input.find("αlpha").unwrap();
+    let end = start + "αlpha".len();
+    let (anchor, caret) = editor.insert_c_stream_comment(end, start).unwrap();
+    assert_eq!((anchor, caret), (end + 3, start + 3));
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read_to_string(path.join("stream-comment-selection.txt")).unwrap(),
+            format!("{anchor} {caret}\n")
+        );
+    }
+    for (stage, bytes) in [
+        ("edited", expected.as_str()),
+        ("undone", input),
+        ("redone", expected.as_str()),
+    ] {
+        match stage {
+            "undone" => editor.undo(),
+            "redone" => editor.redo(),
+            _ => {}
+        }
+        assert_eq!(editor.active_document().text, bytes);
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("stream-comment-{stage}.bin"))).unwrap(),
+                bytes.as_bytes()
+            );
+        }
+    }
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 42023: buffer, reverse selection, undo and redo bytes match");
+    }
+}
+
+#[test]
 fn proper_case_force_compares_buffer_selection_undo_and_redo() {
     assert_case_conversion(
         42067,

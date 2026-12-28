@@ -692,6 +692,7 @@ impl eframe::App for RNotepadApp {
                 let trim_trailing = ui.button("Trim Trailing Space").clicked();
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let trim_all = ui.button("Trim All").clicked();
+                let stream_comment = ui.button("Stream Comment (/* */)").clicked();
                 let proper_case = ui.button("Proper Case (Force)").clicked();
                 let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
                 let sentence_case_force = ui.button("Sentence Case (Force)").clicked();
@@ -727,6 +728,7 @@ impl eframe::App for RNotepadApp {
                     || trim_trailing
                     || trim_both
                     || trim_all
+                    || stream_comment
                     || proper_case
                     || proper_case_blend
                     || sentence_case_force
@@ -850,7 +852,8 @@ impl eframe::App for RNotepadApp {
                             },
                             sort_descending_ignore_case,
                         )
-                    } else if proper_case
+                    } else if stream_comment
+                        || proper_case
                         || proper_case_blend
                         || sentence_case_force
                         || sentence_case_blend
@@ -860,7 +863,9 @@ impl eframe::App for RNotepadApp {
                         || spaces_to_tabs
                         || leading_spaces_to_tabs
                     {
-                        let selection = if sentence_case_blend {
+                        let selection = if stream_comment {
+                            self.state.insert_c_stream_comment(anchor, caret)
+                        } else if sentence_case_blend {
                             self.state.sentence_case_blend(anchor, caret)
                         } else if sentence_case_force {
                             self.state.sentence_case_force(anchor, caret)
@@ -937,6 +942,8 @@ impl eframe::App for RNotepadApp {
                         "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
+                    } else if stream_comment {
+                        "Inserted a C-style stream comment".into()
                     } else if sentence_case_force || sentence_case_blend {
                         "Converted selection to sentence case".into()
                     } else if proper_case || proper_case_blend {

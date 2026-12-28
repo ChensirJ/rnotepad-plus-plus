@@ -321,6 +321,24 @@ def main():
                     if contents() != fixture:
                         raise AssertionError(f"Notepad++ {command} cleanup did not restore the base document")
                 send(view, 2036, tab_width)
+                send(frame, 0x0111, 46003)  # IDM_LANG_CPP
+                start = fixture.index("αlpha".encode())
+                send(view, 2160, start + len("αlpha".encode()), start)
+                send(frame, 0x0111, 42023)  # IDM_EDIT_STREAM_COMMENT
+                edited = contents()
+                if edited == fixture:
+                    raise AssertionError("Notepad++ 42023 did not change the buffer")
+                (root / "stream-comment-edited.bin").write_bytes(edited)
+                (root / "stream-comment-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "stream-comment-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "stream-comment-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                send(frame, 0x0111, 46016)  # IDM_LANG_TEXT
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42023 cleanup did not restore the base document")
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [
