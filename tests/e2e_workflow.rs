@@ -1718,7 +1718,7 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
         assert_eq!(
-            fs::read(path.join("mixed-eol.txt")).unwrap(),
+            fs::read(path.join("Unicode α セクション").join("mixed-eol.txt")).unwrap(),
             input.as_bytes()
         );
     }

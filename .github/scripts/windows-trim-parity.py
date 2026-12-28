@@ -118,6 +118,14 @@ def main():
             raise OSError(f"Message {message} failed: Windows error {c.get_last_error()}")
         return result.value
 
+    def send_bytes(window, message, wp, data):
+        buffer = c.create_string_buffer(data)
+        address = c.cast(buffer, c.c_void_p).value
+        result = pointer()
+        if not user.SendMessageTimeoutW(window, message, wp, address, 2, 3000, c.byref(result)):
+            raise OSError(f"Message {message} failed: Windows error {c.get_last_error()}")
+        return result.value
+
     def windows(parent, name, pid):
         matches = []
 
@@ -480,7 +488,7 @@ def main():
                     if decode is None:
                         raise RuntimeError("Notepad++ URL Plugin Decode URL command was not registered")
                     send(view, 2160, start, start + len(b"  keep"))
-                    send(view, 2170, 0, b"%20%20keep")
+                    send_bytes(view, 2170, 0, b"%20%20keep")
                     send(view, 2160, start, start + len(b"%20%20keep"))
                     send(frame, 0x0111, decode)
                     decoded = contents()

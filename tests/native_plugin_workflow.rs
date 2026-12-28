@@ -68,7 +68,8 @@ fn released_url_plugin_dual_host() {
 
     let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
     let dll = PathBuf::from(std::env::var_os("RNP_RELEASED_URL_PLUGIN").unwrap());
-    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    let input =
+        fs::read_to_string(oracle.join("Unicode α セクション").join("mixed-eol.txt")).unwrap();
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.clone();
     let start = input.find("  keep").unwrap();
@@ -108,7 +109,8 @@ fn notepadpp_append_plugin_matches_official_host() {
     let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
     let plugin = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_PLUGIN").unwrap());
     let mut editor = EditorState::new();
-    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    let input =
+        fs::read_to_string(oracle.join("Unicode α セクション").join("mixed-eol.txt")).unwrap();
     editor.active_document_mut().text = input.clone();
     unsafe { run_append_command(plugin, "Append parity marker", &mut editor) }.unwrap();
     let expected = format!("{input} [native plugin]");
@@ -129,7 +131,8 @@ fn notepadpp_selection_plugin_matches_official_host() {
 
     let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
     let plugin = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_SELECTION_PLUGIN").unwrap());
-    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    let input =
+        fs::read_to_string(oracle.join("Unicode α セクション").join("mixed-eol.txt")).unwrap();
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.clone();
     let selected = "αlpha";
