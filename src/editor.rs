@@ -47,6 +47,7 @@ pub struct Document {
     pub dirty: bool,
     pub read_only: bool,
     pub system_read_only: bool,
+    pub rtl: bool,
     pub encoding: String,
     pub newline: String,
 }
@@ -59,6 +60,7 @@ impl Document {
             dirty: false,
             read_only: false,
             system_read_only: false,
+            rtl: false,
             encoding: "UTF-8".into(),
             newline: "LF".into(),
         }
@@ -136,6 +138,7 @@ impl Document {
             dirty: false,
             read_only: false,
             system_read_only,
+            rtl: false,
             encoding: encoding.into(),
         })
     }
@@ -259,6 +262,182 @@ fn column_selection_ranges(text: &str, anchor: usize, caret: usize) -> Vec<(usiz
         ranges.push((from, to));
     }
     ranges
+}
+
+/// Local wall-clock fields used by the date/time insertion commands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DateTimeParts {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+    pub hour: u32,
+    pub minute: u32,
+    pub second: u32,
+    /// 0 = Sunday through 6 = Saturday.
+    pub weekday: u32,
+}
+
+impl DateTimeParts {
+    pub fn from_unix_seconds(seconds: i64) -> Self {
+        let days = seconds.div_euclid(86_400);
+        let time = seconds.rem_euclid(86_400);
+        let hour = (time / 3_600) as u32;
+        let minute = ((time % 3_600) / 60) as u32;
+        let second = (time % 60) as u32;
+        // Howard Hinnant's civil-from-days algorithm (proleptic Gregorian).
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = (z - era * 146_097) as u64;
+        let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+        let year = yoe as i64 + era * 400;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+        let year = if month <= 2 { year + 1 } else { year } as i32;
+        let weekday = (days + 4).rem_euclid(7) as u32;
+        Self {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second,
+            weekday,
+        }
+    }
+
+    pub fn now_local() -> Self {
+        #[cfg(unix)]
+        {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs() as libc::time_t)
+                .unwrap_or(0);
+            let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+            let result = unsafe { libc::localtime_r(&now, &mut tm) };
+            if !result.is_null() {
+                return Self {
+                    year: tm.tm_year + 1900,
+                    month: (tm.tm_mon + 1) as u32,
+                    day: tm.tm_mday as u32,
+                    hour: tm.tm_hour as u32,
+                    minute: tm.tm_min as u32,
+                    second: tm.tm_sec as u32,
+                    weekday: tm.tm_wday.clamp(0, 6) as u32,
+                };
+            }
+        }
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        Self::from_unix_seconds(seconds)
+    }
+}
+
+/// Format a timestamp using the Windows date/time picture tokens Notepad++
+/// exposes in its custom format preference (default `yyyy-MM-dd HH:mm:ss`).
+pub fn format_datetime(format: &str, parts: DateTimeParts) -> String {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    const WEEKDAYS: [&str; 7] = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+    ];
+    let mut output = String::new();
+    let chars: Vec<char> = format.chars().collect();
+    let mut index = 0;
+    while index < chars.len() {
+        let ch = chars[index];
+        let mut run = 1;
+        while index + run < chars.len() && chars[index + run] == ch {
+            run += 1;
+        }
+        match ch {
+            'y' => {
+                if run >= 4 {
+                    output.push_str(&format!("{:04}", parts.year));
+                } else if run == 2 {
+                    output.push_str(&format!("{:02}", parts.year.rem_euclid(100)));
+                } else {
+                    output.push_str(&parts.year.to_string());
+                }
+            }
+            'M' => match run {
+                1 => output.push_str(&parts.month.to_string()),
+                2 => output.push_str(&format!("{:02}", parts.month)),
+                3 => output.push_str(&MONTHS[(parts.month.max(1) - 1).min(11) as usize][..3]),
+                _ => output.push_str(MONTHS[(parts.month.max(1) - 1).min(11) as usize]),
+            },
+            'd' => match run {
+                1 => output.push_str(&parts.day.to_string()),
+                2 => output.push_str(&format!("{:02}", parts.day)),
+                3 => output.push_str(&WEEKDAYS[parts.weekday.min(6) as usize][..3]),
+                _ => output.push_str(WEEKDAYS[parts.weekday.min(6) as usize]),
+            },
+            'H' => {
+                if run >= 2 {
+                    output.push_str(&format!("{:02}", parts.hour));
+                } else {
+                    output.push_str(&parts.hour.to_string());
+                }
+            }
+            'h' => {
+                let hour = match parts.hour % 12 {
+                    0 => 12,
+                    value => value,
+                };
+                if run >= 2 {
+                    output.push_str(&format!("{hour:02}"));
+                } else {
+                    output.push_str(&hour.to_string());
+                }
+            }
+            'm' => {
+                if run >= 2 {
+                    output.push_str(&format!("{:02}", parts.minute));
+                } else {
+                    output.push_str(&parts.minute.to_string());
+                }
+            }
+            's' => {
+                if run >= 2 {
+                    output.push_str(&format!("{:02}", parts.second));
+                } else {
+                    output.push_str(&parts.second.to_string());
+                }
+            }
+            't' => {
+                let marker = if parts.hour < 12 { "AM" } else { "PM" };
+                output.push_str(if run >= 2 { marker } else { &marker[..1] });
+            }
+            other => {
+                for _ in 0..run {
+                    output.push(other);
+                }
+            }
+        }
+        index += run;
+    }
+    output
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -558,6 +737,85 @@ impl EditorState {
         let doc = self.active_document_mut();
         doc.system_read_only = toggled;
         Ok(Some(toggled))
+    }
+
+    /// Insert timestamp text at the current caret, replacing any selection in
+    /// one undo step (commands 42084/42085/42086). Returns the collapsed caret.
+    pub fn insert_datetime_at(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        parts: DateTimeParts,
+        format: &str,
+    ) -> usize {
+        let text = format_datetime(format, parts);
+        let start = anchor.min(caret).min(self.active_document().text.len());
+        let end = anchor.max(caret).min(self.active_document().text.len());
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(start..end, &text);
+        doc.dirty = true;
+        start + text.len()
+    }
+
+    /// Toggle right-to-left text direction on the active document (42026) or
+    /// set left-to-right explicitly (42027). Returns whether RTL is active.
+    pub fn set_rtl(&mut self, rtl: bool) -> bool {
+        let doc = self.active_document_mut();
+        doc.rtl = rtl;
+        doc.rtl
+    }
+
+    /// Column Editor text mode (42034): insert `text` at the caret column on
+    /// every line from the caret line through the end of the document. Lines
+    /// shorter than the column are padded with spaces first, matching
+    /// Notepad++ `ColumnEditorDlg` text insertion.
+    pub fn insert_column_text(&mut self, caret: usize, text: &str) -> usize {
+        let snapshot = self.active_document().text.clone();
+        let caret = caret.min(snapshot.len());
+        let mut lines: Vec<String> = snapshot.split_inclusive('\n').map(str::to_owned).collect();
+        if lines.is_empty() {
+            return 0;
+        }
+        let caret_line = snapshot[..caret].matches('\n').count();
+        let line_start = snapshot[..caret].rfind('\n').map_or(0, |i| i + 1);
+        let column = caret - line_start;
+        let mut inserted = 0;
+        for line in lines.iter_mut().skip(caret_line) {
+            let (body, ending) = match line.strip_suffix("\r\n") {
+                Some(body) => (body, "\r\n"),
+                None => match line.strip_suffix('\n') {
+                    Some(body) => (body, "\n"),
+                    None => (line.as_str(), ""),
+                },
+            };
+            let mut body = body.to_owned();
+            let width = body.chars().count();
+            if width < column {
+                body.push_str(&" ".repeat(column - width));
+                body.push_str(text);
+            } else {
+                let byte = body
+                    .char_indices()
+                    .nth(column)
+                    .map_or(body.len(), |(offset, _)| offset);
+                body.insert_str(byte, text);
+            }
+            *line = format!("{body}{ending}");
+            inserted += 1;
+        }
+        if inserted == 0 {
+            return 0;
+        }
+        let new_text = lines.concat();
+        if new_text == snapshot {
+            return 0;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text = new_text;
+        doc.dirty = true;
+        inserted
     }
 
     pub fn save_undo(&mut self) {

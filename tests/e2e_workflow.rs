@@ -233,6 +233,96 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
 }
 
 #[test]
+fn column_editor_text_mode_inserts_or_pads_each_line_from_caret() {
+    let input = "ab\r\nlonger\r\n\r\nx";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    // Caret at column 3 on the first line.
+    assert_eq!(editor.insert_column_text(3, "|"), 4);
+    assert_eq!(
+        editor.active_document().text,
+        "ab |\r\nlon|ger\r\n   |\r\nx  |"
+    );
+    // Check crlf and lf endings survive independently.
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    let input = "a\nbc\n\n";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    assert_eq!(editor.insert_column_text(1, "Z"), 3);
+    assert_eq!(editor.active_document().text, "aZ\nbZc\n Z\n");
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+}
+
+#[test]
+fn datetime_insertion_replaces_selection_in_one_undo() {
+    use rnotepad_plus_plus::editor::{format_datetime, DateTimeParts};
+    let parts = DateTimeParts {
+        year: 2026,
+        month: 12,
+        day: 28,
+        hour: 21,
+        minute: 5,
+        second: 7,
+        weekday: 1,
+    };
+    assert_eq!(
+        format_datetime("yyyy-MM-dd HH:mm:ss", parts),
+        "2026-12-28 21:05:07"
+    );
+    assert_eq!(
+        format_datetime("M/d/yyyy h:mm tt", parts),
+        "12/28/2026 9:05 PM"
+    );
+    assert_eq!(
+        format_datetime("dddd, MMMM d, yyyy", parts),
+        "Monday, December 28, 2026"
+    );
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "head-tail".into();
+    let caret = editor.insert_datetime_at(5, 5, parts, "yyyy-MM-dd HH:mm:ss");
+    assert_eq!(
+        editor.active_document().text,
+        "head-2026-12-28 21:05:07tail"
+    );
+    assert_eq!(caret, 5 + "2026-12-28 21:05:07".len());
+    editor.undo();
+    assert_eq!(editor.active_document().text, "head-tail");
+    // Replacing a selection is a single undo step.
+    editor.insert_datetime_at(0, 4, parts, "yyyy");
+    assert_eq!(editor.active_document().text, "2026-tail");
+    editor.undo();
+    assert_eq!(editor.active_document().text, "head-tail");
+    // A known epoch converts to the expected civil fields.
+    let epoch = DateTimeParts::from_unix_seconds(0);
+    assert_eq!(
+        (
+            epoch.year,
+            epoch.month,
+            epoch.day,
+            epoch.hour,
+            epoch.minute,
+            epoch.second,
+            epoch.weekday
+        ),
+        (1970, 1, 1, 0, 0, 0, 4)
+    );
+    let now = DateTimeParts::now_local();
+    assert!(now.year >= 2024 && now.month >= 1 && now.month <= 12);
+}
+
+#[test]
+fn rtl_and_ltr_toggle_direction_flag() {
+    let mut editor = EditorState::new();
+    assert!(!editor.active_document().rtl);
+    assert!(editor.set_rtl(true));
+    assert!(editor.active_document().rtl);
+    assert!(!editor.set_rtl(false));
+    assert!(!editor.active_document().rtl);
+}
+
+#[test]
 fn random_case_preserves_non_letters_and_reproduces_with_seed() {
     let input = "αlpha 123 beta!";
     let mut editor = EditorState::new();

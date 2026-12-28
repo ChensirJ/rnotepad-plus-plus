@@ -1,5 +1,5 @@
 use crate::config::Config;
-use crate::editor::{CursorSet, EditorState};
+use crate::editor::{CursorSet, DateTimeParts, EditorState};
 use crate::highlighter;
 use crate::language::Language;
 use crate::plugin::PluginRegistry;
@@ -180,6 +180,40 @@ impl Default for RNotepadApp {
         }
     }
 }
+impl RNotepadApp {
+    fn editor_selection(&self, ctx: &egui::Context) -> (usize, usize) {
+        let id = egui::Id::new(("document-editor", self.state.active));
+        egui::TextEdit::load_state(ctx, id)
+            .and_then(|state| state.cursor.char_range())
+            .filter(|_| self.folded_blocks.is_empty())
+            .map_or_else(
+                || (0, 0),
+                |range| {
+                    let text = &self.state.active_document().text;
+                    let byte = |index| {
+                        text.char_indices()
+                            .nth(index)
+                            .map_or(text.len(), |(offset, _)| offset)
+                    };
+                    (byte(range.secondary.index), byte(range.primary.index))
+                },
+            )
+    }
+
+    fn set_editor_caret(&self, ctx: &egui::Context, offset: usize) {
+        let id = egui::Id::new(("document-editor", self.state.active));
+        let text = &self.state.active_document().text;
+        let index = text[..offset.min(text.len())].chars().count();
+        let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::one(
+                egui::text::CCursor::new(index),
+            )));
+        state.store(ctx, id);
+    }
+}
+
 impl eframe::App for RNotepadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let dark = self.config.theme == "dark";
@@ -899,6 +933,52 @@ impl eframe::App for RNotepadApp {
                         };
                         ui.close_menu();
                     }
+                    if ui.button("RTL").clicked() {
+                        self.state.set_rtl(true);
+                        self.status = "Right-to-left text direction".into();
+                        ui.close_menu();
+                    }
+                    if ui.button("LTR").clicked() {
+                        self.state.set_rtl(false);
+                        self.status = "Left-to-right text direction".into();
+                        ui.close_menu();
+                    }
+                    if ui.button("Insert Date/Time (Short)").clicked() {
+                        let parts = DateTimeParts::now_local();
+                        let (anchor, caret) = self.editor_selection(ctx);
+                        let caret =
+                            self.state
+                                .insert_datetime_at(anchor, caret, parts, "M/d/yyyy h:mm tt");
+                        self.set_editor_caret(ctx, caret);
+                        self.status = "Inserted short date/time".into();
+                        ui.close_menu();
+                    }
+                    if ui.button("Insert Date/Time (Long)").clicked() {
+                        let parts = DateTimeParts::now_local();
+                        let (anchor, caret) = self.editor_selection(ctx);
+                        let caret = self.state.insert_datetime_at(
+                            anchor,
+                            caret,
+                            parts,
+                            "dddd, MMMM d, yyyy h:mm tt",
+                        );
+                        self.set_editor_caret(ctx, caret);
+                        self.status = "Inserted long date/time".into();
+                        ui.close_menu();
+                    }
+                    if ui.button("Insert Date/Time (Customized)").clicked() {
+                        let parts = DateTimeParts::now_local();
+                        let (anchor, caret) = self.editor_selection(ctx);
+                        let caret = self.state.insert_datetime_at(
+                            anchor,
+                            caret,
+                            parts,
+                            "yyyy-MM-dd HH:mm:ss",
+                        );
+                        self.set_editor_caret(ctx, caret);
+                        self.status = "Inserted customized date/time".into();
+                        ui.close_menu();
+                    }
                     egui::ScrollArea::vertical()
                         .max_height(420.0)
                         .show(ui, |ui| {
@@ -937,6 +1017,8 @@ impl eframe::App for RNotepadApp {
                             let sort_ignore_case =
                                 ui.button("Sort Ascending (Ignore Case)").clicked();
                             let sort_randomly = ui.button("Sort Lines Randomly").clicked();
+                            let insert_column_text =
+                                ui.button("Column Editor (Insert Text)").clicked();
                             let sort_locale = ui.button("Sort Locale Ascending").clicked();
                             let sort_locale_descending =
                                 ui.button("Sort Locale Descending").clicked();
@@ -995,6 +1077,7 @@ impl eframe::App for RNotepadApp {
                                 || sort_locale
                                 || sort_locale_descending
                                 || sort_randomly
+                                || insert_column_text
                                 || split
                                 || transpose_line
                                 || blank_above
@@ -1123,6 +1206,8 @@ impl eframe::App for RNotepadApp {
                                         0x5eed_1234,
                                         false,
                                     )
+                                } else if insert_column_text {
+                                    self.state.insert_column_text(caret, "|")
                                 } else if begin_end_select
                                     || remove_line_comment
                                     || add_line_comment
@@ -1241,6 +1326,8 @@ impl eframe::App for RNotepadApp {
                                     format!("Sorted {count} line(s) by locale")
                                 } else if sort_randomly {
                                     format!("Randomly reordered {count} line(s)")
+                                } else if insert_column_text {
+                                    format!("Inserted column text on {count} line(s)")
                                 } else if spaces_to_tabs || leading_spaces_to_tabs {
                                     "Converted spaces to tabs".into()
                                 } else if tabs_to_spaces {
