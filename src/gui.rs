@@ -885,6 +885,20 @@ impl eframe::App for RNotepadApp {
                         self.status = format!("{count} document(s) made editable");
                         ui.close_menu();
                     }
+                    if ui.button("Toggle System Read-Only").clicked() {
+                        self.status = match self.state.toggle_system_read_only() {
+                            Ok(Some(read_only)) => {
+                                if read_only {
+                                    "File attribute set to read-only".into()
+                                } else {
+                                    "File attribute cleared".into()
+                                }
+                            }
+                            Ok(None) => "Document has no file to mark read-only".into(),
+                            Err(error) => error.to_string(),
+                        };
+                        ui.close_menu();
+                    }
                     egui::ScrollArea::vertical()
                         .max_height(420.0)
                         .show(ui, |ui| {
@@ -893,6 +907,8 @@ impl eframe::App for RNotepadApp {
                             let trim_both = ui.button("Trim Both Edges").clicked();
                             let trim_all = ui.button("Trim All").clicked();
                             let begin_end_select = ui.button("Begin/End Select").clicked();
+                            let begin_end_select_column =
+                                ui.button("Begin/End Select in Column Mode").clicked();
                             let stream_comment = ui.button("Stream Comment (/* */)").clicked();
                             let toggle_line_comment =
                                 ui.button("Toggle Line Comment (//)").clicked();
@@ -919,6 +935,9 @@ impl eframe::App for RNotepadApp {
                             let reverse = ui.button("Reverse Line Order").clicked();
                             let sort_ignore_case =
                                 ui.button("Sort Ascending (Ignore Case)").clicked();
+                            let sort_locale = ui.button("Sort Locale Ascending").clicked();
+                            let sort_locale_descending =
+                                ui.button("Sort Locale Descending").clicked();
                             let sort_integer = ui.button("Sort Integers Ascending").clicked();
                             let sort_integer_descending =
                                 ui.button("Sort Integers Descending").clicked();
@@ -943,6 +962,7 @@ impl eframe::App for RNotepadApp {
                                 || trim_both
                                 || trim_all
                                 || begin_end_select
+                                || begin_end_select_column
                                 || stream_comment
                                 || toggle_line_comment
                                 || add_line_comment
@@ -969,6 +989,8 @@ impl eframe::App for RNotepadApp {
                                 || sort_decimal_comma_descending
                                 || sort_decimal_dot_descending
                                 || sort_descending_ignore_case
+                                || sort_locale
+                                || sort_locale_descending
                                 || split
                                 || transpose_line
                                 || blank_above
@@ -1082,6 +1104,13 @@ impl eframe::App for RNotepadApp {
                                         },
                                         sort_descending_ignore_case,
                                     )
+                                } else if sort_locale || sort_locale_descending {
+                                    self.state.sort_lines_locale(
+                                        &CursorSet {
+                                            positions: vec![(anchor, caret)],
+                                        },
+                                        sort_locale_descending,
+                                    )
                                 } else if begin_end_select
                                     || remove_line_comment
                                     || add_line_comment
@@ -1098,7 +1127,14 @@ impl eframe::App for RNotepadApp {
                                     || spaces_to_tabs
                                     || leading_spaces_to_tabs
                                 {
-                                    let selection = if begin_end_select {
+                                    let selection = if begin_end_select_column {
+                                        self.state.begin_or_end_select_column(caret).map(|ranges| {
+                                            let first =
+                                                ranges.first().map_or(caret, |range| range.0);
+                                            let last = ranges.last().map_or(caret, |range| range.1);
+                                            (first, last)
+                                        })
+                                    } else if begin_end_select {
                                         self.state.begin_or_end_select(caret)
                                     } else if remove_line_comment {
                                         self.state.remove_c_line_comments(anchor, caret)
@@ -1185,11 +1221,13 @@ impl eframe::App for RNotepadApp {
                                     format!("Transposed {count} line pair(s)")
                                 } else if sort_ignore_case || sort_descending_ignore_case {
                                     format!("Sorted {count} line(s) ignoring case")
+                                } else if sort_locale || sort_locale_descending {
+                                    format!("Sorted {count} line(s) by locale")
                                 } else if spaces_to_tabs || leading_spaces_to_tabs {
                                     "Converted spaces to tabs".into()
                                 } else if tabs_to_spaces {
                                     "Converted tabs to spaces".into()
-                                } else if begin_end_select {
+                                } else if begin_end_select || begin_end_select_column {
                                     if count == 0 {
                                         "Selection start marked"
                                     } else {

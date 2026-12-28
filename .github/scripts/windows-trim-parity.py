@@ -1058,6 +1058,96 @@ def main():
                     send(view, 2176)
                     if contents() != fixture:
                         raise AssertionError(f"Notepad++ {command} cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity locale sort")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the locale-sort fixture command")
+                def reseed_locale():
+                    send(view, 2160, start, start + len(b"  keep"))
+                    send(frame, 0x0111, seed)
+                    seeded_bytes = contents()
+                    if b"item10" not in seeded_bytes:
+                        raise AssertionError("Notepad++ locale-sort seed did not apply")
+                    return seeded_bytes
+                start = fixture.index(b"  keep")
+                seeded = reseed_locale()
+                (root / "sort-locale-input.bin").write_bytes(seeded)
+                for command, stem, ordered_first, ordered_last in [
+                    (42100, "sort-locale-ascending", b"A", b"item2"),
+                    (42101, "sort-locale-descending", b"item10", b"b"),
+                ]:
+                    if contents() != seeded:
+                        seeded = reseed_locale()
+                    send(view, 2160, seeded.index(b"b\r\n"), seeded.index(b"item2") + len(b"item2"))
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    if edited == seeded:
+                        raise AssertionError(f"Notepad++ {command} did not change the buffer")
+                    (root / f"{stem}-edited.bin").write_bytes(edited)
+                    block = edited[edited.index(b"b\r\n" if ordered_first == b"b" else b"A\r\n"):]
+                    if ordered_last not in block:
+                        raise AssertionError(f"Notepad++ {command} output missing {ordered_last!r}")
+                    send(view, 2176)
+                    undone = contents()
+                    if undone != seeded:
+                        raise AssertionError(f"Notepad++ {command} single undo did not restore seeded bytes")
+                    (root / f"{stem}-undone.bin").write_bytes(undone)
+                    print(f"Notepad++ v8.8.8 {command}: locale sort and single undo captured", flush=True)
+                    send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError(f"Notepad++ {command} cleanup did not restore the base document")
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ locale-sort cleanup did not restore the base document")
+                for command, stem, position in [
+                    (42100, "sort-locale-caret-ascending", 0),
+                    (42101, "sort-locale-caret-descending", start),
+                ]:
+                    seeded = reseed_locale()
+                    send(view, 2160, position, position)
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    if edited == seeded:
+                        raise AssertionError(f"Notepad++ {command} caret-only sort did not change the buffer")
+                    (root / f"{stem}-edited.bin").write_bytes(edited)
+                    send(view, 2176)
+                    if contents() != seeded:
+                        raise AssertionError(f"Notepad++ {command} caret-only single undo did not restore seeded bytes")
+                    send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError(f"Notepad++ {command} caret-only cleanup did not restore the base document")
+                seeded = reseed_locale()
+                send(view, 2160, seeded.index(b"b\r\n"), seeded.index(b"item2"))
+                send(frame, 0x0111, 42100)
+                (root / "sort-locale-line-start-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ locale-sort line-start cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity column mode")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the column-mode fixture command")
+                start = fixture.index(b"  keep")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, seed)
+                seeded = contents()
+                if b"abcd\r\nefgh\r\nijkl" not in seeded:
+                    raise AssertionError("Notepad++ column-mode seed did not apply")
+                (root / "column-select-input.bin").write_bytes(seeded)
+                anchor = seeded.index(b"abcd") + 1
+                caret = seeded.index(b"ijkl") + 3
+                for stage, position in [("begin", anchor), ("end", caret)]:
+                    send(view, 2160, position, position)
+                    send(frame, 0x0111, 42089)  # IDM_EDIT_BEGINENDSELECT_COLUMNMODE
+                    buffer = contents()
+                    if buffer != seeded:
+                        raise AssertionError("Notepad++ 42089 changed the buffer")
+                    ranges = sorted((send(view, 2579, i), send(view, 2577, i))
+                                    for i in range(send(view, 2570)))
+                    (root / f"column-select-{stage}.bin").write_bytes(buffer)
+                    (root / f"column-select-{stage}.txt").write_bytes(
+                        "".join(f"{a} {b}\n" for a, b in ranges).encode("ascii"))
+                    print(f"Notepad++ v8.8.8 42089 {stage}: ranges={ranges!r}, buffer unchanged", flush=True)
+                send(view, 2176)  # Undo the seed replacement.
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42089 cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),

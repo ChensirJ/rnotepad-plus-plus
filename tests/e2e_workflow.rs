@@ -1,4 +1,4 @@
-use rnotepad_plus_plus::editor::{CursorSet, EditorState};
+use rnotepad_plus_plus::editor::{CursorSet, Document, EditorState};
 use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
@@ -128,6 +128,175 @@ fn assert_copy_document_path(command: u32, stem: &str) {
         );
         println!("Notepad++ v8.8.8 {command}: Unicode clipboard matches; buffer and reverse selection unchanged");
     }
+}
+
+#[test]
+fn locale_sort_compares_selection_caret_and_undo_bytes() {
+    let suffix = "\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let base = format!("\r\n  keep{suffix}");
+    let seeded = base.replace("  keep", "b\r\nA\r\nitem10\r\nitem2");
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    let run = |start: usize, end: usize, descending: bool| {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = seeded.clone();
+        editor.active_document_mut().newline = "CRLF".into();
+        let cursors = CursorSet {
+            positions: vec![(start, end)],
+        };
+        let count = editor.sort_lines_locale(&cursors, descending);
+        (count, editor, cursors)
+    };
+    let b_start = seeded.find("b\r\n").unwrap();
+    let item2_start = seeded.find("item2").unwrap();
+    let item2_end = item2_start + "item2".len();
+    for (command, stem, descending, start, end, expected_block) in [
+        (
+            42100,
+            "sort-locale-ascending",
+            false,
+            b_start,
+            item2_end,
+            "A\r\nb\r\nitem2\r\nitem10",
+        ),
+        (
+            42101,
+            "sort-locale-descending",
+            true,
+            b_start,
+            item2_end,
+            "item10\r\nitem2\r\nb\r\nA",
+        ),
+    ] {
+        let (count, mut editor, _) = run(start, end, descending);
+        assert_eq!(count, 4);
+        let edited = editor.active_document().text.clone();
+        let expected = seeded.replace("b\r\nA\r\nitem10\r\nitem2", expected_block);
+        assert_eq!(edited, expected);
+        if let Some(root) = &oracle {
+            assert_eq!(
+                fs::read(root.join(format!("{stem}-edited.bin"))).unwrap(),
+                edited.as_bytes(),
+                "command {command}"
+            );
+        }
+        editor.undo();
+        assert_eq!(editor.active_document().text, seeded);
+        if let Some(root) = &oracle {
+            assert_eq!(
+                fs::read(root.join(format!("{stem}-undone.bin"))).unwrap(),
+                seeded.as_bytes()
+            );
+            println!(
+                "Notepad++ v8.8.8 {command}: locale selection sort and single undo bytes match"
+            );
+        }
+    }
+    let caret_ascending =
+        "\r\n\r\n\tlast\r\n\tαlpha \t\n \t\n  beta  \r\nA\r\nb\r\nitem2\r\nitem10";
+    let (_, mut editor, _) = run(0, 0, false);
+    let edited = editor.active_document().text.clone();
+    assert_eq!(edited, caret_ascending);
+    if let Some(root) = &oracle {
+        assert_eq!(
+            fs::read(root.join("sort-locale-caret-ascending-edited.bin")).unwrap(),
+            edited.as_bytes()
+        );
+    }
+    editor.undo();
+    assert_eq!(editor.active_document().text, seeded);
+
+    let caret_descending =
+        "item10\r\nitem2\r\nb\r\nA\r\n  beta  \r\n \t\n\tαlpha \t\n\tlast\r\n\r\n";
+    let (_, mut editor, _) = run(b_start, b_start, true);
+    let edited = editor.active_document().text.clone();
+    assert_eq!(edited, caret_descending);
+    if let Some(root) = &oracle {
+        assert_eq!(
+            fs::read(root.join("sort-locale-caret-descending-edited.bin")).unwrap(),
+            edited.as_bytes()
+        );
+    }
+    editor.undo();
+    assert_eq!(editor.active_document().text, seeded);
+
+    let (_, editor, _) = run(b_start, item2_start, false);
+    let edited = editor.active_document().text.clone();
+    let expected = seeded.replace("b\r\nA\r\nitem10\r\n", "A\r\nb\r\nitem10\r\n");
+    assert_eq!(edited, expected);
+    if let Some(root) = &oracle {
+        assert_eq!(
+            fs::read(root.join("sort-locale-line-start-edited.bin")).unwrap(),
+            edited.as_bytes()
+        );
+        println!("Notepad++ v8.8.8 42100/42101: caret-only and line-start locale sort bytes match");
+    }
+}
+
+#[test]
+fn begin_end_select_column_mode_matches_rectangular_ranges() {
+    let input = "alpha one\r\nbeta two\r\ngamma three\r\n";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let anchor = input.find("one").unwrap();
+    let caret = input.find("three").unwrap() + 2;
+    assert_eq!(editor.begin_or_end_select_column(anchor), None);
+    let ranges = editor.begin_or_end_select_column(caret).unwrap();
+    assert_eq!(ranges.len(), 3);
+    let selected: Vec<&str> = ranges.iter().map(|(from, to)| &input[*from..*to]).collect();
+    // Columns 4..6 of each line: "on", "wo", "th".
+    assert_eq!(selected, vec!["on", "wo", "th"]);
+    assert!(editor
+        .begin_or_end_select_column(input.find("beta").unwrap())
+        .is_none());
+}
+
+#[test]
+fn begin_end_select_column_mode_compares_ranges_to_notepadpp() {
+    let suffix = "\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let seeded = format!("\r\nabcd\r\nefgh\r\nijkl{suffix}");
+    let anchor = seeded.find("abcd").unwrap() + 1;
+    let caret = seeded.find("ijkl").unwrap() + 3;
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = seeded.clone();
+    assert_eq!(editor.begin_or_end_select_column(anchor), None);
+    let ranges = editor.begin_or_end_select_column(caret).unwrap();
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(root) = &oracle {
+        assert_eq!(
+            fs::read(root.join("column-select-input.bin")).unwrap(),
+            seeded.as_bytes()
+        );
+        let begin = fs::read(root.join("column-select-begin.txt")).unwrap();
+        assert!(
+            begin.is_empty(),
+            "begin stage must not expose a range: {begin:?}"
+        );
+        let recorded = fs::read_to_string(root.join("column-select-end.txt")).unwrap();
+        let mut expected: Vec<(usize, usize)> = recorded
+            .lines()
+            .map(|line| {
+                let (a, b) = line.split_once(' ').unwrap();
+                (a.parse().unwrap(), b.parse().unwrap())
+            })
+            .collect();
+        expected.sort_unstable();
+        let mut actual: Vec<(usize, usize)> =
+            ranges.iter().map(|(from, to)| (*from, *to)).collect();
+        actual.sort_unstable();
+        assert_eq!(actual, expected);
+        assert_eq!(
+            fs::read(root.join("column-select-end.bin")).unwrap(),
+            seeded.as_bytes()
+        );
+        println!("Notepad++ v8.8.8 42089: rectangular selection ranges and buffer match");
+    }
+    let selected: Vec<&str> = ranges
+        .iter()
+        .map(|(from, to)| &seeded[*from..*to])
+        .collect();
+    assert_eq!(selected, vec!["bc", "fg", "jk"]);
+    editor.undo();
+    assert_eq!(editor.active_document().text, seeded);
 }
 
 #[test]
@@ -2296,6 +2465,27 @@ fn user_read_only_toggles_active_document_and_all_documents() {
     assert!(editor.documents.iter().all(|doc| doc.read_only));
     assert_eq!(editor.set_all_user_read_only(false), 2);
     assert!(editor.documents.iter().all(|doc| !doc.read_only));
+}
+
+#[test]
+fn toggle_system_read_only_flips_file_attribute_and_restores() {
+    let path = std::env::temp_dir().join(format!("rnp-system-readonly-{}.txt", std::process::id()));
+    fs::write(&path, "attribute fixture\n").unwrap();
+    let mut editor = EditorState::new();
+    let document = Document::open(&path).unwrap();
+    editor.documents.push(document);
+    editor.active = editor.documents.len() - 1;
+    assert!(!editor.active_document().system_read_only);
+    assert_eq!(editor.toggle_system_read_only().unwrap(), Some(true));
+    assert!(fs::metadata(&path).unwrap().permissions().readonly());
+    assert!(editor.active_document().system_read_only);
+    assert_eq!(editor.toggle_system_read_only().unwrap(), Some(false));
+    assert!(!fs::metadata(&path).unwrap().permissions().readonly());
+    assert!(!editor.active_document().system_read_only);
+    // Untitled documents have no file attribute to toggle.
+    editor.new_document();
+    assert_eq!(editor.toggle_system_read_only().unwrap(), None);
+    fs::remove_file(&path).unwrap();
 }
 
 #[test]

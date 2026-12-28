@@ -46,6 +46,7 @@ pub struct Document {
     pub text: String,
     pub dirty: bool,
     pub read_only: bool,
+    pub system_read_only: bool,
     pub encoding: String,
     pub newline: String,
 }
@@ -57,6 +58,7 @@ impl Document {
             text: String::new(),
             dirty: false,
             read_only: false,
+            system_read_only: false,
             encoding: "UTF-8".into(),
             newline: "LF".into(),
         }
@@ -113,6 +115,9 @@ impl Document {
             .and_then(|x| x.to_str())
             .unwrap_or("untitled")
             .to_string();
+        let system_read_only = fs::metadata(&path)
+            .map(|metadata| metadata.permissions().readonly())
+            .unwrap_or(false);
         Ok(Self {
             title,
             path: Some(path),
@@ -124,6 +129,7 @@ impl Document {
             text,
             dirty: false,
             read_only: false,
+            system_read_only,
             encoding: encoding.into(),
         })
     }
@@ -164,6 +170,89 @@ impl Document {
             .to_string();
         self.save()
     }
+}
+
+/// Compare two lines using Notepad++ SortLocale-like collation: ASCII letters
+/// fold case and digit runs compare numerically; all other characters compare
+/// by their Unicode scalar value.
+fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let mut left = a.chars().peekable();
+    let mut right = b.chars().peekable();
+    loop {
+        match (left.peek().copied(), right.peek().copied()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                let mut ln = 0u128;
+                while let Some(&ch) = left.peek() {
+                    if !ch.is_ascii_digit() {
+                        break;
+                    }
+                    ln = ln * 10 + u128::from(ch as u8 - b'0');
+                    left.next();
+                }
+                let mut rn = 0u128;
+                while let Some(&ch) = right.peek() {
+                    if !ch.is_ascii_digit() {
+                        break;
+                    }
+                    rn = rn * 10 + u128::from(ch as u8 - b'0');
+                    right.next();
+                }
+                match ln.cmp(&rn) {
+                    Ordering::Equal => continue,
+                    other => return other,
+                }
+            }
+            (Some(x), Some(y)) => {
+                let xl = x.to_lowercase().next().unwrap_or(x);
+                let yl = y.to_lowercase().next().unwrap_or(y);
+                match xl.cmp(&yl) {
+                    Ordering::Equal => {
+                        left.next();
+                        right.next();
+                    }
+                    other => return other,
+                }
+            }
+        }
+    }
+}
+
+/// Return per-line byte ranges for a rectangular selection between two
+/// arbitrary positions, clamped to each line's content end.
+fn column_selection_ranges(text: &str, anchor: usize, caret: usize) -> Vec<(usize, usize)> {
+    let (start, end) = (anchor.min(caret), anchor.max(caret));
+    let line_of = |position: usize| text[..position.min(text.len())].matches('\n').count();
+    let column_of = |position: usize| {
+        let position = position.min(text.len());
+        position - text[..position].rfind('\n').map_or(0, |i| i + 1)
+    };
+    let (start_line, end_line) = (line_of(start), line_of(end));
+    let (low_col, high_col) = {
+        let (a, b) = (column_of(start), column_of(end));
+        (a.min(b), a.max(b))
+    };
+    let line_starts: Vec<usize> = std::iter::once(0)
+        .chain(text.match_indices('\n').map(|(index, _)| index + 1))
+        .collect();
+    let mut ranges = Vec::new();
+    for line in start_line..=end_line {
+        let line_start = line_starts.get(line).copied().unwrap_or(text.len());
+        let line_end = line_starts
+            .get(line + 1)
+            .map_or(text.len(), |next| next - 1);
+        let line_end = line_end.min(text.len());
+        if line_start > text.len() {
+            break;
+        }
+        let from = (line_start + low_col).min(line_end);
+        let to = (line_start + high_col).min(line_end);
+        ranges.push((from, to));
+    }
+    ranges
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -375,6 +464,7 @@ pub struct EditorState {
     undo: Vec<Vec<String>>,
     redo: Vec<Vec<String>>,
     selection_mark: Option<(usize, usize)>,
+    column_mark: Option<(usize, usize)>,
 }
 impl EditorState {
     pub fn new() -> Self {
@@ -443,6 +533,25 @@ impl EditorState {
             doc.read_only = value;
         }
         self.documents.len()
+    }
+
+    /// Toggle the file-system read-only attribute of the active document (42033).
+    ///
+    /// Mirrors Notepad++'s `TOGGLESYSTEMREADONLY`, which flips the file
+    /// attribute and updates `Buffer::setFileReadOnly`. Untitled documents
+    /// have no attribute to change, so this returns `Ok(None)`.
+    pub fn toggle_system_read_only(&mut self) -> io::Result<Option<bool>> {
+        let path = match self.active_document().path.clone() {
+            Some(path) => path,
+            None => return Ok(None),
+        };
+        let mut permissions = fs::metadata(&path)?.permissions();
+        let toggled = !permissions.readonly();
+        permissions.set_readonly(toggled);
+        fs::set_permissions(&path, permissions)?;
+        let doc = self.active_document_mut();
+        doc.system_read_only = toggled;
+        Ok(Some(toggled))
     }
 
     pub fn save_undo(&mut self) {
@@ -879,6 +988,25 @@ impl EditorState {
             }
         }
         self.selection_mark = Some((self.active, caret));
+        None
+    }
+
+    /// Notepad++ `IDM_EDIT_BEGINENDSELECT_COLUMNMODE` (42089).
+    ///
+    /// The first call remembers the caret; the second call returns per-line
+    /// byte ranges forming a rectangular selection between the remembered
+    /// position and the current caret (Scintilla `SC_SEL_RECTANGLE`).
+    pub fn begin_or_end_select_column(&mut self, caret: usize) -> Option<Vec<(usize, usize)>> {
+        if !self.active_document().text.is_char_boundary(caret) {
+            return None;
+        }
+        if let Some((document, anchor)) = self.column_mark.take() {
+            if document == self.active && self.active_document().text.is_char_boundary(anchor) {
+                let text = &self.active_document().text;
+                return Some(column_selection_ranges(text, anchor, caret));
+            }
+        }
+        self.column_mark = Some((self.active, caret));
         None
     }
 
@@ -2105,6 +2233,120 @@ impl EditorState {
 
     pub fn sort_lines_ignoring_case(&mut self, cursors: &CursorSet, descending: bool) -> usize {
         self.sort_selected_lines(cursors, descending, true)
+    }
+
+    /// Sort selected lines using locale collation (commands 42100/42101).
+    ///
+    /// Matches Notepad++ 8.8.8 `SortLocale` (single stream selection or caret
+    /// only, stable sort, digits as numbers, case-insensitive, symbols kept).
+    /// Selection shapes follow upstream: caret-only sorts the whole document
+    /// except a trailing empty line; a selection ending at a line start stops
+    /// before that line; a final unterminated line gets the document EOL
+    /// appended while sorting, then the trailing EOL is removed.
+    pub fn sort_lines_locale(&mut self, cursors: &CursorSet, descending: bool) -> usize {
+        let snapshot = self.active_document().text.clone();
+        let text = &snapshot;
+        let Some((first, last)) = cursors
+            .positions
+            .iter()
+            .map(|(a, p)| ((*a).min(*p), (*a).max(*p)))
+            .fold(None::<(usize, usize)>, |range, (start, end)| {
+                Some(match range {
+                    Some((first, last)) => (first.min(start), last.max(end)),
+                    None => (start, end),
+                })
+            })
+        else {
+            return 0;
+        };
+        let line_starts: Vec<usize> = std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(index, _)| index + 1))
+            .collect();
+        let line_of = |position: usize| text[..position.min(text.len())].matches('\n').count();
+        let last_line_index = line_starts.len() - 1;
+        let mut noselection = false;
+        let (top_line, bottom_line, start, end, missing_eol) = if first == last {
+            noselection = true;
+            let mut bottom = last_line_index;
+            if line_starts[bottom] == text.len() && bottom > 0 {
+                bottom -= 1;
+            }
+            (
+                0,
+                bottom,
+                0,
+                text.len(),
+                line_starts[last_line_index] != text.len(),
+            )
+        } else {
+            let forward = first < last;
+            let top_line = line_of(if forward { first } else { last });
+            let start = line_starts[top_line];
+            let end_position = if forward { last } else { first }.min(text.len());
+            let mut bottom_line = line_of(end_position);
+            let missing;
+            let end;
+            if line_starts[bottom_line] == end_position {
+                bottom_line = bottom_line.saturating_sub(1);
+                end = line_starts[bottom_line + 1];
+                missing = false;
+            } else if bottom_line == last_line_index {
+                missing = true;
+                end = text.len();
+            } else {
+                missing = false;
+                end = line_starts[bottom_line + 1];
+            }
+            (top_line, bottom_line, start, end, missing)
+        };
+        if bottom_line < top_line {
+            return 0;
+        }
+        let line_count = bottom_line - top_line + 1;
+        if line_count < 2 {
+            return line_count;
+        }
+        let doc_eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
+        let mut lines: Vec<String> = Vec::with_capacity(line_count);
+        for line in top_line..=bottom_line {
+            let line_start = line_starts[line];
+            let next_start = line_starts
+                .get(line + 1)
+                .copied()
+                .unwrap_or(text.len())
+                .min(end);
+            let content = &text[line_start.min(end)..next_start];
+            lines.push(content.to_owned());
+        }
+        if missing_eol {
+            if let Some(last) = lines.last_mut() {
+                last.push_str(doc_eol);
+            }
+        }
+        let key = |line: &str| line.trim_end_matches(['\r', '\n']).to_owned();
+        if descending {
+            lines.sort_by(|a, b| locale_compare(&key(b), &key(a)));
+        } else {
+            lines.sort_by(|a, b| locale_compare(&key(a), &key(b)));
+        }
+        let mut sorted = lines.concat();
+        if missing_eol {
+            if sorted.ends_with("\r\n") {
+                sorted.truncate(sorted.len() - 2);
+            } else if sorted.ends_with('\n') || sorted.ends_with('\r') {
+                sorted.truncate(sorted.len() - 1);
+            }
+        }
+        let replacement = &text[start..end];
+        if sorted == replacement {
+            return line_count;
+        }
+        let _ = noselection;
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(start..end, &sorted);
+        doc.dirty = true;
+        line_count
     }
 
     fn sort_selected_lines(
