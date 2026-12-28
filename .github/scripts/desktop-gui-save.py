@@ -285,6 +285,7 @@ def windows_input(process, log, mode):
         if log.stat().st_size == offset:
             click(*locator(b"RNP_GUI_EDITOR"))
             time.sleep(0.25)
+            press(ord("A"), 0x11)
             press(ord("V"), 0x11)
         expect_action(process, log, f"RNP_GUI_EDITED_BYTES {len(HISTORY_PASTE)}".encode(),
                       "editor input after native Unicode paste", offset=offset)
