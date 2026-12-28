@@ -83,6 +83,7 @@ for latency, memory and consistency with failures visible in CI.
 | Passed | Hosted macOS ARM64 30-minute sample 1 at `b1dce27` | The validator accepted [the companion report](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52221617881/artifacts/18023202872): 1,800.001 s, 6,078,528 consistency checks, peak RSS 26,017,792 bytes, replace-all p95/p99 upper bounds 4.19 ms and maximum 95.86 ms. This completes the six hosted 30-minute samples. The [daily matrix](../.github/workflows/stability.yml) retains raw JSON and stderr for 90 days. |
 | Not implemented | Cross-platform trend/regression gate | [Scheduled workflow](../.github/workflows/stability.yml) records independent samples and retains them for 90 days; it does not enforce a sustained latency/memory trend budget or cover every workload. |
 | Passed | Per-sample stability budgets | The scheduled 600-second and 30-minute jobs now fail each sample when replace-all p95 exceeds **10 ms** or peak memory exceeds **64 MiB**. Raw JSON and stderr remain retained for trend analysis; multi-run trend thresholds remain open. |
+| Passed | Cross-run stability regression gate | Each scheduled sample now compares replace-all p95 and peak memory against a committed platform baseline, failing when either regresses by more than **25%**. Baselines are explicit reviewable JSON files under `stability-baselines/`; updating one requires a deliberate baseline change. |
 
 ## Implementation-level checks
 

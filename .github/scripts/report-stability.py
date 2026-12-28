@@ -39,6 +39,20 @@ def validate_budgets(result, max_replace_p95_ms=None, max_peak_memory_mb=None):
             raise ValueError(f"peak memory {actual:.2f} MiB exceeds budget {max_peak_memory_mb:.2f} MiB")
 
 
+def validate_trend(result, baseline, max_regression_percent):
+    current = {
+        "replace_p95_ns": result["latency"]["replace_all"]["p95_upper_ns"],
+        "peak_rss_bytes": result["peak_rss_bytes"],
+    }
+    for metric, value in current.items():
+        reference = baseline.get(metric)
+        if not isinstance(reference, (int, float)) or reference <= 0:
+            raise ValueError(f"Baseline is missing a positive {metric}")
+        increase = (value - reference) / reference * 100
+        if increase > max_regression_percent:
+            raise ValueError(f"{metric} regressed {increase:.2f}% over baseline; budget is {max_regression_percent:.2f}%")
+
+
 def report_summary(result, name):
     lines = [
         f"### Stability sample: {name}",
@@ -65,6 +79,8 @@ def main():
     parser.add_argument("report", type=Path)
     parser.add_argument("--max-replace-p95-ms", type=float)
     parser.add_argument("--max-peak-memory-mb", type=float)
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--max-regression-percent", type=float, default=25.0)
     args = parser.parse_args()
     if args.seconds < 1:
         parser.error("seconds must be positive")
@@ -107,6 +123,8 @@ def main():
     )
     validate_report(result, args.seconds)
     validate_budgets(result, args.max_replace_p95_ms, args.max_peak_memory_mb)
+    if args.baseline:
+        validate_trend(result, json.loads(args.baseline.read_text(encoding="utf-8")), args.max_regression_percent)
     args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(summary).open("a", encoding="utf-8") as output:

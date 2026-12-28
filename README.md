@@ -111,7 +111,7 @@ cargo build --locked --release --example stability_soak
 python3 .github/scripts/report-stability.py target/release/examples/stability_soak 600 stability/report.json
 ```
 
-The report checks editor-state consistency and records operation latencies and process peak memory. Linux and macOS report peak RSS; Windows reports peak working set. The scheduled 600-second and 30-minute jobs fail a sample when replace-all p95 exceeds 10 ms or peak memory exceeds 64 MiB, and retain original reports and stderr for 90 days. These are per-sample workload budgets; cross-run trend regression remains separate.
+The report checks editor-state consistency and records operation latencies and process peak memory. Linux and macOS report peak RSS; Windows reports peak working set. The scheduled 600-second and 30-minute jobs fail a sample when replace-all p95 exceeds 10 ms, peak memory exceeds 64 MiB, or either metric regresses more than 25% from the committed platform baseline. Original reports and stderr are retained for 90 days.
 
 The [cross-platform build workflow](.github/workflows/build.yml) runs functional checks, platform GUI automation, compatibility fixtures, performance smoke tests and archive validation. Native GUI cases use OS mouse and keyboard input, with file-byte checks for saves and intentional missed-click controls where available.
 
