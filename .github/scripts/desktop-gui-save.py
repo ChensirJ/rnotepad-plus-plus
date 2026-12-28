@@ -70,7 +70,7 @@ def windows_input(process, log, mode):
         raise RuntimeError("Editor is not the foreground window")
     if not user.SetThreadDpiAwarenessContext(user.GetWindowDpiAwarenessContext(window)):
         raise ctypes.WinError(ctypes.get_last_error())
-    def click(x, y):
+    def click(x, y, *, hover=None):
         if user.GetForegroundWindow() != window:
             raise RuntimeError("Editor lost foreground focus")
         client = wintypes.RECT()
@@ -81,6 +81,13 @@ def windows_input(process, log, mode):
         point = wintypes.POINT(x, y)
         if not user.ClientToScreen(window, ctypes.byref(point)) or not user.SetCursorPos(point.x, point.y):
             raise ctypes.WinError(ctypes.get_last_error())
+        if hover is not None:
+            wait_for_gui_log(process, log, rb"^RNP_GUI_HOVER " + re.escape(hover.encode()) + rb"\r?$",
+                             f"pointer over {hover}")
+        else:
+            time.sleep(0.1)
+        if user.GetForegroundWindow() != window:
+            raise RuntimeError("Editor lost foreground focus before the click")
         user.mouse_event(2, 0, 0, 0, 0)
         time.sleep(0.05)
         user.mouse_event(4, 0, 0, 0, 0)
@@ -89,18 +96,25 @@ def windows_input(process, log, mode):
     def type_letters(keys):
         for key in keys.upper():
             user.keybd_event(ord(key), 0, 0, 0)
+            time.sleep(0.02)
             user.keybd_event(ord(key), 0, 2, 0)
+            time.sleep(0.02)
         time.sleep(0.2)
 
     coordinates = control_coordinates(process, log)
     find, replace, replace_all, save = (coordinates[i:i + 2] for i in range(0, 8, 2))
     if mode != "save":
-        click(*find)
+        click(*find, hover="find")
         type_letters("needle")
-        click(*replace)
+        expect_action(process, log, b'RNP_GUI_FIND_INPUT "needle"', "exact Find input")
+        click(*replace, hover="replace")
         type_letters("patch")
-        click(*(replace if mode == "miss-replace" else replace_all))
-        if mode != "miss-replace":
+        expect_action(process, log, b'RNP_GUI_REPLACE_INPUT "patch"', "exact Replace input")
+        if mode == "miss-replace":
+            click(*replace)
+        else:
+            click(*replace_all, hover="replace-all")
+            expect_action(process, log, b"RNP_GUI_REPLACE_ALL_CLICKED", "Replace all click")
             expect_action(process, log, b"RNP_GUI_REPLACED 3", "three replacements before Save")
         click(*(find if mode == "miss-save" else save))
         if mode != "miss-save":
@@ -164,7 +178,7 @@ def main():
                     time.sleep(0.1)
                 if mode.startswith("miss-") and actual == original:
                     if sys.platform == "win32":
-                        unexpected = b"RNP_GUI_REPLACED " if mode == "miss-replace" else b"RNP_GUI_SAVED"
+                        unexpected = b"RNP_GUI_REPLACE_ALL_CLICKED" if mode == "miss-replace" else b"RNP_GUI_SAVED"
                         if any(line.startswith(unexpected) for line in log.read_bytes().splitlines()):
                             raise AssertionError(f"Unexpected action logged in {mode}: {unexpected!r}")
                     print(f"{sys.platform} GUI ({mode}): byte assertion failed (exit 42); original bytes unchanged")

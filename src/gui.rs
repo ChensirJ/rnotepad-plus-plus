@@ -856,6 +856,22 @@ impl eframe::App for RNotepadApp {
                 ui.checkbox(&mut self.whole_word, "Word");
                 let replace_all = ui.button("Replace all");
                 if report_gui_test {
+                    if cfg!(target_os = "windows") {
+                        let log_control = |name: &str, control: &egui::Response| {
+                            if control.hovered() {
+                                eprintln!("RNP_GUI_HOVER {name}");
+                            }
+                        };
+                        log_control("find", &find);
+                        log_control("replace", &replace);
+                        log_control("replace-all", &replace_all);
+                        if find.changed() {
+                            eprintln!("RNP_GUI_FIND_INPUT {:?}", self.search);
+                        }
+                        if replace.changed() {
+                            eprintln!("RNP_GUI_REPLACE_INPUT {:?}", self.replacement);
+                        }
+                    }
                     let scale = ctx.pixels_per_point();
                     let transform = if cfg!(target_os = "macos") {
                         ctx.input(|input| {
@@ -883,6 +899,9 @@ impl eframe::App for RNotepadApp {
                     }
                 }
                 if replace_all.clicked() {
+                    if report_gui_test {
+                        eprintln!("RNP_GUI_REPLACE_ALL_CLICKED");
+                    }
                     let count = self.state.replace_all_matching(
                         &self.search,
                         &self.replacement,
