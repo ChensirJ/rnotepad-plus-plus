@@ -3,6 +3,37 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn binary_copy_cut_and_paste_preserve_selection_bytes_and_one_undo() {
+    let input = "ab\0cd\r\nefgh";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let payload = editor.copy_selection_binary(0, 5).unwrap();
+    assert_eq!(payload, b"ab\0cd\0");
+    assert_eq!(editor.active_document().text, input);
+    // Paste using the recorded length keeps the embedded NUL byte.
+    assert_eq!(
+        editor.paste_selection_binary(7, 7, &payload, Some(5)),
+        Some(12)
+    );
+    assert_eq!(editor.active_document().text, "ab\0cd\r\nab\0cdefgh");
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    // Without a recorded length, CF_TEXT truncates at the first NUL.
+    assert_eq!(editor.paste_selection_binary(7, 7, &payload, None), Some(9));
+    assert_eq!(editor.active_document().text, "ab\0cd\r\nabefgh");
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    // Cut erases the selection and returns the same NUL-terminated payload.
+    let cut = editor.cut_selection_binary(0, 5).unwrap();
+    assert_eq!(cut, payload);
+    assert_eq!(editor.active_document().text, "\r\nefgh");
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    // Empty selection is a no-op.
+    assert!(editor.copy_selection_binary(2, 2).is_none());
+}
+
+#[test]
 fn copy_all_names_matches_tab_order_and_clipboard() {
     assert_copy_tabs(false);
 }

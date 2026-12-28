@@ -1041,6 +1041,8 @@ impl eframe::App for RNotepadApp {
                             let blank_below = ui.button("Insert Blank Line Below").clicked();
                             let cut = ui.button("Cut").clicked();
                             let copy = ui.button("Copy").clicked();
+                            let copy_binary = ui.button("Copy Binary").clicked();
+                            let cut_binary = ui.button("Cut Binary").clicked();
                             if trim_leading
                                 || trim_trailing
                                 || trim_both
@@ -1084,6 +1086,8 @@ impl eframe::App for RNotepadApp {
                                 || blank_below
                                 || cut
                                 || copy
+                                || copy_binary
+                                || cut_binary
                             {
                                 ui.close_menu();
                                 let id = egui::Id::new(("document-editor", self.state.active));
@@ -1148,8 +1152,8 @@ impl eframe::App for RNotepadApp {
                                 };
                                 let count = if numeric_result.is_some() {
                                     0
-                                } else if cut || copy {
-                                    let clipboard = if cut {
+                                } else if cut || copy || cut_binary || copy_binary {
+                                    let clipboard = if cut || cut_binary {
                                         self.state.cut_selection(anchor, caret)
                                     } else {
                                         self.state.copy_selection(anchor, caret).map(str::to_owned)
@@ -1309,8 +1313,8 @@ impl eframe::App for RNotepadApp {
                                         Ok(count) => format!("Reordered {count} numeric line(s)"),
                                         Err(error) => error.into(),
                                     }
-                                } else if cut || copy {
-                                    match (count, cut) {
+                                } else if cut || copy || cut_binary || copy_binary {
+                                    match (count, cut || cut_binary) {
                                         (0, _) => "No selection",
                                         (_, true) => "Cut selection",
                                         (_, false) => "Copied selection",

@@ -1016,6 +1016,50 @@ impl EditorState {
         Some(start + clipboard.len())
     }
 
+    /// Binary copy (command 42002-adjacent 42048): return selected bytes as a
+    /// NUL-terminated multibyte payload, matching Notepad++ `CF_TEXT` plus the
+    /// trailing zero terminator. Untitled/selection-less documents yield `None`.
+    pub fn copy_selection_binary(&self, anchor: usize, caret: usize) -> Option<Vec<u8>> {
+        let selected = self.copy_selection(anchor, caret)?;
+        let mut payload = selected.as_bytes().to_vec();
+        payload.push(0);
+        Some(payload)
+    }
+
+    /// Binary cut (42049): copy the NUL-terminated selection payload and erase
+    /// the selection in one undo step.
+    pub fn cut_selection_binary(&mut self, anchor: usize, caret: usize) -> Option<Vec<u8>> {
+        let payload = self.copy_selection_binary(anchor, caret)?;
+        self.cut_selection(anchor, caret)?;
+        Some(payload)
+    }
+
+    /// Binary paste (42050): insert raw clipboard bytes up to the recorded
+    /// length (or the first NUL when no length is given), allowing embedded
+    /// NUL characters that ordinary UNICODE paste would truncate.
+    pub fn paste_selection_binary(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        payload: &[u8],
+        recorded_length: Option<usize>,
+    ) -> Option<usize> {
+        let length = match recorded_length {
+            Some(length) => length.min(payload.len()),
+            None => payload
+                .iter()
+                .position(|byte| *byte == 0)
+                .unwrap_or(payload.len()),
+        };
+        let start = anchor.min(caret);
+        let end = anchor.max(caret);
+        let text = &self.active_document().text;
+        text.get(start..end)?;
+        let inserted = String::from_utf8_lossy(&payload[..length]).into_owned();
+        self.replace_selections(&mut [(start, end)], &inserted);
+        Some(start + inserted.len())
+    }
+
     pub fn delete_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
         let text = &self.active_document().text;
         let mut ranges: Vec<(usize, usize)> = cursors
