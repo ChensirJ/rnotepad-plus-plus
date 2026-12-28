@@ -3,6 +3,33 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn select_all_uses_utf8_byte_offsets_without_editing_document() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let document = editor.active_document();
+    let mut selection = CursorSet::primary(input.find("lpha").unwrap());
+    selection.select_all(&document.text);
+    let [(start, end)] = selection.ranges() else {
+        panic!("expected one selection")
+    };
+    assert_eq!((*start, *end), (0, input.len()));
+    assert_eq!(document.text.as_bytes(), input.as_bytes());
+    assert!(!document.dirty);
+    if let Some(path) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(path.join("select-all-range.txt")).unwrap(),
+            format!("{start} {end}\n").as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("select-all-buffer.bin")).unwrap(),
+            document.text.as_bytes()
+        );
+        println!("Notepad++ v8.8.8 Select All: byte range {start}..{end} matches and buffer bytes unchanged");
+    }
+}
+
+#[test]
 fn paste_unicode_clipboard_replaces_selection_and_undoes_once() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);

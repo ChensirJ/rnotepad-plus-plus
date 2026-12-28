@@ -124,6 +124,10 @@ impl CursorSet {
     pub fn ranges(&self) -> &[(usize, usize)] {
         &self.positions
     }
+    pub fn select_all(&mut self, text: &str) {
+        self.positions.clear();
+        self.positions.push((0, text.len()));
+    }
     pub fn move_line_boundary(&mut self, text: &str, end: bool, extend: bool) {
         for (anchor, position) in &mut self.positions {
             let pos = (*position).min(text.len());

@@ -285,8 +285,8 @@ impl eframe::App for RNotepadApp {
             && ctx
                 .input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::A))
         {
-            let length = self.state.active_document().text.len();
-            self.cursor_set.positions = vec![(0, length)];
+            self.cursor_set
+                .select_all(&self.state.active_document().text);
             self.status = "Selected all".into();
         }
         if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::D)) {
@@ -1191,19 +1191,23 @@ impl eframe::App for RNotepadApp {
                 .layouter(&mut layouter)
                 .show(ui);
                 changed = output.response.changed();
-                if let Some(range) = output.cursor_range {
+                if let Some(range) = output.cursor_range.filter(|_| folded.is_empty()) {
+                    let byte = |index| {
+                        doc.text
+                            .char_indices()
+                            .nth(index)
+                            .map_or(doc.text.len(), |(offset, _)| offset)
+                    };
+                    let anchor = byte(range.secondary.ccursor.index);
+                    let caret = byte(range.primary.ccursor.index);
                     let multi_click = output.response.clicked()
                         && ctx.input(|i| i.modifiers.command || i.modifiers.ctrl);
                     if multi_click {
-                        self.cursor_set.add_cursor(range.primary.ccursor.index);
-                        self.status =
-                            format!("Added mouse cursor at byte {}", range.primary.ccursor.index);
+                        self.cursor_set.add_cursor(caret);
+                        self.status = format!("Added mouse cursor at byte {caret}");
                     } else {
                         self.cursor_set = CursorSet::default();
-                        self.cursor_set.add_selection(
-                            range.secondary.ccursor.index,
-                            range.primary.ccursor.index,
-                        );
+                        self.cursor_set.add_selection(anchor, caret);
                     }
                 }
             });

@@ -160,6 +160,7 @@ def main():
                     (42001, "cut", (fixture.index(b"lpha") + 4, fixture.index("αlpha".encode()))),
                     (42002, "copy", (fixture.index(b"lpha") + 2, fixture.index("αlpha".encode()))),
                     (42005, "paste", (fixture.index(b"beta") + 4, fixture.index(b"beta"))),
+                    (42007, "select-all", trim_selection),
                     (42006, "delete-selection", (fixture.index(b"beta") + 2, fixture.index(b"eep"))),
                     (42009, "unindent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
                     (42008, "indent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
@@ -188,10 +189,16 @@ def main():
                             raise AssertionError(f"Notepad++ {name} did not update the system clipboard")
                         (root / f"{name}-clipboard.bin").write_bytes(clipboard_text())
                     edited = contents()
-                    if name == "copy":
+                    if name in ("copy", "select-all"):
                         if edited != fixture:
-                            raise AssertionError("Notepad++ Copy changed the document bytes")
-                        (root / "copy-buffer.bin").write_bytes(edited)
+                            raise AssertionError(f"Notepad++ {name} changed the document bytes")
+                        (root / f"{name}-buffer.bin").write_bytes(edited)
+                        if name == "select-all":
+                            start = send(view, 2143)  # SCI_GETSELECTIONSTART
+                            end = send(view, 2145)  # SCI_GETSELECTIONEND
+                            if (start, end) != (0, len(fixture)):
+                                raise AssertionError(f"Notepad++ Select All byte range: {(start, end)}")
+                            (root / "select-all-range.txt").write_bytes(f"{start} {end}\n".encode("ascii"))
                         continue
                     (root / f"{name}-edited.bin").write_bytes(edited)
                     if name == "uppercase":
