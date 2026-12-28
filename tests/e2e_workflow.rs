@@ -3,6 +3,77 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn autocomplete_uses_current_file_words_and_replaces_prefix_in_one_undo() {
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "alpha alphabet alpine beta\nalph".into();
+    let caret = editor.active_document().text.len();
+    assert_eq!(editor.word_prefix_at(caret).1, "alph");
+    assert_eq!(
+        editor.autocomplete_candidates(caret, true),
+        vec!["alpha", "alphabet"]
+    );
+    let caret = editor.accept_completion(caret, "alphabet").unwrap();
+    assert_eq!(
+        editor.active_document().text,
+        "alpha alphabet alpine beta\nalphabet"
+    );
+    assert_eq!(caret, editor.active_document().text.len());
+    editor.undo();
+    assert_eq!(
+        editor.active_document().text,
+        "alpha alphabet alpine beta\nalph"
+    );
+    // Single-character minimum prefix; no prefix produces no candidates.
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "  beta".into();
+    assert!(editor.autocomplete_candidates(2, true).is_empty());
+    assert!(editor.autocomplete_candidates(0, true).is_empty());
+}
+
+#[test]
+fn path_completion_lists_directory_entries_matching_fragment() {
+    let dir = std::env::temp_dir().join(format!("rnp-path-complete-{}", std::process::id()));
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    fs::write(dir.join("alpha.txt"), b"").unwrap();
+    fs::write(dir.join("alpine.txt"), b"").unwrap();
+    fs::write(dir.join("beta.txt"), b"").unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "open al".into();
+    let candidates = editor.path_completion_candidates(7, &dir);
+    assert_eq!(candidates, vec!["alpha.txt", "alpine.txt"]);
+    editor.active_document_mut().text = "open sub/".into();
+    let candidates = editor.path_completion_candidates(9, &dir);
+    assert!(candidates.is_empty());
+    editor.active_document_mut().text = "open al".into();
+    let caret = editor.accept_completion(7, "alpha.txt").unwrap();
+    assert_eq!(caret, editor.active_document().text.len());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn function_call_tips_find_declarations_and_cycle() {
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "int add(int a, int b) {}\nvoid print() {}\nadd".into();
+    let caret = editor.active_document().text.len();
+    let tips = editor.function_call_tips(caret);
+    assert_eq!(tips, vec!["add(int a, int b)"]);
+    assert_eq!(
+        editor.start_call_tip(caret).as_deref(),
+        Some("add(int a, int b)")
+    );
+    assert_eq!(
+        editor.cycle_call_tip(true).as_deref(),
+        Some("add(int a, int b)")
+    );
+    assert_eq!(
+        editor.cycle_call_tip(false).as_deref(),
+        Some("add(int a, int b)")
+    );
+    editor.active_document_mut().text = "foo(".into();
+    assert!(editor.function_call_tips(4).is_empty());
+}
+
+#[test]
 fn copy_link_finds_url_under_caret_and_preserves_buffer() {
     let input = "see https://example.com/a?b=1, and (http://x.test/p).";
     let mut editor = EditorState::new();

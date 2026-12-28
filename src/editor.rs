@@ -663,6 +663,8 @@ pub struct EditorState {
     redo: Vec<Vec<String>>,
     selection_mark: Option<(usize, usize)>,
     column_mark: Option<(usize, usize)>,
+    call_tips: Vec<String>,
+    call_tip_index: usize,
 }
 impl EditorState {
     pub fn new() -> Self {
@@ -1027,6 +1029,159 @@ impl EditorState {
         }
         self.replace_selections(&mut [(start, end)], clipboard);
         Some(start + clipboard.len())
+    }
+
+    /// Return the identifier prefix immediately before `caret` and its byte
+    /// start, used by autocomplete commands 50000/50001/50006.
+    pub fn word_prefix_at(&self, caret: usize) -> (usize, &str) {
+        let text = &self.active_document().text;
+        let mut caret = caret.min(text.len());
+        while caret > 0 && !text.is_char_boundary(caret) {
+            caret -= 1;
+        }
+        let mut start = caret;
+        while start > 0 {
+            let Some((index, ch)) = text[..start].char_indices().next_back() else {
+                break;
+            };
+            if ch.is_alphanumeric() || ch == '_' || ch == '-' {
+                start = index;
+            } else {
+                break;
+            }
+        }
+        (start, &text[start..caret])
+    }
+
+    /// Completion candidates for the word prefix at `caret` (commands 50000
+    /// word list / 50001 current-file words). Candidates are unique, sorted,
+    /// and exclude the exact prefix; at least one character is required like
+    /// Notepad++'s `AutoCompletion` behavior.
+    pub fn autocomplete_candidates(&self, caret: usize, current_file_only: bool) -> Vec<String> {
+        let (start, prefix) = self.word_prefix_at(caret);
+        let _ = start;
+        if prefix.is_empty() {
+            return Vec::new();
+        }
+        let mut words = std::collections::BTreeSet::new();
+        let text = &self.active_document().text;
+        for word in text.split(|ch: char| !(ch.is_alphanumeric() || ch == '_' || ch == '-')) {
+            if word.len() > prefix.len() && word.starts_with(prefix) {
+                words.insert(word.to_string());
+            }
+        }
+        if !current_file_only {
+            for keyword in ["function", "return", "struct", "const", "class", "public"] {
+                if keyword.len() > prefix.len() && keyword.starts_with(prefix) {
+                    words.insert(keyword.to_string());
+                }
+            }
+        }
+        words.into_iter().collect()
+    }
+
+    /// Path completion candidates at the caret (command 50006). `directory`
+    /// supplies the base directory; results are basenames matching the partial
+    /// path text after the last separator.
+    pub fn path_completion_candidates(&self, caret: usize, directory: &Path) -> Vec<String> {
+        let text = &self.active_document().text;
+        let caret = caret.min(text.len());
+        let start = text[..caret]
+            .rfind(|ch: char| ch.is_whitespace() || matches!(ch, '"' | '\'' | '('))
+            .map_or(0, |index| index + 1);
+        let fragment = &text[start..caret];
+        let (base, prefix) = match fragment.rfind(['/', '\\']) {
+            Some(index) => {
+                let dir_part = &fragment[..index];
+                (directory.join(dir_part), &fragment[index + 1..])
+            }
+            None => (directory.to_path_buf(), fragment),
+        };
+        let Ok(entries) = std::fs::read_dir(base) else {
+            return Vec::new();
+        };
+        let mut names: Vec<String> = entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| name.starts_with(prefix))
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Replace the identifier prefix at `caret` with `candidate` in one undo
+    /// step and return the new caret position.
+    pub fn accept_completion(&mut self, caret: usize, candidate: &str) -> Option<usize> {
+        let (start, prefix) = self.word_prefix_at(caret);
+        if prefix.is_empty() || candidate.len() <= prefix.len() {
+            return None;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text
+            .replace_range(start..caret.min(doc.text.len()), candidate);
+        doc.dirty = true;
+        Some(start + candidate.len())
+    }
+
+    /// Build function call tips from declarations in the active document
+    /// (`name(param, ...)` or `fn name(...)`), used by commands 50002/50010/50011.
+    pub fn function_call_tips(&self, caret: usize) -> Vec<String> {
+        let text = &self.active_document().text;
+        let (_, prefix) = self.word_prefix_at(caret);
+        let needle = if prefix.is_empty() {
+            text[..caret.min(text.len())]
+                .chars()
+                .next_back()
+                .filter(|ch| *ch == '(')
+                .map(|_| "")
+        } else {
+            Some(prefix)
+        };
+        let Some(needle) = needle else {
+            return Vec::new();
+        };
+        let mut tips = Vec::new();
+        let mut offset = 0;
+        while let Some(relative) = text[offset..].find('(') {
+            let open = offset + relative;
+            let before = text[..open].trim_end();
+            let name_start = before
+                .rfind(|ch: char| !(ch.is_alphanumeric() || ch == '_'))
+                .map_or(0, |index| index + 1);
+            let name = &before[name_start..];
+            if needle.is_empty() || name.ends_with(needle) {
+                if let Some(close_relative) = text[open..].find(')') {
+                    let signature = &text[name_start..open + close_relative + 1];
+                    if !signature.contains('\n') && !tips.iter().any(|tip| tip == signature) {
+                        tips.push(signature.to_string());
+                    }
+                }
+            }
+            offset = open + 1;
+        }
+        tips
+    }
+
+    /// Start or restart the function call tip selection at `caret` (50002).
+    pub fn start_call_tip(&mut self, caret: usize) -> Option<String> {
+        self.call_tips = self.function_call_tips(caret);
+        self.call_tip_index = 0;
+        self.call_tips.first().cloned()
+    }
+
+    /// Move to the previous/next call tip (50010/50011), wrapping around.
+    pub fn cycle_call_tip(&mut self, next: bool) -> Option<String> {
+        if self.call_tips.is_empty() {
+            return None;
+        }
+        let len = self.call_tips.len();
+        self.call_tip_index = if next {
+            (self.call_tip_index + 1) % len
+        } else {
+            (self.call_tip_index + len - 1) % len
+        };
+        self.call_tips.get(self.call_tip_index).cloned()
     }
 
     /// Return the byte range of the URL under or immediately before `caret`
