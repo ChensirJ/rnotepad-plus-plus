@@ -321,6 +321,19 @@ def main():
                         (root / f"whole-word-{command}-ranges.txt").write_bytes(
                             "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
                     send(view, 2160, 0, 6)
+                    send(view, 2573, 13, 7)
+                    send(view, 2573, 38, 32)
+                    send(frame, 0x0111, 42099)
+                    skip_ranges = [(send(view, 2579, i), send(view, 2577, i))
+                                   for i in range(send(view, 2570))]
+                    if skip_ranges != [(0, 6), (7, 13)]:
+                        raise AssertionError(f"Notepad++ 42099 unexpected ranges: {skip_ranges!r}")
+                    if contents() != fixture:
+                        raise AssertionError("Notepad++ 42099 changed the buffer")
+                    (root / "multiselect-skip-ranges.txt").write_bytes(
+                        "".join(f"{anchor} {caret}\n" for anchor, caret in skip_ranges).encode("ascii"))
+                    (root / "multiselect-skip-buffer.bin").write_bytes(contents())
+                    send(view, 2160, 0, 6)
                     send(view, 2573, 7, 13)  # SCI_ADDSELECTION(caret, anchor): reverse.
                     send(view, 2573, 38, 32)  # Third, forward selection.
                     for stage in ("two", "one", "minimum"):
