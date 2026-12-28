@@ -224,44 +224,16 @@ if mode == "print-pdf" {
         _ = pathField
         Thread.sleep(forTimeInterval: 0.2)
         key(0, flags: .maskCommand) // Replace any previous Go to Folder path.
-        paste(directory.resolvingSymlinksInPath().path)
+        paste(directory.resolvingSymlinksInPath().appendingPathComponent(names[i]).path)
         Thread.sleep(forTimeInterval: 0.5)
-        key(36) // Navigate to the directory, then select the file explicitly.
-        func entryForFile() -> AXUIElement? {
-            lookupControl(attempts: 30) {
-                attribute($0, kAXRoleAttribute) as? String == kAXStaticTextRole && named($0, names[i])
-            }
-        }
-        var entry = entryForFile()
-        if entry == nil {
-            // The Go to Folder sheet can swallow the first Return; retry once.
-            Thread.sleep(forTimeInterval: 0.5)
-            key(36)
-            entry = entryForFile()
-        }
-        guard let entry else {
-            fail("file entry \(names[i]) did not appear after Go to Folder")
-        }
-        func geometry(_ element: AXUIElement, _ name: String, _ type: AXValueType, _ output: UnsafeMutableRawPointer) {
-            guard let raw = attribute(element, name), CFGetTypeID(raw) == AXValueGetTypeID(),
-                  AXValueGetValue(raw as! AXValue, type, output) else {
-                fail("Missing \(name) for a native file chooser control")
-            }
-        }
-        func clickNative(_ element: AXUIElement) {
-            var origin = CGPoint.zero
-            var size = CGSize.zero
-            geometry(element, kAXPositionAttribute, .cgPoint, &origin)
-            geometry(element, kAXSizeAttribute, .cgSize, &size)
-            guard size.width > 0, size.height > 0 else { fail("Native file chooser control is not visible") }
-            clickScreen(CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2))
-        }
-        clickNative(entry)
+        key(36) // Resolve the full file path and select it in the open panel.
         let open = waitForControl("enabled Open button") {
             attribute($0, kAXRoleAttribute) as? String == kAXButtonRole && named($0, "Open") &&
                 attribute($0, kAXEnabledAttribute) as? Bool == true
         }
-        clickNative(open)
+        guard AXUIElementPerformAction(open, kAXPressAction as CFString) == .success else {
+            fail("Could not activate the Open button")
+        }
         let active = "RNP_GUI_ACTIVE \(names[i])"
         guard observed(active, after: offset) else { fail("Native chooser did not open \(names[i])") }
         print("darwin GUI (open-tabs): native chooser opened \(names[i])")
