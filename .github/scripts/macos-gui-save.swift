@@ -167,9 +167,13 @@ if mode == "print-pdf" {
     // therefore writes the PDF directly to the target instead of opening the
     // AppKit Save-as-PDF sheet, which is not exposed in the AX hierarchy.
     let printButton = waitForControl("native Print panel button") { element in
-        attribute(element, kAXRoleAttribute) as? String == kAXButtonRole &&
-            named(element, "Print") &&
-            attribute(element, kAXEnabledAttribute) as? Bool == true
+        guard attribute(element, kAXRoleAttribute) as? String == kAXButtonRole,
+              named(element, "Print") else { return false }
+        // AXEnabled is a CFBoolean on some AppKit versions and an NSNumber on
+        // others; treat a missing/true value as enabled and only reject false.
+        if let enabled = attribute(element, kAXEnabledAttribute) as? Bool { return enabled }
+        if let enabled = attribute(element, kAXEnabledAttribute) as? NSNumber { return enabled.boolValue }
+        return true
     }
     print("darwin GUI (print-pdf): native print panel appeared")
     guard AXUIElementPerformAction(printButton, kAXPressAction as CFString) == .success else {
