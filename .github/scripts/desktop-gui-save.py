@@ -289,6 +289,38 @@ def windows_input(process, log, mode):
         return
 
     if mode == "open-tabs":
+        pointer_word = wintypes.WPARAM
+
+        class KeyboardInput(ctypes.Structure):
+            _fields_ = [("virtual_key", wintypes.WORD), ("scan", wintypes.WORD),
+                        ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                        ("extra_info", pointer_word)]
+
+        class MouseInput(ctypes.Structure):
+            _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG),
+                        ("data", wintypes.DWORD), ("flags", wintypes.DWORD),
+                        ("time", wintypes.DWORD), ("extra_info", pointer_word)]
+
+        class InputPayload(ctypes.Union):
+            _fields_ = [("keyboard", KeyboardInput), ("mouse", MouseInput)]
+
+        class Input(ctypes.Structure):
+            _fields_ = [("kind", wintypes.DWORD), ("payload", InputPayload)]
+
+        user.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(Input), ctypes.c_int]
+        user.SendInput.restype = wintypes.UINT
+
+        def type_path(path):
+            encoded = str(path).encode("utf-16-le")
+            events = (Input * len(encoded))()
+            for i in range(0, len(encoded), 2):
+                unit = int.from_bytes(encoded[i:i + 2], "little")
+                events[i] = Input(1, InputPayload(keyboard=KeyboardInput(0, unit, 4, 0, 0)))
+                events[i + 1] = Input(1, InputPayload(keyboard=KeyboardInput(0, unit, 6, 0, 0)))
+            sent = user.SendInput(len(events), events, ctypes.sizeof(Input))
+            if sent != len(events):
+                raise RuntimeError(f"Injected {sent}/{len(events)} file path key events")
+
         def wait_foreground(predicate, description):
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline and process.poll() is None:
@@ -296,7 +328,10 @@ def windows_input(process, log, mode):
                 if foreground and predicate(foreground):
                     return foreground
                 time.sleep(0.1)
-            raise RuntimeError(f"Did not observe foreground {description}")
+            foreground = user.GetForegroundWindow()
+            caption = ctypes.create_unicode_buffer(256)
+            user.GetWindowTextW(foreground, caption, len(caption))
+            raise RuntimeError(f"Did not observe foreground {description}; got {foreground}: {caption.value!r}")
 
         def is_file_dialog(foreground):
             dialog_pid = wintypes.DWORD()
@@ -311,7 +346,6 @@ def windows_input(process, log, mode):
             (log.parent / name).write_bytes(original)
         for name in files:
             path = log.parent / name
-            set_windows_clipboard(str(path))
             wait_foreground(lambda foreground: foreground == window, f"editor before opening {name}")
             offset = log.stat().st_size
             click(*locator(b"RNP_GUI_OPEN"))
@@ -319,7 +353,12 @@ def windows_input(process, log, mode):
             print(f"win32 GUI (open-tabs): native chooser {dialog} for {name}", flush=True)
             press(ord("N"), 0x12)  # Alt+N: File name in the Windows file chooser.
             press(ord("A"), 0x11)
-            press(ord("V"), 0x11)
+            if user.GetForegroundWindow() != dialog:
+                raise RuntimeError(f"Native file chooser lost focus before typing {name}")
+            type_path(path)
+            time.sleep(0.2)
+            if user.GetForegroundWindow() != dialog:
+                raise RuntimeError(f"Native file chooser lost focus before confirming {name}")
             press(0x0D)  # Return
             wait_foreground(lambda foreground: foreground == window, f"editor after opening {name}")
             expect_action(process, log, f"RNP_GUI_ACTIVE {name}".encode(), f"opened {name}", offset=offset)
@@ -333,6 +372,9 @@ def windows_input(process, log, mode):
             press(ord("A"), 0x11)
             type_letters(expected.decode())
             expect_action(process, log, f"RNP_GUI_EDITED_BYTES {len(expected)}".encode(), f"input in {name}", offset=offset)
+            for peer, content in expected_disk.items():
+                if (log.parent / peer).read_bytes() != content:
+                    raise AssertionError(f"{peer} changed before clicking Save for {name}")
             offset = log.stat().st_size
             click(*save)
             expect_action(process, log, b"RNP_GUI_SAVED", f"successful Save of {name}", offset=offset)
