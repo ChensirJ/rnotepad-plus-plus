@@ -46,3 +46,10 @@ jobs:
         if: always() && steps.native_paste.outcome == 'failure'
         shell: bash
         run: exit 1
+      - name: Upload GUI byte logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-gui-byte-logs
+          path: ${{ runner.temp }}/rnp-gui-*/**/*
+          if-no-files-found: ignore
