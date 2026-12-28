@@ -273,7 +273,11 @@ def windows_input(process, log, mode):
         user.mouse_event(2, 0, 0, 0, 0)
         time.sleep(0.05)
         user.mouse_event(4, 0, 0, 0, 0)
-        wait_dialog("Save Print Output As")
+        try:
+            wait_dialog("Save Print Output As")
+        except RuntimeError:
+            press(0x0D)
+            wait_dialog("Save Print Output As")
         press(ord("N"), 0x12)
         press(ord("A"), 0x11)
         press(ord("V"), 0x11)
