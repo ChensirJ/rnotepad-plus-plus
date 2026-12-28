@@ -1277,6 +1277,29 @@ impl EditorState {
     }
 
     /// Sort complete signed-integer lines in a stream selection.
+    pub fn insert_blank_line_above(&mut self, caret: usize) -> Option<usize> {
+        let doc = self.active_document();
+        let before = doc.text.get(..caret)?;
+        let newline = match doc.newline.as_str() {
+            "CRLF" => "\r\n",
+            "CR" => "\r",
+            _ => "\n",
+        };
+        let line_start = before.rfind(['\r', '\n']).map_or(0, |offset| offset + 1);
+        let previous_eol = &doc.text[..line_start];
+        let insert_at = if previous_eol.ends_with("\r\n") {
+            line_start - 2
+        } else {
+            line_start.saturating_sub(1)
+        };
+        self.replace_selections(&mut [(insert_at, insert_at)], newline);
+        Some(if line_start == 0 {
+            0
+        } else {
+            insert_at + newline.len()
+        })
+    }
+
     pub fn sort_integer_lines_ascending(
         &mut self,
         anchor: usize,

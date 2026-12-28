@@ -3,6 +3,48 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn blank_line_above_compares_buffer_caret_undo_and_redo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let expected = input.replacen("keep\r\n", "keep\r\n\r\n", 1);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    let caret = editor
+        .insert_blank_line_above(input.find("lpha").unwrap() + 1)
+        .unwrap();
+    assert_eq!(caret, input.find("\tα").unwrap());
+    assert_eq!(editor.active_document().text, expected);
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read_to_string(path.join("blank-above-selection.txt")).unwrap(),
+            format!("{caret} {caret}\n")
+        );
+        assert_eq!(
+            fs::read(path.join("blank-above-edited.bin")).unwrap(),
+            expected.as_bytes()
+        );
+    }
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("blank-above-undone.bin")).unwrap(),
+            input.as_bytes()
+        );
+    }
+    editor.redo();
+    assert_eq!(editor.active_document().text, expected);
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("blank-above-redone.bin")).unwrap(),
+            expected.as_bytes()
+        );
+        println!("Notepad++ v8.8.8 42057: buffer, collapsed selection, undo and redo bytes match");
+    }
+}
+
+#[test]
 fn decimal_dot_ascending_sort_compares_negative_fractions_and_single_undo() {
     assert_decimal_dot_sort(
         false,

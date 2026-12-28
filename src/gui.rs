@@ -706,6 +706,7 @@ impl eframe::App for RNotepadApp {
                     ui.button("Sort Descending (Ignore Case)").clicked();
                 let split = ui.button("Split Lines (80 columns)").clicked();
                 let transpose_line = ui.button("Transpose Line").clicked();
+                let blank_above = ui.button("Insert Blank Line Above").clicked();
                 let cut = ui.button("Cut").clicked();
                 let copy = ui.button("Copy").clicked();
                 if trim_leading
@@ -724,6 +725,7 @@ impl eframe::App for RNotepadApp {
                     || sort_descending_ignore_case
                     || split
                     || transpose_line
+                    || blank_above
                     || cut
                     || copy
                 {
@@ -765,6 +767,20 @@ impl eframe::App for RNotepadApp {
                         };
                         if let Some(clipboard) = clipboard {
                             ctx.copy_text(clipboard);
+                            1
+                        } else {
+                            0
+                        }
+                    } else if blank_above {
+                        if let Some(offset) = self.state.insert_blank_line_above(caret) {
+                            let index = self.state.active_document().text[..offset].chars().count();
+                            let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+                            state
+                                .cursor
+                                .set_char_range(Some(egui::text::CCursorRange::one(
+                                    egui::text::CCursor::new(index),
+                                )));
+                            state.store(ctx, id);
                             1
                         } else {
                             0
@@ -812,6 +828,8 @@ impl eframe::App for RNotepadApp {
                             (_, false) => "Copied selection",
                         }
                         .into()
+                    } else if blank_above {
+                        format!("Inserted {count} blank line(s)")
                     } else if transpose_line {
                         format!("Transposed {count} line pair(s)")
                     } else if sort_ignore_case || sort_descending_ignore_case {

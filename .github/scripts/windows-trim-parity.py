@@ -237,6 +237,23 @@ def main():
                             "RNP_RELEASED_URL_PLUGIN": str(dll),
                             "RNP_NOTEPADPP_PLUGIN_TRACE": "1"}, check=True, timeout=240)
                     return
+                anchor = fixture.index(b"lpha") + 3
+                caret = fixture.index(b"lpha") + 1
+                send(view, 2160, anchor, caret)
+                send(frame, 0x0111, 42057)  # IDM_EDIT_BLANKLINEABOVECURRENT
+                edited = contents()
+                if edited == fixture:
+                    raise AssertionError("Notepad++ 42057 did not change the buffer")
+                (root / "blank-above-edited.bin").write_bytes(edited)
+                (root / "blank-above-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)  # SCI_UNDO
+                (root / "blank-above-undone.bin").write_bytes(contents())
+                send(view, 2011)  # SCI_REDO
+                (root / "blank-above-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42057 cleanup did not restore the base document")
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [
