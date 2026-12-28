@@ -161,6 +161,14 @@ def windows_input(process, log, mode):
         raise RuntimeError("Editor is not the foreground window")
     if not user.SetThreadDpiAwarenessContext(user.GetWindowDpiAwarenessContext(window)):
         raise ctypes.WinError(ctypes.get_last_error())
+    # The GUI can be activated before the first layout pass gives the window a
+    # non-zero client area; wait for rendered locator coordinates to settle.
+    settle_deadline = time.monotonic() + 10
+    while time.monotonic() < settle_deadline:
+        client = wintypes.RECT()
+        if user.GetClientRect(window, ctypes.byref(client)) and client.right > 0 and client.bottom > 0:
+            break
+        time.sleep(0.1)
     def click(x, y, *, hover=None):
         if user.GetForegroundWindow() != window:
             raise RuntimeError("Editor lost foreground focus")
