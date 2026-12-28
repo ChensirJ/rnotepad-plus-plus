@@ -1460,7 +1460,8 @@ def main():
                         raise RuntimeError(f"Notepad++ window {title!r} did not appear")
 
                     def reset_document(data):
-                        send(view, 2181, 0, c.c_char_p(data))  # SCI_SETTEXT
+                        text_ptr = c.cast(c.c_char_p(data), c.c_void_p).value
+                        send(view, 2181, 0, text_ptr)  # SCI_SETTEXT
                         send(view, 2171)  # SCI_EMPTYUNDOBUFFER
                         if contents() != data:
                             raise AssertionError(f"SCI_SETTEXT reset mismatch: {contents()!r}")
@@ -1623,7 +1624,7 @@ def main():
 
                     reset_document(b"abcd\r\nefgh\r\nijkl")
                     send(view, 2160, 1, 1)
-                    run_column_dialog(initial="10", increase="1", repeat="2", radix=16,
+                    run_column_dialog(initial="A", increase="1", repeat="2", radix=16,
                                       hex_case=1, leading=0)
                     edited = contents()
                     (root / "column-editor-number-hex-edited.bin").write_bytes(edited)

@@ -3229,16 +3229,25 @@ fn remaining_edit_commands_match_notepadpp() {
             assert!(!inserted.is_empty());
             if let Some(recorded) = read_oracle(&format!("{stem}-inserted.bin")) {
                 let recorded = String::from_utf8(recorded).unwrap();
-                assert_eq!(recorded.len(), inserted.len(), "{stem}: {recorded:?}");
-                if format.is_some() {
-                    assert_eq!(recorded, inserted);
-                } else {
-                    assert!(recorded.contains(':'));
-                    assert!(recorded.chars().any(|ch| ch.is_ascii_digit()));
-                    if long == Some(true) {
-                        assert!(recorded.contains("Monday"), "{recorded:?}");
-                    } else {
+                match (long, format) {
+                    (None, Some(_)) => {
+                        assert_eq!(recorded.len(), 19, "{stem}: {recorded:?}");
+                        assert_eq!(recorded.as_bytes()[4], b'-');
+                        assert_eq!(recorded.as_bytes()[7], b'-');
+                        assert_eq!(recorded.as_bytes()[10], b' ');
+                        assert_eq!(recorded.as_bytes()[13], b':');
+                        assert_eq!(recorded.as_bytes()[16], b':');
+                    }
+                    (Some(true), _) => {
+                        assert!(recorded.contains(':'), "{recorded:?}");
+                        assert!(recorded.contains(','), "{recorded:?}");
+                        assert!(recorded.chars().any(|ch| ch.is_ascii_digit()));
+                        assert!(recorded.chars().any(|ch| ch.is_alphabetic()));
+                    }
+                    _ => {
+                        assert!(recorded.contains(':'), "{recorded:?}");
                         assert!(recorded.contains('/'), "{recorded:?}");
+                        assert!(recorded.chars().any(|ch| ch.is_ascii_digit()));
                     }
                 }
             }

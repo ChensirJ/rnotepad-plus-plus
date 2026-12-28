@@ -579,10 +579,11 @@ pub fn format_locale_datetime(parts: DateTimeParts, long: bool) -> String {
     );
     let date = if long {
         format!(
-            "{}, {} {}",
+            "{}, {} {}, {}",
             WEEKDAYS[parts.weekday.min(6) as usize],
             MONTHS[(parts.month.max(1) - 1).min(11) as usize],
-            parts.day
+            parts.day,
+            parts.year
         )
     } else {
         format!("{}/{}/{}", parts.month, parts.day, parts.year)

@@ -160,6 +160,11 @@ impl AutocompleteConfig {
             if closing {
                 match tag_name {
                     "KeyWord" => {
+                        if let Some(overload) = current_overload.take() {
+                            if let Some(keyword) = current_keyword.as_mut() {
+                                keyword.overloads.push(overload);
+                            }
+                        }
                         if let Some(keyword) = current_keyword.take() {
                             if !keyword.name.is_empty() {
                                 config.keywords.push(keyword);
