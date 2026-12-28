@@ -119,9 +119,9 @@ The [cross-platform build workflow](.github/workflows/build.yml) runs functional
 
 | Goal | Current evidence |
 | --- | --- |
-| Editor parity | **67 of 102** inventoried edit menu commands have passing Notepad++ v8.8.8 fixtures. See the [command inventory](docs/notepadpp-edit-command-inventory.md), [shortcut inventory](docs/notepadpp-shortcut-action-inventory.md), and [binary comparison details](docs/notepadpp-parity.md). |
-| Plugin ecosystem | Several Windows ABI fixtures and one unchanged third-party plugin command have passed. This is not complete plugin ecosystem compatibility. |
-| Native GUI coverage | Save and Replace All → Save have platform evidence; Linux and Windows also have verified two-tab saves, and Windows has a verified GUI notification fixture. The redesigned GUI is awaiting cross-platform native revalidation; printing and other coverage gaps are tracked by platform. |
+| Editor parity | **70 of 102** inventoried edit menu commands have passing Notepad++ v8.8.8 fixtures. See the [command inventory](docs/notepadpp-edit-command-inventory.md), [shortcut inventory](docs/notepadpp-shortcut-action-inventory.md), and [binary comparison details](docs/notepadpp-parity.md). |
+| Plugin ecosystem | Several Windows ABI fixtures and two unchanged URL Plugin 1.2.0.0 x64 commands (Encode URL, Decode URL) have passed in both hosts with undo-chain byte comparison. This is not complete plugin ecosystem compatibility. |
+| Native GUI coverage | Save and Replace All → Save have platform evidence; Linux, Windows and macOS have verified two-tab saves; Windows and macOS have verified native paste/undo/redo disk bytes; Windows native Print to PDF passes with exact extracted text. macOS Print-to-PDF remains blocked by accessibility exposure; other gaps are tracked by platform. |
 | Stability | All six hosted 30-minute samples have been verified: two each on Linux, Windows, and macOS. Scheduled samples enforce 10 ms replace-all p95, 64 MiB peak-memory, and 25% platform-baseline regression limits. |
 
 See the [acceptance matrix](docs/acceptance-matrix.md) for exact scope, linked CI evidence and outstanding checks. A passing fixture applies to the named command, platform and revision, not to the entire feature group.
