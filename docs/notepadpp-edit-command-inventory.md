@@ -81,7 +81,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | Unverified |
 | 42081 | `SORTLINES_LEXICO_CASE_INSENS_DESCENDING` | Unverified |
 | 42082 | `COPY_LINK` | Unverified |
-| 42083 | `SORTLINES_REVERSE_ORDER` | Unverified |
+| 42083 | `SORTLINES_REVERSE_ORDER` | Windows edit and single-undo comparison wired; result pending |
 | 42084 | `INSERT_DATETIME_SHORT` | Unverified |
 | 42085 | `INSERT_DATETIME_LONG` | Unverified |
 | 42086 | `INSERT_DATETIME_CUSTOMIZED` | Unverified |

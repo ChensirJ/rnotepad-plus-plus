@@ -171,6 +171,7 @@ def main():
                     (42010, "duplicate-final", (len(fixture),) * 2),
                     (42013, "join", (fixture.index(b"eta"), fixture.index(b"eep"))),
                     (42012, "split-lines", (fixture.index(b"eep"),) * 2),
+                    (42083, "reverse-lines", (fixture.index(b"eta"), fixture.index(b"eep"))),
                     (42014, "move-up", trim_selection),
                     (42015, "move-down", (fixture.index(b"lpha"), fixture.index(b"eep"))),
                     (42042, "leading", trim_selection),

@@ -1227,6 +1227,55 @@ impl EditorState {
         1
     }
 
+    pub fn reverse_line_order(&mut self, anchor: usize, caret: usize) -> usize {
+        let doc = self.active_document();
+        let text = &doc.text;
+        let bytes = text.as_bytes();
+        let lower = anchor.min(caret).min(bytes.len());
+        let upper = anchor.max(caret).min(bytes.len());
+        let starts: Vec<_> = std::iter::once(0)
+            .chain(bytes.iter().enumerate().filter_map(|(i, &byte)| {
+                (byte == b'\n' || (byte == b'\r' && bytes.get(i + 1) != Some(&b'\n')))
+                    .then_some(i + 1)
+            }))
+            .collect();
+        let (start, end) = if lower == upper {
+            (0, bytes.len())
+        } else {
+            let first = starts.partition_point(|&offset| offset <= lower) - 1;
+            let after = starts.partition_point(|&offset| offset < upper);
+            if after <= first + 1 {
+                return 0;
+            }
+            (
+                starts[first],
+                starts.get(after).copied().unwrap_or(bytes.len()),
+            )
+        };
+        let newline = match doc.newline.as_str() {
+            "CRLF" => "\r\n",
+            "CR" => "\r",
+            _ => "\n",
+        };
+        let selected = &text[start..end];
+        let body = if end < text.len() {
+            selected.strip_suffix(newline).unwrap_or(selected)
+        } else {
+            selected
+        };
+        let parts: Vec<_> = body.rsplit(newline).collect();
+        let replacement = parts.join(newline) + &selected[body.len()..];
+        if replacement == selected {
+            return 0;
+        }
+        let count = parts.len();
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(start..end, &replacement);
+        doc.dirty = true;
+        count
+    }
+
     pub fn sort_lines_at_cursors(&mut self, cursors: &CursorSet) -> usize {
         self.sort_lines_at_cursors_with_order(cursors, false)
     }

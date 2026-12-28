@@ -3,6 +3,40 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn reverse_line_order_uses_document_eol_and_undoes_once() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    assert_eq!(
+        editor.reverse_line_order(input.find("eta").unwrap(), input.find("eep").unwrap()),
+        2
+    );
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\n\tαlpha \t\n  beta  \r\n  keep\r\n\r\n \t\n\tlast".as_bytes()
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("reverse-lines-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("reverse-lines-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 Reverse Line Order: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn split_lines_inserts_document_eol_and_undoes_once() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

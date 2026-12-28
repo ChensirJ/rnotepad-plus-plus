@@ -654,6 +654,7 @@ impl eframe::App for RNotepadApp {
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
                 let join = ui.button("Join Lines").clicked();
+                let reverse = ui.button("Reverse Line Order").clicked();
                 let split = ui.button("Split Lines (80 columns)").clicked();
                 let transpose_line = ui.button("Transpose Line").clicked();
                 let cut = ui.button("Cut").clicked();
@@ -664,6 +665,7 @@ impl eframe::App for RNotepadApp {
                     || remove_empty
                     || remove_blank
                     || join
+                    || reverse
                     || split
                     || transpose_line
                     || cut
@@ -699,6 +701,8 @@ impl eframe::App for RNotepadApp {
                         }
                     } else if transpose_line {
                         usize::from(self.state.transpose_line(caret))
+                    } else if reverse {
+                        self.state.reverse_line_order(anchor, caret)
                     } else if split {
                         self.state.split_lines_at_column(anchor, caret, 80)
                     } else if join {
@@ -726,6 +730,8 @@ impl eframe::App for RNotepadApp {
                         .into()
                     } else if transpose_line {
                         format!("Transposed {count} line pair(s)")
+                    } else if reverse {
+                        format!("Reversed {count} line-order item(s)")
                     } else if split {
                         format!("Inserted {count} line break(s)")
                     } else if join {
