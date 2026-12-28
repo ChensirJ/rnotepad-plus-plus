@@ -297,6 +297,8 @@ def windows_input(process, log, mode):
             time.sleep(0.4)
             press(ord("A"), 0x11)
             press(ord("V"), 0x11)
+            if log.stat().st_size == offset:
+                press(0x2D, 0x10)  # Shift+Insert is the Windows paste equivalent.
         if log.stat().st_size == offset:
             click(*locator(b"RNP_GUI_EDITOR"))
             time.sleep(0.4)
