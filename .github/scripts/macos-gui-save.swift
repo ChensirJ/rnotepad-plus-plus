@@ -6,8 +6,8 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-guard CommandLine.arguments.count >= 3, let pid = pid_t(CommandLine.arguments[1]) else {
-    fail("Expected editor PID and test mode")
+guard CommandLine.arguments.count >= 4, let pid = pid_t(CommandLine.arguments[1]) else {
+    fail("Expected editor PID, test mode and log path")
 }
 guard CGPreflightPostEventAccess() else {
     fail("macOS GUI input requires permission to post Quartz events")
@@ -39,7 +39,10 @@ func click(_ x: CGFloat, _ y: CGFloat) {
         fail("Editor is not the foreground application")
     }
     let point = CGPoint(x: bounds.minX + x, y: bounds.minY + y)
-    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+    guard bounds.contains(point) else {
+        fail("Click \(point) falls outside the editor window \(bounds)")
+    }
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
                                   mouseCursorPosition: point, mouseButton: .left) else {
             fail("Could not create mouse event")
@@ -62,20 +65,36 @@ func key(_ code: CGKeyCode, flags: CGEventFlags = []) {
 }
 
 let mode = CommandLine.arguments[2]
+let log = URL(fileURLWithPath: CommandLine.arguments[3])
+let points = CommandLine.arguments.dropFirst(4).compactMap(Int.init)
+func clickControl(_ index: Int) {
+    click(CGFloat(points[index]), CGFloat(points[index + 1]))
+}
+
 if mode == "save" {
-    click(180, 160)
+    guard points.count == 4 else {
+        fail("Expected window-relative editor and Save coordinates")
+    }
+    clickControl(0)
     key(0, flags: .maskCommand)  // Cmd+A
     key(0)  // a
     key(11) // b
     key(8)  // c
-    click(99, 40) // Save, below the native title bar
+    var observedInput = false
+    for _ in 0..<50 {
+        if let text = try? String(contentsOf: log, encoding: .utf8),
+           text.split(whereSeparator: \.isNewline).contains("RNP_GUI_EDITED_BYTES 3") {
+            observedInput = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard observedInput else { fail("Editor did not report three-byte input before Save") }
+    print("darwin GUI: observed three-byte editor input before Save")
+    clickControl(2)
 } else {
-    let points = CommandLine.arguments.dropFirst(3).compactMap(Int.init)
     guard points.count == 8, ["replace-save", "miss-replace", "miss-save"].contains(mode) else {
         fail("Expected a replace mode and four window-relative control coordinates")
-    }
-    func clickControl(_ index: Int) {
-        click(CGFloat(points[index]), CGFloat(points[index + 1]))
     }
     clickControl(0) // Find
     for code: CGKeyCode in [45, 14, 14, 2, 37, 14] { key(code) } // needle

@@ -38,6 +38,21 @@ fn plugin_directory() -> Option<std::path::PathBuf> {
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(|home| std::path::PathBuf::from(home).join(".rnotepad-plus-plus/plugins"))
 }
+
+fn gui_test_coordinates(ctx: &egui::Context) -> Option<(egui::Vec2, f32)> {
+    let scale = ctx.pixels_per_point();
+    if cfg!(target_os = "macos") {
+        ctx.input(|input| {
+            let viewport = input.viewport();
+            Some((
+                viewport.inner_rect?.min - viewport.outer_rect?.min,
+                scale / viewport.native_pixels_per_point?,
+            ))
+        })
+    } else {
+        Some((egui::Vec2::ZERO, scale))
+    }
+}
 impl RNotepadApp {
     fn with_path(path: Option<std::path::PathBuf>) -> Self {
         let mut app = Self::default();
@@ -872,19 +887,7 @@ impl eframe::App for RNotepadApp {
                             eprintln!("RNP_GUI_REPLACE_INPUT {:?}", self.replacement);
                         }
                     }
-                    let scale = ctx.pixels_per_point();
-                    let transform = if cfg!(target_os = "macos") {
-                        ctx.input(|input| {
-                            let viewport = input.viewport();
-                            Some((
-                                viewport.inner_rect?.min - viewport.outer_rect?.min,
-                                scale / viewport.native_pixels_per_point?,
-                            ))
-                        })
-                    } else {
-                        Some((egui::Vec2::ZERO, scale))
-                    };
-                    if let Some((offset, scale)) = transform {
+                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
                         let coordinate = |point: egui::Pos2| {
                             let point = (point + offset) * scale;
                             format!("{:.0} {:.0}", point.x, point.y)
@@ -1283,12 +1286,12 @@ impl eframe::App for RNotepadApp {
                 .desired_rows(40)
                 .layouter(&mut layouter)
                 .show(ui);
-                if cfg!(any(target_os = "linux", target_os = "windows"))
-                    && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
-                {
-                    let point =
-                        (output.response.rect.min + egui::vec2(20.0, 8.0)) * ctx.pixels_per_point();
-                    eprintln!("RNP_GUI_EDITOR {:.0} {:.0}", point.x, point.y);
+                if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
+                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                        let point =
+                            (output.response.rect.min + egui::vec2(20.0, 8.0) + offset) * scale;
+                        eprintln!("RNP_GUI_EDITOR {:.0} {:.0}", point.x, point.y);
+                    }
                 }
                 changed = output.response.changed();
                 if let Some(range) = output.cursor_range.filter(|_| folded.is_empty()) {
@@ -1313,7 +1316,7 @@ impl eframe::App for RNotepadApp {
             });
             if changed {
                 doc.dirty = true;
-                if cfg!(target_os = "windows")
+                if cfg!(any(target_os = "windows", target_os = "macos"))
                     && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
                 {
                     eprintln!("RNP_GUI_EDITED_BYTES {}", doc.text.len());

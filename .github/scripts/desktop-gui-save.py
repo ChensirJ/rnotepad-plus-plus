@@ -29,7 +29,7 @@ def control_coordinates(process, log):
 
 def expect_action(process, log, marker, description):
     wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb"\r?$", description)
-    print(f"win32 GUI: observed {description}")
+    print(f"{sys.platform} GUI: observed {description}")
 
 
 def windows_input(process, log, mode):
@@ -150,9 +150,8 @@ def main():
         document = root / "document.txt"
         document.write_bytes(original)
         log = root / "gui.log"
-        env = {**os.environ, "HOME": directory, "USERPROFILE": directory}
-        if mode != "save" or sys.platform == "win32":
-            env["RNP_GUI_TEST_LOCATORS"] = "1"
+        env = {**os.environ, "HOME": directory, "USERPROFILE": directory,
+               "RNP_GUI_TEST_LOCATORS": "1"}
         with log.open("wb") as output, subprocess.Popen(
             [str(binary), "--gui", str(document)], stdout=output, stderr=output,
             env=env,
@@ -161,9 +160,14 @@ def main():
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
                 elif sys.platform == "darwin":
-                    coordinates = control_coordinates(process, log) if mode != "save" else []
+                    coordinates = control_coordinates(process, log)
+                    if mode == "save":
+                        editor = wait_for_gui_log(process, log, rb"^RNP_GUI_EDITOR (\d+) (\d+)\r?$", "editor coordinates")
+                        coordinates = [int(editor[1]), int(editor[2]), *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
-                                    str(process.pid), mode, *map(str, coordinates)], check=True, timeout=90)
+                                    str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=90)
+                    if mode == "save":
+                        expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")
                 else:
                     raise RuntimeError(f"Unsupported desktop: {sys.platform}")
                 actual = document.read_bytes()
