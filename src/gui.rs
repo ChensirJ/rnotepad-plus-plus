@@ -612,7 +612,7 @@ impl eframe::App for RNotepadApp {
                     self.state.new_document();
                 }
                 let open = ui.button("Open");
-                if report_gui_test && cfg!(target_os = "linux") {
+                if report_gui_test && cfg!(any(target_os = "linux", target_os = "windows")) {
                     let point = open.rect.center() * ctx.pixels_per_point();
                     eprintln!("RNP_GUI_OPEN {:.0} {:.0}", point.x, point.y);
                 }
@@ -1280,8 +1280,8 @@ impl eframe::App for RNotepadApp {
             });
         }
         egui::CentralPanel::default().show(ctx, |ui| {
-            let report_tabs =
-                cfg!(target_os = "linux") && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
+            let report_tabs = cfg!(any(target_os = "linux", target_os = "windows"))
+                && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
             ui.horizontal(|ui| {
                 for (i, doc) in self.state.documents.iter().enumerate() {
                     let label = if doc.dirty {

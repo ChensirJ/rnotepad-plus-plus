@@ -9,12 +9,14 @@ import tempfile
 import time
 
 
-def wait_for_gui_log(process, log, pattern, description):
+def wait_for_gui_log(process, log, pattern, description, *, offset=0):
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError(f"Editor exited before {description}: {process.returncode}")
-        matches = list(re.finditer(pattern, log.read_bytes(), re.M))
+        with log.open("rb") as output:
+            output.seek(offset)
+            matches = list(re.finditer(pattern, output.read(), re.M))
         if matches:
             return matches[-1]
         time.sleep(0.1)
@@ -27,8 +29,8 @@ def control_coordinates(process, log):
     return list(map(int, locator[1].split()))
 
 
-def expect_action(process, log, marker, description):
-    wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb"\r?$", description)
+def expect_action(process, log, marker, description, *, offset=0):
+    wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb"\r?$", description, offset=offset)
     print(f"{sys.platform} GUI: observed {description}")
 
 
@@ -44,6 +46,7 @@ def windows_input(process, log, mode):
     user.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
     user.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
     user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 
     # AppActivate retries until the window exists; verify who owns foreground focus.
     with subprocess.Popen([
@@ -101,8 +104,79 @@ def windows_input(process, log, mode):
             time.sleep(0.02)
         time.sleep(0.2)
 
+    def press(key, modifier=None):
+        if modifier is not None:
+            user.keybd_event(modifier, 0, 0, 0)
+        user.keybd_event(key, 0, 0, 0)
+        user.keybd_event(key, 0, 2, 0)
+        if modifier is not None:
+            user.keybd_event(modifier, 0, 2, 0)
+        time.sleep(0.15)
+
     coordinates = control_coordinates(process, log)
     find, replace, replace_all, save = (coordinates[i:i + 2] for i in range(0, 8, 2))
+    if mode == "open-tabs":
+        def locator(marker):
+            match = wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb" (\d+) (\d+)\r?$", marker.decode())
+            return int(match[1]), int(match[2])
+
+        def wait_foreground(predicate, description):
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline and process.poll() is None:
+                foreground = user.GetForegroundWindow()
+                if foreground and predicate(foreground):
+                    return foreground
+                time.sleep(0.1)
+            raise RuntimeError(f"Did not observe foreground {description}")
+
+        def is_file_dialog(foreground):
+            dialog_pid = wintypes.DWORD()
+            user.GetWindowThreadProcessId(foreground, ctypes.byref(dialog_pid))
+            name = ctypes.create_unicode_buffer(64)
+            user.GetClassNameW(foreground, name, len(name))
+            return foreground != window and dialog_pid.value == process.pid and name.value == "#32770"
+
+        files = {"first.txt": "First α\n".encode(), "second.txt": "Second β\r\n".encode()}
+        edited = {"first.txt": b"firstedit", "second.txt": b"secondedit"}
+        for name, original in files.items():
+            (log.parent / name).write_bytes(original)
+        for name in files:
+            path = log.parent / name
+            subprocess.run([
+                "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                "Set-Clipboard -Value $env:RNP_GUI_OPEN_PATH",
+            ], env={**os.environ, "RNP_GUI_OPEN_PATH": str(path)}, check=True, timeout=10,
+                creationflags=subprocess.CREATE_NO_WINDOW)
+            offset = log.stat().st_size
+            click(*locator(b"RNP_GUI_OPEN"))
+            dialog = wait_foreground(is_file_dialog, f"native file chooser for {name}")
+            print(f"win32 GUI (open-tabs): native chooser {dialog} for {name}", flush=True)
+            press(ord("N"), 0x12)  # Alt+N: File name in the Windows file chooser.
+            press(ord("A"), 0x11)
+            press(ord("V"), 0x11)
+            press(0x0D)  # Return
+            wait_foreground(lambda foreground: foreground == window, f"editor after opening {name}")
+            expect_action(process, log, f"RNP_GUI_ACTIVE {name}".encode(), f"opened {name}", offset=offset)
+        expected_disk = files.copy()
+        for name, expected in edited.items():
+            offset = log.stat().st_size
+            click(*locator(f"RNP_GUI_TAB {name}".encode()))
+            expect_action(process, log, f"RNP_GUI_ACTIVE {name}".encode(), f"activated {name}", offset=offset)
+            click(*locator(b"RNP_GUI_EDITOR"))
+            offset = log.stat().st_size
+            press(ord("A"), 0x11)
+            type_letters(expected.decode())
+            expect_action(process, log, f"RNP_GUI_EDITED_BYTES {len(expected)}".encode(), f"input in {name}", offset=offset)
+            offset = log.stat().st_size
+            click(*save)
+            expect_action(process, log, b"RNP_GUI_SAVED", f"successful Save of {name}", offset=offset)
+            expected_disk[name] = expected
+            for peer, content in expected_disk.items():
+                actual = (log.parent / peer).read_bytes()
+                if actual != content:
+                    raise AssertionError(f"After saving {name}: {peer} expected {content!r}, got {actual!r}")
+            print(f"win32 GUI (open-tabs): {name} active, saved bytes match, other file unchanged")
+        return
     if mode != "save":
         click(*find, hover="find")
         type_letters("needle")
@@ -137,10 +211,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
+    if mode == "open-tabs" and sys.platform != "win32":
+        parser.error("open-tabs is only supported by this driver on Windows")
     original, expected = b"Original text\n", b"abc"
     if mode != "save":
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
@@ -152,13 +228,18 @@ def main():
         log = root / "gui.log"
         env = {**os.environ, "HOME": directory, "USERPROFILE": directory,
                "RNP_GUI_TEST_LOCATORS": "1"}
+        launch = [str(binary), "--gui"]
+        if mode != "open-tabs":
+            launch.append(str(document))
         with log.open("wb") as output, subprocess.Popen(
-            [str(binary), "--gui", str(document)], stdout=output, stderr=output,
+            launch, stdout=output, stderr=output,
             env=env,
         ) as process:
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
+                    if mode == "open-tabs":
+                        return 0
                 elif sys.platform == "darwin":
                     coordinates = control_coordinates(process, log)
                     if mode == "save":

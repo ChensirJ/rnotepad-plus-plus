@@ -227,6 +227,10 @@ jobs:
           done
         env:
           TARGET: ${{ matrix.target }}
+      - name: Windows native file open and tab switching with disk assertions
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py "$RNP_WINDOWS_GUI_TEST_BINARY" open-tabs
       - name: Performance smoke benchmark
         shell: bash
         run: |
