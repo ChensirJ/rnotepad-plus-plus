@@ -15,6 +15,7 @@ results apply to the fixtures, not full command parity.
 
 | Notepad++ command | Rust implementation | Comparison scope | Status |
 |---|---|---|---|
+| Duplicate Current Line | `EditorState::duplicate_lines_at_cursors` | Command 42010; mixed EOL with CRLF document mode, targeting an LF-terminated line and the final unterminated line. | Local regression passes; Windows edit and single-undo comparison pending |
 | Join Lines | `EditorState::join_selected_lines`, top-panel button | Command 42013, partial reverse selection spanning both CRLF and LF. Compare joined bytes and one undo. | Local regression passes; Windows binary comparison pending |
 | Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | Local whole-document and selection tests; Windows binary exercised on the mixed-EOL cross-line selection. | Windows edit and single-undo bytes match for the selection fixture |
 | Trim Trailing Space | `EditorState::trim_trailing_whitespace_in_selection`, top-panel button | Command 42024, mixed-EOL reverse cross-line selection; LF/CRLF bytes and leading indentation are preserved. | Local regression passes; Windows edit and single-undo comparison pending |
@@ -39,9 +40,9 @@ results apply to the fixtures, not full command parity.
 | Printing | HTML export and platform command | `src/print.rs` | `tests/print_workflow.rs`, CI smoke | covered |
 | GUI | startup on Linux/macOS/Windows | `.github/workflows/build.yml` | GUI startup smoke | covered |
 | GUI | deterministic menu/shortcut action replay | `src/gui_automation.rs` | `tests/gui_automation_workflow.rs` | covered |
-| GUI | native mouse/window interaction matrix | pending | platform GUI driver | planned |
+| GUI | native mouse/window interaction matrix | platform GUI drivers | Linux Xvfb and [Windows job 161423398030](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201277397/job/161423398030) verified that clicking Save wrote the expected bytes; the Windows job subsequently failed in performance-benchmark linking. | Partial |
 | Plugins | Notepad++ v8.8.8 Unicode plugin ABI | `src/notepadpp_plugin.rs`, `fixtures/notepadpp_append/` | [Windows job 161412658690](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197877871/job/161412658690) at `537f634`: the same DLL ran **Append parity marker** in both hosts; `notepadpp_append_plugin_matches_official_host` passed. | Byte-exact output verified for synchronous `SCI_APPENDTEXT` only |
 | Plugins | Notepad++ Unicode selection command | `src/notepadpp_plugin.rs`, `fixtures/notepadpp_selection/` | [Windows job 161418276689](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52199656735/job/161418276689) at `b058228`: the same DLL read `αlpha` via `SCI_GETSELTEXT` and wrapped it via `SCI_REPLACESEL`. | Windows edit and single-undo bytes match for the UTF-8 selection fixture |
-| Plugins | Notepad++ caret-position insertion | `SCI_GETCURRENTPOS`, `SCI_INSERTTEXT` | The same DLL inserts `<caret>` immediately after the two-byte `α` in both hosts; CI compares edited and single-undo bytes. | Windows execution pending |
+| Plugins | Notepad++ caret-position insertion | `SCI_GETCURRENTPOS`, `SCI_INSERTTEXT` | [Windows job 161425028608](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201782326/job/161425028608) at `68468e4`: the same DLL inserted `<caret>` immediately after the two-byte `α`. | Windows edit and single-undo bytes match |
 | Plugins | stable rnotepad++ native C ABI contract | `src/native_plugin.rs` | `tests/native_plugin_workflow.rs` | covered |
 | Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 100 edit cycles under 5 seconds | covered |

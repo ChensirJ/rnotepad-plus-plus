@@ -598,14 +598,29 @@ impl EditorState {
     }
 
     pub fn duplicate_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
-        let text = &self.active_document().text;
+        let document = self.active_document();
+        let text = &document.text;
+        let newline = match document.newline.as_str() {
+            "CRLF" => "\r\n",
+            "CR" => "\r",
+            _ => "\n",
+        };
         let mut lines = Vec::new();
         for (_, position) in &cursors.positions {
-            let position = (*position).min(text.len());
-            let start = text[..position].rfind('\n').map_or(0, |index| index + 1);
-            let end = text[position..]
-                .find('\n')
-                .map_or(text.len(), |index| position + index + 1);
+            let mut position = (*position).min(text.len());
+            if position > 0 && text.as_bytes().get(position - 1..=position) == Some(b"\r\n") {
+                position -= 1;
+            }
+            let is_eol = |byte: &u8| matches!(byte, b'\r' | b'\n');
+            let bytes = text.as_bytes();
+            let start = bytes[..position]
+                .iter()
+                .rposition(is_eol)
+                .map_or(0, |index| index + 1);
+            let end = bytes[position..]
+                .iter()
+                .position(is_eol)
+                .map_or(text.len(), |index| position + index);
             if !lines.contains(&(start, end)) {
                 lines.push((start, end));
             }
@@ -618,16 +633,12 @@ impl EditorState {
         lines.sort_unstable_by_key(|(_, end)| *end);
         let additions: Vec<(usize, usize)> = lines
             .iter()
-            .map(|(start, end)| (*end, end - start))
+            .map(|(start, end)| (*end, end - start + newline.len()))
             .collect();
         let doc = self.active_document_mut();
-        let mut inserted = 0;
         for (start, end) in lines.into_iter().rev() {
-            let start = start + inserted;
-            let end = end + inserted;
-            let value = doc.text[start..end].to_string();
+            let value = format!("{newline}{}", &doc.text[start..end]);
             doc.text.insert_str(end, &value);
-            inserted += value.len();
         }
         doc.dirty = true;
         for (anchor, position) in &mut cursors.positions {
@@ -1450,10 +1461,10 @@ mod tests {
         e.active_document_mut().text = "go".into();
         let mut duplicate = CursorSet::primary(1);
         assert_eq!(e.duplicate_lines_at_cursors(&mut duplicate), 1);
-        assert_eq!(e.active_document().text, "gogo");
+        assert_eq!(e.active_document().text, "go\ngo");
         let mut kill = CursorSet::primary(1);
         assert_eq!(e.delete_to_line_end(&mut kill), 1);
-        assert_eq!(e.active_document().text, "g");
+        assert_eq!(e.active_document().text, "g\ngo");
         e.active_document_mut().text = "one\ntwo\nthree\n".into();
         let mut line_delete = CursorSet::primary(5);
         assert_eq!(e.delete_lines_at_cursors(&mut line_delete), 1);

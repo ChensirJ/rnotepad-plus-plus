@@ -26,6 +26,42 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     }
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    for (name, position, expected) in [
+        (
+            "duplicate",
+            input.find("lpha").unwrap(),
+            "\r\n  keep\r\n\tαlpha \t\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast",
+        ),
+        (
+            "duplicate-final",
+            input.len(),
+            "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast\r\n\tlast",
+        ),
+    ] {
+        assert_eq!(
+            editor.duplicate_lines_at_cursors(&mut CursorSet::primary(position)),
+            1
+        );
+        let edited = editor.active_document().text.as_bytes();
+        assert_eq!(edited, expected.as_bytes());
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("{name}-edited.bin"))).unwrap(),
+                edited
+            );
+        }
+        editor.undo();
+        let undone = editor.active_document().text.as_bytes();
+        assert_eq!(undone, input.as_bytes());
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("{name}-undone.bin"))).unwrap(),
+                undone
+            );
+            println!("Notepad++ v8.8.8 Duplicate Current Line ({name}): edit and single undo bytes match");
+        }
+    }
     assert_eq!(
         editor.join_selected_lines(input.find("eta").unwrap(), input.find("eep").unwrap()),
         2
