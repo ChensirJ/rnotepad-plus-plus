@@ -27,6 +27,28 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
     editor.active_document_mut().newline = "CRLF".into();
+    let mut uppercase = CursorSet {
+        positions: vec![(
+            input.find("beta").unwrap() + 4,
+            input.find("αlpha").unwrap(),
+        )],
+    };
+    assert_eq!(editor.uppercase_selections(&mut uppercase), 1);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\n  keep\r\n\tΑLPHA \t\n  BETA  \r\n\r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("uppercase-edited.bin")).unwrap(), edited);
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("uppercase-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Uppercase: edit and single undo bytes match");
+    }
     for (name, position, expected) in [
         (
             "duplicate",
