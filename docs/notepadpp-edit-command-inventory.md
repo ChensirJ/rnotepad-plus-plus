@@ -49,8 +49,8 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42048 | `COPY_BINARY` | Implemented; official-binary comparison pending |
 | 42049 | `CUT_BINARY` | Implemented; official-binary comparison pending |
 | 42050 | `PASTE_BINARY` | Implemented; official-binary comparison pending |
-| 42051 | `CHAR_PANEL` | Unverified |
-| 42052 | `CLIPBOARDHISTORY_PANEL` | Unverified |
+| 42051 | `CHAR_PANEL` | Implemented; official-binary comparison pending |
+| 42052 | `CLIPBOARDHISTORY_PANEL` | Implemented; official-binary comparison pending |
 | 42053 | `SW2TAB_LEADING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42054 | `SW2TAB_ALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42055 | `REMOVEEMPTYLINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -102,9 +102,9 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42101 | `SORTLINES_LOCALE_DESCENDING` | Implemented; official-binary comparison pending |
 | 42102 | `SETREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42103 | `CLEARREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 50000 | `AUTOCOMPLETE` | Unverified |
-| 50001 | `AUTOCOMPLETE_CURRENTFILE` | Unverified |
-| 50002 | `FUNCCALLTIP` | Unverified |
-| 50006 | `AUTOCOMPLETE_PATH` | Unverified |
-| 50010 | `FUNCCALLTIP_PREVIOUS` | Unverified |
-| 50011 | `FUNCCALLTIP_NEXT` | Unverified |
+| 50000 | `AUTOCOMPLETE` | Implemented; official-binary comparison pending |
+| 50001 | `AUTOCOMPLETE_CURRENTFILE` | Implemented; official-binary comparison pending |
+| 50002 | `FUNCCALLTIP` | Implemented; official-binary comparison pending |
+| 50006 | `AUTOCOMPLETE_PATH` | Implemented; official-binary comparison pending |
+| 50010 | `FUNCCALLTIP_PREVIOUS` | Implemented; official-binary comparison pending |
+| 50011 | `FUNCCALLTIP_NEXT` | Implemented; official-binary comparison pending |
