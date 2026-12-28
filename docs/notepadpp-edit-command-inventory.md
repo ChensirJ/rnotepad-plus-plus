@@ -23,7 +23,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42015 | `LINE_DOWN` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42016 | `UPPERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42017 | `LOWERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42020 | `BEGINENDSELECT` | Windows unchanged buffer and directional anchor/caret comparison wired; result pending |
+| 42020 | `BEGINENDSELECT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42022 | `BLOCK_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42023 | `STREAM_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42024 | `TRIMTRAILING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
