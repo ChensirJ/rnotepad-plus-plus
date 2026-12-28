@@ -237,7 +237,7 @@ def main():
             plugin_fixtures = [("notifications", "ParityNotifications")]
         elif args.dual_view:
             plugin_fixtures = [("views", "ParityViews")]
-        for kind, stem in ([] if args.third_party or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
+        for kind, stem in ([] if args.third_party or args.converter_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
             plugins[kind] = plugin = plugin_dir / f"{stem}.dll"
