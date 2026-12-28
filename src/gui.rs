@@ -651,12 +651,14 @@ impl eframe::App for RNotepadApp {
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
                 let join = ui.button("Join Lines").clicked();
+                let transpose_line = ui.button("Transpose Line").clicked();
                 if trim_leading
                     || trim_trailing
                     || trim_both
                     || remove_empty
                     || remove_blank
                     || join
+                    || transpose_line
                 {
                     let id = egui::Id::new(("document-editor", self.state.active));
                     let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
@@ -674,7 +676,9 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let count = if join {
+                    let count = if transpose_line {
+                        usize::from(self.state.transpose_line(caret))
+                    } else if join {
                         self.state.join_selected_lines(anchor, caret)
                     } else if remove_blank {
                         self.state
@@ -690,7 +694,9 @@ impl eframe::App for RNotepadApp {
                         self.state
                             .trim_leading_whitespace_in_selection(anchor, caret)
                     };
-                    self.status = if join {
+                    self.status = if transpose_line {
+                        format!("Transposed {count} line pair(s)")
+                    } else if join {
                         format!("Joined {count} line break(s)")
                     } else if remove_empty || remove_blank {
                         format!("Removed {count} empty line(s)")

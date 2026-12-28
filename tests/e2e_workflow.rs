@@ -3,6 +3,34 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn transpose_line_preserves_separator_bytes_and_undoes_once() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    assert!(!editor.transpose_line(0));
+    assert!(editor.transpose_line(input.find("lpha").unwrap()));
+    let edited = editor.active_document().text.clone();
+    assert_eq!(
+        edited,
+        "\r\n\tαlpha \t\r\n  keep\n  beta  \r\n\r\n \t\n\tlast"
+    );
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(path.join("transpose-line-edited.bin")).unwrap(),
+            edited.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("transpose-line-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 Transpose Line: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn unindent_tab_on_selected_unicode_line_and_undo() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let start = input.find("lpha").unwrap();

@@ -876,6 +876,46 @@ impl EditorState {
         ranges.len()
     }
 
+    /// Swap the current and previous line bodies, leaving each EOL in place.
+    pub fn transpose_line(&mut self, caret: usize) -> bool {
+        let text = &self.active_document().text;
+        let bytes = text.as_bytes();
+        let mut caret = caret.min(bytes.len());
+        if caret > 0 && bytes.get(caret - 1..=caret) == Some(b"\r\n") {
+            caret -= 1;
+        }
+        let is_eol = |byte: &u8| matches!(byte, b'\r' | b'\n');
+        let Some(separator_end) = bytes[..caret].iter().rposition(is_eol).map(|i| i + 1) else {
+            return false;
+        };
+        let separator_start = separator_end
+            - if bytes[..separator_end].ends_with(b"\r\n") {
+                2
+            } else {
+                1
+            };
+        let previous_start = bytes[..separator_start]
+            .iter()
+            .rposition(is_eol)
+            .map_or(0, |i| i + 1);
+        let current_end = bytes[caret..]
+            .iter()
+            .position(is_eol)
+            .map_or(bytes.len(), |i| caret + i);
+        let replacement = format!(
+            "{}{}{}",
+            &text[separator_end..current_end],
+            &text[separator_start..separator_end],
+            &text[previous_start..separator_start]
+        );
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text
+            .replace_range(previous_start..current_end, &replacement);
+        doc.dirty = true;
+        true
+    }
+
     pub fn transpose_chars(&mut self, cursors: &mut CursorSet) -> usize {
         let mut positions: Vec<usize> = cursors.positions.iter().map(|(_, p)| *p).collect();
         let mut changed = 0;
