@@ -174,6 +174,7 @@ impl NotificationSession {
         self.plugin.emit(1006, id); // FILEBEFOREOPEN
         self.plugin.emit(1010, id); // BUFFERACTIVATED
         self.plugin.emit(1004, id); // FILEOPENED
+        self.plugin.emit(1010, id); // Startup restores focus to the opened buffer before READY.
         self.plugin.emit(1001, 0); // READY
         self.ready = true;
         Ok(())
