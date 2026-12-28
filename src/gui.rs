@@ -590,6 +590,7 @@ impl eframe::App for RNotepadApp {
             self.status = "Vim normal mode".into();
         }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
+            let report_gui_test = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
             let mut save_center = egui::Pos2::ZERO;
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
@@ -607,7 +608,12 @@ impl eframe::App for RNotepadApp {
                 save_center = save.rect.center();
                 if save.clicked() {
                     match self.state.active_document_mut().save() {
-                        Ok(()) => self.status = "Saved".into(),
+                        Ok(()) => {
+                            self.status = "Saved".into();
+                            if report_gui_test {
+                                eprintln!("RNP_GUI_SAVED");
+                            }
+                        }
                         Err(e) => self.status = e.to_string(),
                     }
                 }
@@ -803,16 +809,20 @@ impl eframe::App for RNotepadApp {
                         .insert_at_cursors(&mut positions, &self.cursor_insert);
                 }
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Find:");
-                let find =
-                    ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new("find")));
+                let find = ui.add(
+                    egui::TextEdit::singleline(&mut self.search)
+                        .id(egui::Id::new("find"))
+                        .desired_width(160.0),
+                );
                 ui.label("Replace:");
-                let replace = ui.text_edit_singleline(&mut self.replacement);
+                let replace =
+                    ui.add(egui::TextEdit::singleline(&mut self.replacement).desired_width(160.0));
                 ui.checkbox(&mut self.case_sensitive, "Case");
                 ui.checkbox(&mut self.whole_word, "Word");
                 let replace_all = ui.button("Replace all");
-                if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
+                if report_gui_test {
                     let scale = ctx.pixels_per_point();
                     let transform = if cfg!(target_os = "macos") {
                         ctx.input(|input| {
@@ -847,6 +857,9 @@ impl eframe::App for RNotepadApp {
                         self.whole_word,
                     );
                     self.status = format!("Replaced {count} match(es)");
+                    if report_gui_test {
+                        eprintln!("RNP_GUI_REPLACED {count}");
+                    }
                 }
                 if ui.button("Replace next").clicked() {
                     let replaced = self.state.replace_next(

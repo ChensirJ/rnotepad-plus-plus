@@ -41,7 +41,15 @@ gui_pid=$!
 window=$(timeout 20s xdotool search --sync --onlyvisible --pid "$gui_pid" --name '^rnotepad\+\+$')
 # Xvfb has no window manager: focus directly rather than using EWMH activation.
 timeout 5s xdotool windowfocus --sync "$window"
+geometry=$(xdotool getwindowgeometry --shell "$window")
+width=$(sed -n 's/^WIDTH=\([0-9]*\)$/\1/p' <<< "$geometry")
+height=$(sed -n 's/^HEIGHT=\([0-9]*\)$/\1/p' <<< "$geometry")
+[[ -n "$width" && -n "$height" ]]
 click() {
+    if ! [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ ]] || (( $1 >= width || $2 >= height )); then
+        echo "Click target $1,$2 is outside the ${width}x${height} editor window" >&2
+        return 1
+    fi
     xdotool mousemove --window "$window" "$1" "$2" click 1
     sleep 0.15
 }
@@ -63,6 +71,18 @@ coordinates=$(read_locator RNP_GUI_LOCATORS)
 read -r find_x find_y replace_x replace_y all_x all_y save_x save_y <<< "$coordinates"
 editor=$(read_locator RNP_GUI_EDITOR)
 read -r editor_x editor_y <<< "$editor"
+expect_event() {
+    local event=$1 attempt
+    for ((attempt = 0; attempt < 30; attempt++)); do
+        kill -0 "$gui_pid"
+        if grep -Fxq "$event" "$test_dir/gui.log"; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    echo "Expected GUI action was not observed: $event" >&2
+    return 1
+}
 if [[ "$mode" == *replace* ]]; then
     click "$find_x" "$find_y"
     xdotool type --clearmodifiers --delay 20 needle
@@ -72,12 +92,14 @@ if [[ "$mode" == *replace* ]]; then
         click "$replace_x" "$replace_y"
     else
         click "$all_x" "$all_y"
+        expect_event 'RNP_GUI_REPLACED 3'
     fi
     cmp "$test_dir/original.txt" "$test_dir/document.txt"
     if [[ "$mode" == miss-replace-save ]]; then
         click "$editor_x" "$editor_y"
     else
         click "$save_x" "$save_y"
+        expect_event RNP_GUI_SAVED
     fi
 else
     click "$editor_x" "$editor_y"
@@ -107,6 +129,7 @@ else
         od -An -tx1 -N 128 "$test_dir/document.txt" >&2
         if [[ "$mode" == miss-* ]]; then
             cmp "$test_dir/original.txt" "$test_dir/document.txt"
+            echo "Linux GUI ($mode): original disk bytes unchanged" >&2
         fi
         exit 42
     fi
