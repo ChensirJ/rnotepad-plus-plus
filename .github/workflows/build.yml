@@ -52,6 +52,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 6
         run: python .github/scripts/windows-trim-parity.py --converter-plugin
+      - name: Released mimeTools plugin x64 dual-host byte comparison
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 6
+        run: python .github/scripts/windows-trim-parity.py --mime-plugin
       - name: Notepad++ v8.8.8 Copy All File Names comparison
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5

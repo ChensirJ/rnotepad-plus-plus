@@ -120,6 +120,47 @@ fn released_url_plugin_dual_host() {
 
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
+#[ignore = "requires the released mimeTools DLL and Notepad++ output"]
+fn released_mime_plugin_dual_host() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
+    use std::{fs, path::PathBuf};
+
+    let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
+    let dll = PathBuf::from(std::env::var_os("RNP_RELEASED_MIME_PLUGIN").unwrap());
+    let input = fs::read_to_string(std::env::var_os("RNP_NOTEPADPP_DOCUMENT").unwrap()).unwrap();
+    let expected = fs::read(oracle.join("mime-base64-edited.bin")).unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.clone();
+    let start = input.find("keep").unwrap();
+    unsafe {
+        run_command(
+            &dll,
+            "Base64 Encode with padding",
+            &mut editor,
+            start..start + "keep".len(),
+        )
+    }
+    .expect("rnotepad++ must load mimeTools and invoke Base64 Encode with padding");
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        expected.as_slice()
+    );
+    let encoded = editor.active_document().text.clone();
+    unsafe { run_command(&dll, "Base64 Decode", &mut editor, start..start + 8) }
+        .expect("rnotepad++ must invoke Base64 Decode");
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        fs::read(oracle.join("mime-base64-decoded.bin")).unwrap()
+    );
+    assert_eq!(editor.active_document().text, input);
+    let encoded_text = String::from_utf8(expected.clone()).unwrap();
+    assert!(encoded_text[start..].starts_with("a2VlcA=="));
+    let _ = encoded;
+    println!("Released mimeTools 3.2 x64: both hosts loaded and ran Base64 Encode and Decode; bytes match");
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
 #[ignore = "requires the released NppConverter DLL and Notepad++ output"]
 fn released_converter_plugin_dual_host() {
     use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};

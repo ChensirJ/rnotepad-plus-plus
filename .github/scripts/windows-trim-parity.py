@@ -66,6 +66,7 @@ def main():
     mode.add_argument("--dual-view", action="store_true")
     mode.add_argument("--read-only", action="store_true")
     mode.add_argument("--converter-plugin", action="store_true")
+    mode.add_argument("--mime-plugin", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -220,7 +221,7 @@ def main():
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
-        headers = {} if args.third_party or args.converter_plugin or copy_tabs or args.whole_word_multiselect else {
+        headers = {} if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else {
             "PluginInterface.h": "PowerEditor/src/MISC/PluginsManager/",
             "Notepad_plus_msgs.h": "PowerEditor/src/MISC/PluginsManager/",
             "Scintilla.h": "scintilla/include/",
@@ -237,13 +238,33 @@ def main():
             plugin_fixtures = [("notifications", "ParityNotifications")]
         elif args.dual_view:
             plugin_fixtures = [("views", "ParityViews")]
-        for kind, stem in ([] if args.third_party or args.converter_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
+        for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
             plugins[kind] = plugin = plugin_dir / f"{stem}.dll"
             source = fixtures / f"notepadpp_{kind}" / f"{stem}.cpp"
             subprocess.run(["cl.exe", "/nologo", "/LD", "/EHsc", "/std:c++17", f"/I{root}", str(source),
                             "/link", f"/OUT:{plugin}", "user32.lib"], cwd=root, check=True)
+        if args.mime_plugin:
+            archive = root / "mimeTools.v3.2.x64.zip"
+            subprocess.run([
+                "curl.exe", "--fail", "--location", "--retry", "5", "--retry-all-errors",
+                "--retry-delay", "2", "--max-time", "90",
+                "--output", str(archive),
+                "https://github.com/npp-plugins/mimetools/releases/download/v3.2/mimeTools.v3.2.x64.zip",
+            ], check=True)
+            if hashlib.sha256(archive.read_bytes()).hexdigest() != (
+                "7294c6342a15479e79296a2b917ef646f9a6d9e0b464c9186ab0cf49963a1a74"
+            ):
+                raise RuntimeError("Unexpected mimeTools v3.2 x64 archive digest")
+            dll = executable.parent / "plugins" / "mimeTools" / "mimeTools.dll"
+            dll.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(archive) as release:
+                dll.write_bytes(release.read(dll.name))
+            print(
+                f"mimeTools 3.2 x64 DLL SHA-256: {hashlib.sha256(dll.read_bytes()).hexdigest()}",
+                flush=True,
+            )
         if args.converter_plugin:
             archive = root / "NppConvert.v4.7.x64.zip"
             subprocess.run([
@@ -561,6 +582,69 @@ def main():
                             "RNP_RELEASED_CONVERTER_PLUGIN": str(dll),
                             "RNP_NOTEPADPP_DOCUMENT": str(document),
                             "RNP_NOTEPADPP_PLUGIN_CONFIG_DIR": str(config_dir)},
+                        check=True, timeout=120)
+                    return
+                if args.mime_plugin:
+                    deadline = time.monotonic() + 10
+                    command = None
+                    mime_menu = None
+                    while time.monotonic() < deadline:
+                        menu = user.GetMenu(frame)
+                        plugins_menu = find_submenu(menu, "Plugins")
+                        mime_menu = (
+                            find_submenu(plugins_menu, "MIME Tools")
+                            or find_submenu(plugins_menu, "Mime Tools")
+                            if plugins_menu else None
+                        )
+                        if mime_menu:
+                            command = find_command(mime_menu, "Base64 Encode with padding")
+                        if command is not None:
+                            break
+                        if process.poll() is not None:
+                            raise RuntimeError(
+                                f"Notepad++ exited before registering mimeTools: {process.returncode}")
+                        time.sleep(0.1)
+                    if command is None:
+                        labels = [text for text, _, _ in menu_entries(plugins_menu or menu) if text]
+                        raise RuntimeError(f"Notepad++ mimeTools not found; entries: {labels!r}")
+                    entries = list(menu_entries(mime_menu))
+                    caption = next(text for text, item_id, _ in entries if item_id == command)
+                    print(f"Notepad++ v8.8.8: mimeTools loaded; caption {caption!r}, command {command}", flush=True)
+                    start = fixture.index(b"keep")
+                    selected = "keep"
+                    send(view, 2160, start, start + len(selected))
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    if edited == fixture:
+                        raise AssertionError("Notepad++ mimeTools Base64 Encode did not change the buffer")
+                    (root / "mime-base64-edited.bin").write_bytes(edited)
+                    encoded_selection = b"a2VlcA=="
+                    if (root / "mime-base64-edited.bin").read_bytes()[start:start + len(encoded_selection)] != encoded_selection:
+                        raise AssertionError(
+                            f"Notepad++ mimeTools Base64 Encode produced {edited[start:start+16]!r}")
+                    send(view, 2160, start, start + len(encoded_selection))
+                    decode = find_command(mime_menu, "Base64 Decode")
+                    if decode is None:
+                        raise RuntimeError("Notepad++ mimeTools Base64 Decode missing")
+                    send(frame, 0x0111, decode)
+                    decoded = contents()
+                    if decoded != fixture:
+                        raise AssertionError(f"Notepad++ mimeTools Base64 Decode produced {decoded!r}")
+                    (root / "mime-base64-decoded.bin").write_bytes(decoded)
+                    for step in range(1, 5):
+                        send(view, 2176)
+                        (root / f"mime-base64-undone-{step}.bin").write_bytes(contents())
+                        if contents() == fixture:
+                            print(f"Notepad++ mimeTools: fixture restored after {step} undo(s)", flush=True)
+                            break
+                    config_dir = root / "plugin-config"
+                    config_dir.mkdir(exist_ok=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "released_mime_plugin_dual_host", "--", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
+                            "RNP_RELEASED_MIME_PLUGIN": str(dll),
+                            "RNP_NOTEPADPP_DOCUMENT": str(document)},
                         check=True, timeout=120)
                     return
                 if args.third_party:

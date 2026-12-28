@@ -25,6 +25,10 @@ const SCI_GETSELECTIONEND: u32 = 2145;
 const SCI_GETTEXTRANGE: u32 = 2162;
 const SCI_GETTEXTRANGEFULL: u32 = 2039;
 const SCI_SETSEL: u32 = 2160;
+const SCI_TARGETFROMSELECTION: u32 = 2287;
+const SCI_GETTARGETTEXT: u32 = 2687;
+const SCI_REPLACETARGET: u32 = 2194;
+const SCI_GETSELECTIONS: u32 = 2570;
 const SCI_GETEOLMODE: u32 = 2030;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2034;
@@ -50,6 +54,7 @@ fn line_ends(bytes: &[u8]) -> impl Iterator<Item = usize> + '_ {
 struct PluginDocument {
     bytes: Vec<u8>,
     selection: Range<usize>,
+    target: Range<usize>,
 }
 
 #[repr(C)]
@@ -273,6 +278,10 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETTEXTRANGEFULL
             | SCI_SETSEL
             | SCI_GETEOLMODE
+            | SCI_GETSELECTIONS
+            | SCI_TARGETFROMSELECTION
+            | SCI_GETTARGETTEXT
+            | SCI_REPLACETARGET
     ) {
         return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -326,6 +335,37 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                         );
                     }
                     return (end - start) as isize;
+                }
+                SCI_GETSELECTIONS => return 1,
+                SCI_TARGETFROMSELECTION => {
+                    doc.target = doc.selection.start.min(doc.selection.end)
+                        ..doc.selection.start.max(doc.selection.end);
+                }
+                SCI_GETTARGETTEXT if lp != 0 => {
+                    let selected = doc.bytes.get(doc.target.clone()).unwrap_or(&[]);
+                    let output = lp as *mut u8;
+                    ptr::copy_nonoverlapping(selected.as_ptr(), output, selected.len());
+                    output.add(selected.len()).write(0);
+                    return selected.len() as isize;
+                }
+                SCI_REPLACETARGET => {
+                    let replacement_len = if lp < 0 {
+                        CStr::from_ptr(wp as *const c_char).to_bytes().len()
+                    } else {
+                        wp
+                    };
+                    let replacement: Vec<u8> = if lp < 0 {
+                        CStr::from_ptr(wp as *const c_char).to_bytes().to_vec()
+                    } else {
+                        slice::from_raw_parts(lp as *const u8, replacement_len).to_vec()
+                    };
+                    let start = doc.target.start.min(doc.bytes.len());
+                    let end = doc.target.end.min(doc.bytes.len()).max(start);
+                    doc.bytes.splice(start..end, replacement.iter().copied());
+                    let caret = start + replacement.len();
+                    doc.selection = caret..caret;
+                    doc.target = caret..caret;
+                    return replacement.len() as isize;
                 }
                 SCI_GETEOLMODE => {
                     // Match Notepad++ document EOL mode: CRLF=0, CR=1, LF=2.
@@ -552,6 +592,7 @@ unsafe fn run_view_command(
         text.map(|text| PluginDocument {
             bytes: text.as_bytes().to_vec(),
             selection: 0..0,
+            target: 0..0,
         })
     });
     documents[active]
