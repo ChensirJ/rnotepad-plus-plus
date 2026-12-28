@@ -166,14 +166,13 @@ if mode == "print-pdf" {
     // before running the native print panel. Pressing the panel's Print button
     // therefore writes the PDF directly to the target instead of opening the
     // AppKit Save-as-PDF sheet, which is not exposed in the AX hierarchy.
-    let printButton = waitForControl("native Print panel button") { element in
-        guard attribute(element, kAXRoleAttribute) as? String == kAXButtonRole,
-              named(element, "Print") else { return false }
-        // The print panel exposes the default button's AXEnabled as a
-        // bridged CFBoolean/NSNumber whose casting varies across runner
-        // images; matching by role and title is what AppKit's own UI does
-        // for the default button, so do not reject on that attribute.
-        return true
+    // The AppKit print panel (and its PDF preview) can take tens of seconds
+    // to construct on hosted runners, so poll longer than the generic helper.
+    guard let printButton = lookupControl(attempts: 450, matches: { element in
+        attribute(element, kAXRoleAttribute) as? String == kAXButtonRole &&
+            named(element, "Print")
+    }) else {
+        fail("Native print panel Print button did not appear")
     }
     print("darwin GUI (print-pdf): native print panel appeared")
     guard AXUIElementPerformAction(printButton, kAXPressAction as CFString) == .success else {
