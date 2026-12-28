@@ -29,7 +29,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42024 | `TRIMTRAILING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42026 | `RTL` | Unverified |
 | 42027 | `LTR` | Unverified |
-| 42028 | `TOGGLEREADONLY` | Unverified |
+| 42028 | `TOGGLEREADONLY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42029 | `FULLPATHTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42030 | `FILENAMETOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42031 | `CURRENTDIRTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -100,8 +100,8 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42099 | `MULTISELECTSSKIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42100 | `SORTLINES_LOCALE_ASCENDING` | Unverified |
 | 42101 | `SORTLINES_LOCALE_DESCENDING` | Unverified |
-| 42102 | `SETREADONLYFORALLDOCS` | Unverified |
-| 42103 | `CLEARREADONLYFORALLDOCS` | Unverified |
+| 42102 | `SETREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42103 | `CLEARREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 50000 | `AUTOCOMPLETE` | Unverified |
 | 50001 | `AUTOCOMPLETE_CURRENTFILE` | Unverified |
 | 50002 | `FUNCCALLTIP` | Unverified |
