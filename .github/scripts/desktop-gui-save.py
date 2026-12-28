@@ -293,6 +293,8 @@ def windows_input(process, log, mode):
         time.sleep(0.2)
         press(ord("P"), 0x12)
         press(0x0D)
+        if os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
+            return
         try:
             save_dialog = wait_dialog("Save Print Output As")
         except RuntimeError:
@@ -634,6 +636,9 @@ def main():
         # Windows shell can resolve its real Desktop and other known folders.
         env = {**os.environ, "HOME": str(root),
                "RNP_GUI_TEST_LOCATORS": "1"}
+        if mode == "print-pdf":
+            env["RNP_PRINT_TARGET"] = str(root / "printed.pdf")
+            os.environ["RNP_PRINT_TARGET_TEST_SKIP_SAVE"] = "1"
         launch = [str(binary), "--gui"]
         if mode != "open-tabs":
             launch.append(str(document))

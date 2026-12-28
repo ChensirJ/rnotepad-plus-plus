@@ -23,6 +23,11 @@ $dialog = [Windows.Forms.PrintDialog]::new()
 try {
     $dialog.Document = $document
     $dialog.UseEXDialog = $false
+    if (-not [string]::IsNullOrWhiteSpace($env:RNP_PRINT_TARGET)) {
+        $document.PrintController = [Drawing.Printing.StandardPrintController]::new()
+        $document.PrinterSettings.PrintToFile = $true
+        $document.PrinterSettings.PrintFileName = $env:RNP_PRINT_TARGET
+    }
     if ($dialog.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { exit 2 }
     $document.Print()
 } finally {
