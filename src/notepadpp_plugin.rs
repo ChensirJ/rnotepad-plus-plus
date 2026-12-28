@@ -88,6 +88,7 @@ thread_local! {
 }
 
 unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
+    trace_plugin_message("Scintilla", msg);
     if matches!(
         msg,
         SCI_APPENDTEXT
@@ -186,11 +187,18 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
 struct EditorWindow(Window);
 
 unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
+    trace_plugin_message("host", msg);
     if msg == NPPM_GETCURRENTSCINTILLA && lp != 0 {
         (lp as *mut i32).write(0);
         return 1;
     }
     DefWindowProcW(window, msg, wp, lp)
+}
+
+fn trace_plugin_message(window: &str, msg: u32) {
+    if msg >= 1024 && std::env::var_os("RNP_NOTEPADPP_PLUGIN_TRACE").is_some() {
+        eprintln!("Notepad++ plugin bridge: {window} message {msg}");
+    }
 }
 
 impl Drop for EditorWindow {
