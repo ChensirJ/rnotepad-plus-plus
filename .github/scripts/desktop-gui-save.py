@@ -393,10 +393,20 @@ def windows_input(process, log, mode):
                         candidates.append(child)
                 return True
 
-            user.EnumChildWindows(dialog, inspect, 0)
-            if len(candidates) != 1:
-                raise RuntimeError(f"Expected one native File name edit; visible edit control IDs: {controls!r}")
-            return candidates[0]
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                if user.GetForegroundWindow() != dialog:
+                    foreground = user.GetForegroundWindow()
+                    caption = ctypes.create_unicode_buffer(256)
+                    user.GetWindowTextW(foreground, caption, len(caption))
+                    raise RuntimeError(f"Native chooser lost focus before File name was ready: {caption.value!r}")
+                candidates.clear()
+                controls.clear()
+                user.EnumChildWindows(dialog, inspect, 0)
+                if len(candidates) == 1:
+                    return candidates[0]
+                time.sleep(0.1)
+            raise RuntimeError(f"Expected one native File name edit; visible edit control IDs: {controls!r}")
 
         files = {"first.txt": "First α\n".encode(), "second.txt": "Second β\r\n".encode()}
         edited = {"first.txt": b"firstedit", "second.txt": b"secondedit"}
