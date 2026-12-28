@@ -693,6 +693,7 @@ impl eframe::App for RNotepadApp {
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let trim_all = ui.button("Trim All").clicked();
                 let proper_case = ui.button("Proper Case (Force)").clicked();
+                let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
                 let remove_consecutive = ui.button("Remove Consecutive Duplicate Lines").clicked();
@@ -725,6 +726,7 @@ impl eframe::App for RNotepadApp {
                     || trim_both
                     || trim_all
                     || proper_case
+                    || proper_case_blend
                     || remove_empty
                     || remove_blank
                     || remove_consecutive
@@ -845,13 +847,16 @@ impl eframe::App for RNotepadApp {
                             sort_descending_ignore_case,
                         )
                     } else if proper_case
+                        || proper_case_blend
                         || trim_all
                         || eol_to_spaces
                         || tabs_to_spaces
                         || spaces_to_tabs
                         || leading_spaces_to_tabs
                     {
-                        let selection = if proper_case {
+                        let selection = if proper_case_blend {
+                            self.state.proper_case_blend(anchor, caret)
+                        } else if proper_case {
                             self.state.proper_case_force(anchor, caret)
                         } else if trim_all {
                             self.state.trim_all(anchor, caret)
@@ -922,7 +927,7 @@ impl eframe::App for RNotepadApp {
                         "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
-                    } else if proper_case {
+                    } else if proper_case || proper_case_blend {
                         "Converted selection to proper case".into()
                     } else if trim_all {
                         "Trimmed line edges and joined lines".into()

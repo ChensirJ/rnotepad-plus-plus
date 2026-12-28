@@ -844,6 +844,14 @@ impl EditorState {
     }
 
     pub fn proper_case_force(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        self.proper_case(anchor, caret, true)
+    }
+
+    pub fn proper_case_blend(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        self.proper_case(anchor, caret, false)
+    }
+
+    fn proper_case(&mut self, anchor: usize, caret: usize, force: bool) -> Option<(usize, usize)> {
         let (start, end) = (anchor.min(caret), anchor.max(caret));
         let selection = self.active_document().text.get(start..end)?;
         let mut output = String::with_capacity(selection.len());
@@ -851,9 +859,10 @@ impl EditorState {
         for ch in selection.chars() {
             let after_apostrophe =
                 matches!(previous, '\'' | '’') && before_previous.is_alphanumeric();
-            let converted = if !ch.is_alphabetic() {
+            let inside_word = previous.is_alphanumeric() || after_apostrophe;
+            let converted = if !ch.is_alphabetic() || (inside_word && !force) {
                 ch
-            } else if previous.is_alphanumeric() || after_apostrophe {
+            } else if inside_word {
                 let mut mapped = ch.to_lowercase();
                 let first = mapped.next().unwrap_or(ch);
                 if mapped.next().is_none() {
