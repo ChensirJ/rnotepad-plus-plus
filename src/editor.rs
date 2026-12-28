@@ -1291,6 +1291,32 @@ impl EditorState {
         caret: usize,
         descending: bool,
     ) -> Result<usize, &'static str> {
+        self.sort_numeric_lines(anchor, caret, descending, |key| {
+            key.parse::<i64>()
+                .map_err(|_| "Select lines containing signed 64-bit integers")
+        })
+    }
+
+    pub fn sort_decimal_dot_lines_ascending(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Result<usize, &'static str> {
+        self.sort_numeric_lines(anchor, caret, false, |key| {
+            key.parse::<f64>()
+                .ok()
+                .filter(|number| number.is_finite())
+                .ok_or("Select lines containing finite numbers with a decimal point")
+        })
+    }
+
+    fn sort_numeric_lines<T: PartialOrd>(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        descending: bool,
+        parse: impl Fn(&str) -> Result<T, &'static str>,
+    ) -> Result<usize, &'static str> {
         let doc = self.active_document();
         let text = &doc.text;
         let newline = match doc.newline.as_str() {
@@ -1325,18 +1351,20 @@ impl EditorState {
             let number = if key.is_empty() {
                 None
             } else {
-                Some(
-                    key.parse::<i64>()
-                        .map_err(|_| "Select lines containing signed 64-bit integers")?,
-                )
+                Some(parse(key)?)
             };
             lines.push((number, line));
         }
-        if descending {
-            lines.sort_by_key(|(number, _)| std::cmp::Reverse(*number));
-        } else {
-            lines.sort_by_key(|(number, _)| *number);
-        }
+        lines.sort_by(|(a, _), (b, _)| {
+            let order = a
+                .partial_cmp(b)
+                .expect("numeric sort keys must be comparable");
+            if descending {
+                order.reverse()
+            } else {
+                order
+            }
+        });
         let replacement = lines
             .iter()
             .map(|(_, line)| *line)

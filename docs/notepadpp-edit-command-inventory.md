@@ -63,7 +63,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42062 | `SORTLINES_INTEGER_DESCENDING` | Windows signed-integer selection and single-undo comparison wired; result pending |
 | 42063 | `SORTLINES_DECIMALCOMMA_ASCENDING` | Unverified |
 | 42064 | `SORTLINES_DECIMALCOMMA_DESCENDING` | Unverified |
-| 42065 | `SORTLINES_DECIMALDOT_ASCENDING` | Unverified |
+| 42065 | `SORTLINES_DECIMALDOT_ASCENDING` | Windows signed-fraction selection and single-undo comparison wired; result pending |
 | 42066 | `SORTLINES_DECIMALDOT_DESCENDING` | Unverified |
 | 42067 | `PROPERCASE_FORCE` | Unverified |
 | 42068 | `PROPERCASE_BLEND` | Unverified |

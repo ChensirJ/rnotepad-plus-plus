@@ -3,6 +3,49 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn decimal_dot_ascending_sort_compares_negative_fractions_and_single_undo() {
+    let input =
+        "\r\n10.5\r\n-2.5\r\n2.05\r\n-10.25\r\n0.125\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    assert_eq!(
+        editor.sort_decimal_dot_lines_ascending(
+            input.find("0.125").unwrap() + 2,
+            input.find("10.5").unwrap() + 1
+        ),
+        Ok(5)
+    );
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\n-10.25\r\n-2.5\r\n0.125\r\n2.05\r\n10.5\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast"
+            .as_bytes()
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("sort-decimal-dot-input.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("sort-decimal-dot-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("sort-decimal-dot-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 decimal-dot ascending sort: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn integer_descending_sort_compares_negative_and_multi_digit_lines_and_undoes() {
     let input = "\r\n-12\r\n-2\r\n2\r\n10\r\n100\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

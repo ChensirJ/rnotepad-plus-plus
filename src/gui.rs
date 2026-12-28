@@ -699,6 +699,7 @@ impl eframe::App for RNotepadApp {
                 let sort_ignore_case = ui.button("Sort Ascending (Ignore Case)").clicked();
                 let sort_integer = ui.button("Sort Integers Ascending").clicked();
                 let sort_integer_descending = ui.button("Sort Integers Descending").clicked();
+                let sort_decimal_dot = ui.button("Sort Decimals Ascending (Dot)").clicked();
                 let sort_descending_ignore_case =
                     ui.button("Sort Descending (Ignore Case)").clicked();
                 let split = ui.button("Split Lines (80 columns)").clicked();
@@ -716,6 +717,7 @@ impl eframe::App for RNotepadApp {
                     || sort_ignore_case
                     || sort_integer
                     || sort_integer_descending
+                    || sort_decimal_dot
                     || sort_descending_ignore_case
                     || split
                     || transpose_line
@@ -738,11 +740,15 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let integer_result = (sort_integer || sort_integer_descending).then(|| {
-                        self.state
-                            .sort_integer_lines(anchor, caret, sort_integer_descending)
-                    });
-                    let count = if integer_result.is_some() {
+                    let numeric_result = if sort_decimal_dot {
+                        Some(self.state.sort_decimal_dot_lines_ascending(anchor, caret))
+                    } else {
+                        (sort_integer || sort_integer_descending).then(|| {
+                            self.state
+                                .sort_integer_lines(anchor, caret, sort_integer_descending)
+                        })
+                    };
+                    let count = if numeric_result.is_some() {
                         0
                     } else if cut || copy {
                         let clipboard = if cut {
@@ -787,9 +793,9 @@ impl eframe::App for RNotepadApp {
                         self.state
                             .trim_leading_whitespace_in_selection(anchor, caret)
                     };
-                    self.status = if let Some(result) = integer_result {
+                    self.status = if let Some(result) = numeric_result {
                         match result {
-                            Ok(count) => format!("Reordered {count} integer line(s)"),
+                            Ok(count) => format!("Reordered {count} numeric line(s)"),
                             Err(error) => error.into(),
                         }
                     } else if cut || copy {
