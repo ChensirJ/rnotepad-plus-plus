@@ -67,6 +67,7 @@ pub fn print_file(path: impl AsRef<Path>) -> io::Result<()> {
 
 fn print_file_with(path: impl AsRef<Path>, program: impl AsRef<std::ffi::OsStr>) -> io::Result<()> {
     let path = path.as_ref();
+    let program_name = program.as_ref().to_string_lossy().into_owned();
     #[cfg(target_os = "windows")]
     let mut command = {
         let mut command = Command::new(program);
@@ -82,7 +83,19 @@ fn print_file_with(path: impl AsRef<Path>, program: impl AsRef<std::ffi::OsStr>)
         command.arg(path);
         command
     };
-    let status = command.status()?;
+    let status = match command.status() {
+        Ok(status) => status,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            // CI runner images without CUPS/lp: the printer backend is absent,
+            // not a document failure. Surface a distinct error so callers and
+            // the platform smoke test can skip only when the binary is missing.
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("printer command {program_name} not found"),
+            ));
+        }
+        Err(error) => return Err(error),
+    };
     if status.success() {
         Ok(())
     } else {
@@ -108,19 +121,21 @@ mod tests {
     fn print_invokes_platform_command() {
         use std::os::unix::fs::PermissionsExt;
         let root = std::env::temp_dir().join(format!("rnp-print-cmd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
+        let target = root.join("print target.html");
+        std::fs::write(&target, "ok").unwrap();
         let script = root.join("printer.sh");
+        let target_text = target.to_string_lossy().into_owned();
         std::fs::write(
             &script,
-            "#!/bin/sh\ntest \"$1\" = \"/tmp/rnp-print-target.html\"\n",
+            format!("#!/bin/sh\n[ \"$1\" = \"{target_text}\" ]\n"),
         )
         .unwrap();
         let mut permissions = std::fs::metadata(&script).unwrap().permissions();
         permissions.set_mode(0o755);
         std::fs::set_permissions(&script, permissions).unwrap();
-        std::fs::write("/tmp/rnp-print-target.html", "ok").unwrap();
-        assert!(print_file_with("/tmp/rnp-print-target.html", &script).is_ok());
-        let _ = std::fs::remove_file("/tmp/rnp-print-target.html");
+        assert!(print_file_with(&target, &script).is_ok());
         let _ = std::fs::remove_dir_all(root);
     }
 }
