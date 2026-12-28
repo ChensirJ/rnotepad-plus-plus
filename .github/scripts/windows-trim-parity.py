@@ -131,7 +131,9 @@ def main():
         with zipfile.ZipFile(archive) as portable:
             portable.extractall(root)
         fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".encode()
-        document = root / "mixed-eol.txt"
+        document_dir = root if args.third_party else root / "Unicode α セクション"
+        document_dir.mkdir(exist_ok=True)
+        document = document_dir / "mixed-eol.txt"
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
@@ -240,14 +242,16 @@ def main():
                 anchor = fixture.index(b"lpha") + 3
                 caret = fixture.index(b"keep") + 1
                 send(view, 2160, anchor, caret)
-                clipboard_sequence = user.GetClipboardSequenceNumber()
-                send(frame, 0x0111, 42030)  # IDM_EDIT_FILENAMETOCLIP
-                if user.GetClipboardSequenceNumber() == clipboard_sequence:
-                    raise AssertionError("Notepad++ 42030 did not update the Unicode clipboard")
-                (root / "copy-file-name-clipboard.bin").write_bytes(clipboard_text())
-                (root / "copy-file-name-buffer.bin").write_bytes(contents())
-                (root / "copy-file-name-selection.txt").write_text(
-                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                for command, stem in [(42030, "copy-file-name"), (42029, "copy-full-path")]:
+                    send(view, 2160, anchor, caret)
+                    clipboard_sequence = user.GetClipboardSequenceNumber()
+                    send(frame, 0x0111, command)
+                    if user.GetClipboardSequenceNumber() == clipboard_sequence:
+                        raise AssertionError(f"Notepad++ {command} did not update the Unicode clipboard")
+                    (root / f"{stem}-clipboard.bin").write_bytes(clipboard_text())
+                    (root / f"{stem}-buffer.bin").write_bytes(contents())
+                    (root / f"{stem}-selection.txt").write_text(
+                        f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
                 caret = fixture.index(b"lpha") + 1
                 send(view, 2160, anchor, caret)
                 send(frame, 0x0111, 42057)  # IDM_EDIT_BLANKLINEABOVECURRENT

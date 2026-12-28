@@ -659,16 +659,33 @@ impl eframe::App for RNotepadApp {
                         }
                     }
                 }
-                let file_name = self.state.active_document().file_name_for_clipboard();
-                if ui
-                    .add_enabled(file_name.is_some(), egui::Button::new("Copy File Name"))
-                    .clicked()
-                {
-                    if let Some(file_name) = file_name {
-                        ctx.copy_text(file_name);
-                        self.status = "Copied file name".into();
+                ui.menu_button("Copy Path", |ui| {
+                    let document = self.state.active_document();
+                    let has_path = document.path.is_some();
+                    let name = ui
+                        .add_enabled(has_path, egui::Button::new("Copy File Name"))
+                        .clicked();
+                    let full = ui
+                        .add_enabled(has_path, egui::Button::new("Copy Full Path"))
+                        .clicked();
+                    let payload = if name {
+                        document.file_name_for_clipboard()
+                    } else if full {
+                        document.full_path_for_clipboard()
+                    } else {
+                        None
+                    };
+                    if let Some(payload) = payload {
+                        ctx.copy_text(payload);
+                        self.status = if name {
+                            "Copied file name"
+                        } else {
+                            "Copied full path"
+                        }
+                        .into();
+                        ui.close_menu();
                     }
-                }
+                });
                 let print = ui.button("Print");
                 if report_gui_test {
                     if let Some((offset, scale)) = gui_test_coordinates(ctx) {

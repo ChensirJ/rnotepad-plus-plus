@@ -4,31 +4,55 @@ use std::fs;
 
 #[test]
 fn copy_file_name_compares_clipboard_and_preserved_buffer_selection() {
+    assert_copy_document_path(42030, "copy-file-name", false);
+}
+
+#[test]
+fn copy_full_path_compares_unicode_clipboard_and_preserved_buffer_selection() {
+    assert_copy_document_path(42029, "copy-full-path", true);
+}
+
+fn assert_copy_document_path(command: u32, stem: &str, full: bool) {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
     assert_eq!(editor.active_document().file_name_for_clipboard(), None);
+    assert_eq!(editor.active_document().full_path_for_clipboard(), None);
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    let root = oracle
+        .clone()
+        .unwrap_or_else(|| std::env::current_dir().unwrap());
+    let path = root.join("Unicode α セクション").join("mixed-eol.txt");
     editor.active_document_mut().text = input.into();
-    editor.active_document_mut().path = Some(std::path::Path::new("fixture").join("mixed-eol.txt"));
+    editor.active_document_mut().path = Some(path.clone());
     let anchor = input.find("lpha").unwrap() + 3;
     let caret = input.find("keep").unwrap() + 1;
-    let clipboard = editor.active_document().file_name_for_clipboard().unwrap();
-    assert_eq!(clipboard.as_bytes(), b"mixed-eol.txt");
+    let clipboard = if full {
+        editor.active_document().full_path_for_clipboard().unwrap()
+    } else {
+        editor.active_document().file_name_for_clipboard().unwrap()
+    };
+    let expected = if full {
+        path.to_str().unwrap()
+    } else {
+        "mixed-eol.txt"
+    };
+    assert_eq!(clipboard.as_bytes(), expected.as_bytes());
     assert_eq!(editor.active_document().text.as_bytes(), input.as_bytes());
     assert!(!editor.active_document().dirty);
-    if let Some(path) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+    if let Some(path) = oracle {
         assert_eq!(
-            fs::read(path.join("copy-file-name-clipboard.bin")).unwrap(),
+            fs::read(path.join(format!("{stem}-clipboard.bin"))).unwrap(),
             clipboard.as_bytes()
         );
         assert_eq!(
-            fs::read(path.join("copy-file-name-buffer.bin")).unwrap(),
+            fs::read(path.join(format!("{stem}-buffer.bin"))).unwrap(),
             input.as_bytes()
         );
         assert_eq!(
-            fs::read_to_string(path.join("copy-file-name-selection.txt")).unwrap(),
+            fs::read_to_string(path.join(format!("{stem}-selection.txt"))).unwrap(),
             format!("{anchor} {caret}\n")
         );
-        println!("Notepad++ v8.8.8 42030: clipboard filename matches; buffer and reverse selection unchanged");
+        println!("Notepad++ v8.8.8 {command}: Unicode clipboard matches; buffer and reverse selection unchanged");
     }
 }
 

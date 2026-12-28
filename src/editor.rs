@@ -68,6 +68,13 @@ impl Document {
             .map(|name| name.to_string_lossy().into_owned())
     }
 
+    /// Return an absolute path without resolving symlinks or requiring the file to exist.
+    pub fn full_path_for_clipboard(&self) -> Option<String> {
+        std::path::absolute(self.path.as_deref()?)
+            .ok()
+            .map(|path| path.to_string_lossy().into_owned())
+    }
+
     /// Returns a self-contained HTML print/export document.
     pub fn print_html(&self) -> String {
         let escaped = self
