@@ -154,6 +154,21 @@ fn released_converter_plugin_dual_host() {
         fs::read(oracle.join("converter-ascii-decoded.bin")).unwrap()
     );
     assert_eq!(editor.active_document().text, input);
+    let mut restored = false;
+    for step in 1..=4 {
+        editor.undo();
+        let bytes = editor.active_document().text.as_bytes().to_vec();
+        assert_eq!(
+            bytes,
+            fs::read(oracle.join(format!("converter-ascii-decoded-undone-{step}.bin"))).unwrap(),
+            "undo step {step}"
+        );
+        if editor.active_document().text == input {
+            restored = true;
+            break;
+        }
+    }
+    assert!(restored, "NppConverter undo should restore the fixture");
     println!("Released NppConverter 4.7 x64: both hosts loaded and ran ASCII -> HEX and HEX -> ASCII; bytes match");
 }
 
