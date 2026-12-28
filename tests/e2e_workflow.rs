@@ -3,6 +3,34 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn unindent_tab_on_selected_unicode_line_and_undo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let start = input.find("lpha").unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let mut selection = CursorSet {
+        positions: vec![(start + 4, start)],
+    };
+    assert_eq!(editor.unindent_lines_at_cursors(&mut selection), 1);
+    let edited = editor.active_document().text.clone();
+    assert_eq!(
+        edited,
+        "\r\n  keep\r\nαlpha \t\n  beta  \r\n\r\n \t\n\tlast"
+    );
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(path.join("unindent-edited.bin")).unwrap(),
+            edited.as_bytes()
+        );
+        assert_eq!(fs::read(path.join("unindent-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Unindent: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn move_unterminated_final_line_up_uses_document_eol() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "first\nlast".into();

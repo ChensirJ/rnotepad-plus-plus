@@ -16,6 +16,7 @@ results apply to the fixtures, not full command parity.
 | Notepad++ command | Rust implementation | Comparison scope | Status |
 |---|---|---|---|
 | Move Line Up | `EditorState::move_lines` | Command 42014; move the complete lines of a partial reverse selection above the preceding CRLF line. | Local regression passes; Windows edit and single-undo comparison pending |
+| Unindent | `EditorState::unindent_lines_at_cursors` | Command 42009; remove one leading tab from an LF-terminated Unicode line with a partial reverse selection in the mixed-EOL fixture. | Windows edit and single-undo comparison pending |
 | Move Line Down | `EditorState::move_lines` | Command 42015; partial reverse selection moves a CRLF line and an LF line below the next CRLF line. | Local regression passes; Windows edit and single-undo comparison pending |
 | Delete selection | `EditorState::delete_at_cursors` | Command 42006; reverse selection from inside `beta` to inside `keep`, crossing both CRLF and LF. | Edit and single-undo comparison step passed in [Windows job 161432576787](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52204133209/job/161432576787) |
 | Duplicate Current Line | `EditorState::duplicate_lines_at_cursors` | Command 42010; mixed EOL with CRLF document mode, targeting an LF-terminated line and the final unterminated line. | Edit and single-undo comparison step passed in [Windows job 161429829401](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52203286267/job/161429829401) |
