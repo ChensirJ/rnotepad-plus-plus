@@ -54,7 +54,8 @@ substitute for an OS input test.
 | Pending verification | macOS native file open, tab switching and per-tab Save | The Quartz driver clicks Open, submits paths through the native chooser, and then clicks both tabs and Save. Each Save must produce exact bytes in the active file and leave the other file unchanged. |
 | Pending verification | Windows native Print to PDF | [Windows job 161487497907](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52221263352/job/161487497907) exercises the system print dialog with Microsoft Print to PDF and requires one page with both fixture lines in order. |
 | Pending verification | macOS native Print to PDF | [macOS job 161487497819](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52221263352/job/161487497819) exercises the AppKit print panel and its Save as PDF flow with the same page-count and text assertions. |
-| Not implemented | Full native input suite | Add native flows for plugin UI and extend undo/redo coverage to macOS. |
+| Pending verification | macOS native paste, undo and redo with Save | The Quartz driver pastes Unicode using the system clipboard, clicks Undo and Redo at rendered coordinates, and asserts that disk bytes change only after each successful Save. All three stages compare exact bytes, including the original CRLF on undo. |
+| Not implemented | Full native input suite | Add native flows for plugin UI and remaining editor operations. |
 
 ## 4. Performance and long-term stability
 

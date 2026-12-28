@@ -706,14 +706,15 @@ impl eframe::App for RNotepadApp {
                 if redo.clicked() {
                     self.state.redo();
                 }
-                if report_gui_test && cfg!(any(target_os = "linux", target_os = "windows")) {
-                    let scale = ctx.pixels_per_point();
-                    let undo = undo.rect.center() * scale;
-                    let redo = redo.rect.center() * scale;
-                    eprintln!(
-                        "RNP_GUI_HISTORY {:.0} {:.0} {:.0} {:.0}",
-                        undo.x, undo.y, redo.x, redo.y
-                    );
+                if report_gui_test {
+                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                        let undo = (undo.rect.center() + offset) * scale;
+                        let redo = (redo.rect.center() + offset) * scale;
+                        eprintln!(
+                            "RNP_GUI_HISTORY {:.0} {:.0} {:.0} {:.0}",
+                            undo.x, undo.y, redo.x, redo.y
+                        );
+                    }
                 }
                 let trim_leading = ui.button("Trim Leading Space").clicked();
                 let trim_trailing = ui.button("Trim Trailing Space").clicked();

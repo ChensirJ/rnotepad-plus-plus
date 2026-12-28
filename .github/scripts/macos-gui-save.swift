@@ -218,6 +218,43 @@ if mode == "print-pdf" {
         }
         print("darwin GUI (open-tabs): \(names[i]) active, saved bytes match, other file unchanged")
     }
+} else if mode == "undo-redo" {
+    guard points.count == 8 else { fail("Expected Save coordinates for undo-redo") }
+    guard let history: [Int] = waitForLog(match: { line in
+        guard line.hasPrefix("RNP_GUI_HISTORY ") else { return nil }
+        let coords = line.split(separator: " ").dropFirst().compactMap { Int($0) }
+        return coords.count == 4 ? coords : nil
+    }) else { fail("Missing Undo and Redo coordinates") }
+    let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")
+    let original = try Data(contentsOf: document)
+    guard original == Data("Before α\r\nKeep café\r\n".utf8) else { fail("Unexpected undo-redo input fixture") }
+    let inserted = "After β"
+    let pasted = Data(inserted.utf8)
+    clickLocator("RNP_GUI_EDITOR")
+    let pasteOffset = logSize()
+    key(0, flags: .maskCommand) // Cmd+A
+    paste(inserted)
+    guard observed("RNP_GUI_EDITED_BYTES \(pasted.count)", after: pasteOffset) else {
+        fail("Editor did not report Unicode paste before Save")
+    }
+    var previous = original
+    for (stage, coordinate, expected) in [("paste", nil, pasted), ("undo", 0, original), ("redo", 2, pasted)] {
+        if let coordinate {
+            click(CGFloat(history[coordinate]), CGFloat(history[coordinate + 1]))
+        }
+        guard try Data(contentsOf: document) == previous else {
+            fail("Disk bytes changed before the \(stage) Save click")
+        }
+        let offset = logSize()
+        clickControl(6)
+        guard observed("RNP_GUI_SAVED", after: offset) else { fail("Save action not observed after \(stage)") }
+        let actual = try Data(contentsOf: document)
+        guard actual == expected else {
+            fail("After \(stage) Save: expected \(expected as NSData), got \(actual as NSData)")
+        }
+        previous = expected
+        print("darwin GUI (undo-redo): \(stage) saved bytes match")
+    }
 } else if mode == "save" {
     guard points.count == 4 else {
         fail("Expected window-relative editor and Save coordinates")

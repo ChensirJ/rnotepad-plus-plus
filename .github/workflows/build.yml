@@ -241,6 +241,12 @@ jobs:
         run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" open-tabs
         env:
           TARGET: ${{ matrix.target }}
+      - name: macOS native paste, undo and redo with disk assertions
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.release_gui.outcome == 'success' }}
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" undo-redo
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Windows and macOS native Print to PDF
         if: ${{ !cancelled() && steps.release_gui.outcome == 'success' && (runner.os == 'macOS' || steps.windows_gui_opengl.outcome == 'success') }}
         shell: bash
