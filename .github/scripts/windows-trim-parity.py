@@ -295,6 +295,22 @@ def main():
                     send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ non-adjacent duplicate fixture cleanup did not restore the base document")
+                # Paste the same Unicode clipboard payload into the leading empty CRLF line.
+                send(view, 2160, 0, 0)
+                send(frame, 0x0111, 42005)
+                seeded = contents()
+                (root / "sort-ascending-input.bin").write_bytes(seeded)
+                send(view, 2160, seeded.index(b"eep"), len("α".encode()))
+                send(frame, 0x0111, 42059)  # IDM_EDIT_SORTLINES_LEXICOGRAPHIC_ASCENDING
+                (root / "sort-ascending-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                undone = contents()
+                (root / "sort-ascending-undone.bin").write_bytes(undone)
+                if undone != seeded:
+                    raise AssertionError("Notepad++ ascending sort undo did not restore seeded bytes")
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ ascending sort fixture cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),

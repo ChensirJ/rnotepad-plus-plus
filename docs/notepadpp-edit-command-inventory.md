@@ -57,7 +57,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42056 | `REMOVEEMPTYLINESWITHBLANK` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42057 | `BLANKLINEABOVECURRENT` | Unverified |
 | 42058 | `BLANKLINEBELOWCURRENT` | Unverified |
-| 42059 | `SORTLINES_LEXICOGRAPHIC_ASCENDING` | Unverified |
+| 42059 | `SORTLINES_LEXICOGRAPHIC_ASCENDING` | Windows Unicode selection sort and single-undo comparison wired; result pending |
 | 42060 | `SORTLINES_LEXICOGRAPHIC_DESCENDING` | Unverified |
 | 42061 | `SORTLINES_INTEGER_ASCENDING` | Unverified |
 | 42062 | `SORTLINES_INTEGER_DESCENDING` | Unverified |

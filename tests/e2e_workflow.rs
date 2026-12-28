@@ -3,6 +3,44 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn ascending_lexicographic_sort_compares_unicode_selection_and_single_undo() {
+    let input = "αlpha\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    let selection = CursorSet {
+        positions: vec![(input.find("eep").unwrap(), 'α'.len_utf8())],
+    };
+    assert_eq!(editor.sort_lines_at_cursors(&selection), 2);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "  keep\r\nαlpha\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("sort-ascending-input.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("sort-ascending-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("sort-ascending-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 Sort Lines Lexicographically Ascending: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn remove_any_duplicate_lines_removes_nonadjacent_unicode_duplicate_and_undoes() {
     let input = "\r\nαlpha\r\n\tαlpha \t\n  beta  \r\nαlpha\r\n \t\n\tlast";
     let mut editor = EditorState::new();
