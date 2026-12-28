@@ -264,6 +264,19 @@ fn column_selection_ranges(text: &str, anchor: usize, caret: usize) -> Vec<(usiz
     ranges
 }
 
+fn encode_query_component(value: &str) -> String {
+    let mut encoded = String::new();
+    for byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(*byte as char)
+            }
+            other => encoded.push_str(&format!("%{other:02X}")),
+        }
+    }
+    encoded
+}
+
 /// Local wall-clock fields used by the date/time insertion commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DateTimeParts {
@@ -1014,6 +1027,114 @@ impl EditorState {
         }
         self.replace_selections(&mut [(start, end)], clipboard);
         Some(start + clipboard.len())
+    }
+
+    /// Return the byte range of the URL under or immediately before `caret`
+    /// (command 42082 `COPY_LINK`). Recognizes common URI schemes and stops at
+    /// whitespace or characters that cannot appear in a bare URL.
+    pub fn url_at(&self, caret: usize) -> Option<(usize, usize)> {
+        let text = &self.active_document().text;
+        let mut caret = caret.min(text.len());
+        while caret > 0 && !text.is_char_boundary(caret) {
+            caret -= 1;
+        }
+        let is_url_char = |ch: char| {
+            !ch.is_whitespace()
+                && !matches!(
+                    ch,
+                    '<' | '>' | '"' | '\'' | '(' | ')' | '[' | ']' | '{' | '}'
+                )
+        };
+        let mut start = caret;
+        while start > 0 {
+            let Some((index, ch)) = text[..start].char_indices().next_back() else {
+                break;
+            };
+            if !is_url_char(ch) {
+                break;
+            }
+            start = index;
+        }
+        let mut end = caret;
+        while end < text.len() {
+            let Some(ch) = text[end..].chars().next() else {
+                break;
+            };
+            if !is_url_char(ch) {
+                break;
+            }
+            end += ch.len_utf8();
+        }
+        // Trim trailing punctuation that is commonly sentence punctuation.
+        while end > start {
+            let Some(ch) = text[..end].chars().next_back() else {
+                break;
+            };
+            if matches!(ch, '.' | ',' | ';' | ':' | '!' | '?') {
+                end -= ch.len_utf8();
+            } else {
+                break;
+            }
+        }
+        let candidate = &text[start..end];
+        let schemes = [
+            "http://", "https://", "ftp://", "ftps://", "file://", "mailto:", "www.",
+        ];
+        if schemes
+            .iter()
+            .any(|scheme| candidate.to_ascii_lowercase().starts_with(scheme))
+        {
+            Some((start, end))
+        } else {
+            None
+        }
+    }
+
+    /// Copy the URL at the caret (42082). Returns the copied URL and its byte
+    /// range; the buffer and caret are left unchanged, matching Notepad++.
+    pub fn copy_link(&self, caret: usize) -> Option<(String, (usize, usize))> {
+        let (start, end) = self.url_at(caret)?;
+        let url = self.active_document().text[start..end].to_owned();
+        Some((url, (start, end)))
+    }
+
+    /// Build the search-engine URL used by `SEARCHONINTERNET` (42075) from a
+    /// target word. Supports the same engines as Notepad++ preferences.
+    pub fn search_url(engine: &str, custom: Option<&str>, word: &str) -> String {
+        let choice = engine.to_ascii_lowercase();
+        let mut template = match choice.as_str() {
+            "duckduckgo" | "bing" => "https://duckduckgo.com/?q=$(CURRENT_WORD)".to_string(),
+            "yahoo" => "https://search.yahoo.com/search?q=$(CURRENT_WORD)".to_string(),
+            "stackoverflow" => "https://stackoverflow.com/search?q=$(CURRENT_WORD)".to_string(),
+            "custom" => custom
+                .unwrap_or("")
+                .chars()
+                .filter(|ch| !ch.is_whitespace())
+                .collect::<String>(),
+            _ => "https://www.google.com/search?q=$(CURRENT_WORD)".to_string(),
+        };
+        if template.is_empty()
+            || !(template.starts_with("http://") || template.starts_with("https://"))
+        {
+            template = "https://www.google.com/search?q=$(CURRENT_WORD)".to_string();
+        }
+        template.replace("$(CURRENT_WORD)", &encode_query_component(word))
+    }
+
+    /// Paste clipboard HTML or RTF text over the selection (42038/42039).
+    /// Notepad++ reads the registered CF_HTML / CF_RTF payload and inserts it
+    /// verbatim; callers supply that payload here.
+    pub fn paste_formatted(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        format: &str,
+        payload: &str,
+    ) -> Option<usize> {
+        if !matches!(format, "html" | "rtf") {
+            return None;
+        }
+        self.paste_selection(anchor, caret, payload)
     }
 
     /// Binary copy (command 42002-adjacent 42048): return selected bytes as a

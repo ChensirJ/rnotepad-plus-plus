@@ -3,6 +3,70 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn copy_link_finds_url_under_caret_and_preserves_buffer() {
+    let input = "see https://example.com/a?b=1, and (http://x.test/p).";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let first = input.find("example").unwrap() + 3;
+    assert_eq!(
+        editor.copy_link(first),
+        Some((
+            "https://example.com/a?b=1".to_string(),
+            (4, 4 + "https://example.com/a?b=1".len())
+        ))
+    );
+    let second = input.find("x.test").unwrap();
+    assert_eq!(
+        editor.copy_link(second).map(|(url, _)| url),
+        Some("http://x.test/p".to_string())
+    );
+    assert!(editor.copy_link(0).is_none());
+    assert_eq!(editor.active_document().text, input);
+}
+
+#[test]
+fn search_internet_builds_expected_urls_for_engines() {
+    assert_eq!(
+        EditorState::search_url("google", None, "a b&c"),
+        "https://www.google.com/search?q=a%20b%26c"
+    );
+    assert_eq!(
+        EditorState::search_url("stackoverflow", None, "rust"),
+        "https://stackoverflow.com/search?q=rust"
+    );
+    assert_eq!(
+        EditorState::search_url(
+            "custom",
+            Some(" https://search.example/?q=$(CURRENT_WORD) "),
+            "x"
+        ),
+        "https://search.example/?q=x"
+    );
+    assert_eq!(
+        EditorState::search_url("custom", Some("not a url"), "x"),
+        "https://www.google.com/search?q=x"
+    );
+}
+
+#[test]
+fn paste_as_html_and_rtf_use_formatted_payload_and_undo() {
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "ab".into();
+    assert_eq!(editor.paste_formatted(0, 1, "html", "<b>x</b>"), Some(8));
+    assert_eq!(editor.active_document().text, "<b>x</b>b");
+    editor.undo();
+    assert_eq!(editor.active_document().text, "ab");
+    assert_eq!(
+        editor.paste_formatted(1, 1, "rtf", "{\\rtf1 hi}"),
+        Some(1 + "{\\rtf1 hi}".len())
+    );
+    assert_eq!(editor.active_document().text, "a{\\rtf1 hi}b");
+    editor.undo();
+    assert_eq!(editor.active_document().text, "ab");
+    assert!(editor.paste_formatted(0, 0, "plain", "x").is_none());
+}
+
+#[test]
 fn binary_copy_cut_and_paste_preserve_selection_bytes_and_one_undo() {
     let input = "ab\0cd\r\nefgh";
     let mut editor = EditorState::new();

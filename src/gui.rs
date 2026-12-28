@@ -11,6 +11,31 @@ use crate::r#macro::EditorMacro;
 use crate::session::Session;
 use eframe::egui;
 use std::collections::HashSet;
+
+#[cfg(target_os = "macos")]
+fn open_url(url: &str) -> std::io::Result<()> {
+    std::process::Command::new("open")
+        .arg(url)
+        .status()
+        .map(|_| ())
+}
+
+#[cfg(target_os = "windows")]
+fn open_url(url: &str) -> std::io::Result<()> {
+    std::process::Command::new("cmd")
+        .args(["/C", "start", "", url])
+        .status()
+        .map(|_| ())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn open_url(url: &str) -> std::io::Result<()> {
+    std::process::Command::new("xdg-open")
+        .arg(url)
+        .status()
+        .map(|_| ())
+}
+
 use std::fs;
 
 pub struct RNotepadApp {
@@ -1043,6 +1068,10 @@ impl eframe::App for RNotepadApp {
                             let copy = ui.button("Copy").clicked();
                             let copy_binary = ui.button("Copy Binary").clicked();
                             let cut_binary = ui.button("Cut Binary").clicked();
+                            let copy_link = ui.button("Copy Link").clicked();
+                            let search_internet = ui.button("Search on Internet").clicked();
+                            let paste_as_html = ui.button("Paste as HTML").clicked();
+                            let paste_as_rtf = ui.button("Paste as RTF").clicked();
                             if trim_leading
                                 || trim_trailing
                                 || trim_both
@@ -1088,6 +1117,10 @@ impl eframe::App for RNotepadApp {
                                 || copy
                                 || copy_binary
                                 || cut_binary
+                                || copy_link
+                                || search_internet
+                                || paste_as_html
+                                || paste_as_rtf
                             {
                                 ui.close_menu();
                                 let id = egui::Id::new(("document-editor", self.state.active));
@@ -1152,6 +1185,42 @@ impl eframe::App for RNotepadApp {
                                 };
                                 let count = if numeric_result.is_some() {
                                     0
+                                } else if paste_as_html || paste_as_rtf {
+                                    let format = if paste_as_html { "html" } else { "rtf" };
+                                    // Clipboard HTML/RTF payloads are supplied by the
+                                    // platform clipboard; the plain-text fallback
+                                    // matches Notepad++ only when the format is present.
+                                    let payload = ctx.memory(|memory| {
+                                        memory.data.get_temp::<String>(egui::Id::new((
+                                            "rnp-formatted",
+                                            format,
+                                        )))
+                                    });
+                                    payload
+                                        .and_then(|payload| {
+                                            self.state
+                                                .paste_formatted(anchor, caret, format, &payload)
+                                        })
+                                        .map_or(0, |_| 1)
+                                } else if copy_link {
+                                    self.state.copy_link(caret).map_or(0, |(url, _)| {
+                                        ctx.copy_text(url);
+                                        1
+                                    })
+                                } else if search_internet {
+                                    let word = {
+                                        let text = &self.state.active_document().text;
+                                        let start = anchor.min(caret).min(text.len());
+                                        let end = anchor.max(caret).min(text.len());
+                                        text[start..end].to_owned()
+                                    };
+                                    let engine =
+                                        std::env::var("RNP_SEARCH_ENGINE").unwrap_or_default();
+                                    let custom = std::env::var("RNP_SEARCH_ENGINE_CUSTOM").ok();
+                                    let url =
+                                        EditorState::search_url(&engine, custom.as_deref(), &word);
+                                    let _ = open_url(&url);
+                                    1
                                 } else if cut || copy || cut_binary || copy_binary {
                                     let clipboard = if cut || cut_binary {
                                         self.state.cut_selection(anchor, caret)
@@ -1313,6 +1382,20 @@ impl eframe::App for RNotepadApp {
                                         Ok(count) => format!("Reordered {count} numeric line(s)"),
                                         Err(error) => error.into(),
                                     }
+                                } else if paste_as_html || paste_as_rtf {
+                                    if count == 0 {
+                                        "No HTML/RTF clipboard content".into()
+                                    } else {
+                                        "Pasted formatted text".into()
+                                    }
+                                } else if copy_link {
+                                    if count == 0 {
+                                        "No URL under caret".into()
+                                    } else {
+                                        "Copied link".into()
+                                    }
+                                } else if search_internet {
+                                    "Opened search on Internet".into()
                                 } else if cut || copy || cut_binary || copy_binary {
                                     match (count, cut || cut_binary) {
                                         (0, _) => "No selection",
