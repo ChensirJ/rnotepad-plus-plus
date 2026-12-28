@@ -48,6 +48,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 6
         run: python .github/scripts/windows-trim-parity.py --third-party
+      - name: Released NppConverter plugin x64 dual-host byte comparison
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 6
+        run: python .github/scripts/windows-trim-parity.py --converter-plugin
       - name: Notepad++ v8.8.8 Copy All File Names comparison
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5

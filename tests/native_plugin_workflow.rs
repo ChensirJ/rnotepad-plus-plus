@@ -120,6 +120,48 @@ fn released_url_plugin_dual_host() {
 
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
+#[ignore = "requires the released NppConverter DLL and Notepad++ output"]
+fn released_converter_plugin_dual_host() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
+    use std::{fs, path::PathBuf};
+
+    let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
+    let dll = PathBuf::from(std::env::var_os("RNP_RELEASED_CONVERTER_PLUGIN").unwrap());
+    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    let expected_hex = fs::read(oracle.join("converter-hex-edited.bin")).unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.clone();
+    let start = input.find("keep").unwrap();
+    unsafe {
+        run_command(
+            &dll,
+            "ASCII -> HEX",
+            &mut editor,
+            start..start + "keep".len(),
+        )
+    }
+    .expect("rnotepad++ must load the released NppConverter DLL and invoke ASCII -> HEX");
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        expected_hex.as_slice(),
+        "ASCII -> HEX output must match Notepad++ v8.8.8"
+    );
+    let encoded = editor.active_document().text.clone();
+    let hex_end = encoded[start..]
+        .find("20")
+        .map_or(start + 4, |i| start + i + 2);
+    unsafe { run_command(&dll, "HEX -> ASCII", &mut editor, start..hex_end) }
+        .expect("rnotepad++ must invoke HEX -> ASCII");
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        fs::read(oracle.join("converter-ascii-decoded.bin")).unwrap()
+    );
+    assert_eq!(editor.active_document().text, input);
+    println!("Released NppConverter 4.7 x64: both hosts loaded and ran ASCII -> HEX and HEX -> ASCII; bytes match");
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
 #[ignore = "requires the Windows CI-built DLL and Notepad++ output"]
 fn notepadpp_append_plugin_matches_official_host() {
     use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_append_command};

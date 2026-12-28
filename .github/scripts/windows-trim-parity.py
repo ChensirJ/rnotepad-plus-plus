@@ -65,6 +65,7 @@ def main():
     mode.add_argument("--whole-word-multiselect", action="store_true")
     mode.add_argument("--dual-view", action="store_true")
     mode.add_argument("--read-only", action="store_true")
+    mode.add_argument("--converter-plugin", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -219,7 +220,7 @@ def main():
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
-        headers = {} if args.third_party or copy_tabs or args.whole_word_multiselect else {
+        headers = {} if args.third_party or args.converter_plugin or copy_tabs or args.whole_word_multiselect else {
             "PluginInterface.h": "PowerEditor/src/MISC/PluginsManager/",
             "Notepad_plus_msgs.h": "PowerEditor/src/MISC/PluginsManager/",
             "Scintilla.h": "scintilla/include/",
@@ -243,6 +244,26 @@ def main():
             source = fixtures / f"notepadpp_{kind}" / f"{stem}.cpp"
             subprocess.run(["cl.exe", "/nologo", "/LD", "/EHsc", "/std:c++17", f"/I{root}", str(source),
                             "/link", f"/OUT:{plugin}", "user32.lib"], cwd=root, check=True)
+        if args.converter_plugin:
+            archive = root / "NppConvert.v4.7.x64.zip"
+            subprocess.run([
+                "curl.exe", "--fail", "--location", "--retry", "5", "--retry-all-errors",
+                "--retry-delay", "2", "--max-time", "90",
+                "--output", str(archive),
+                "https://github.com/npp-plugins/converter/releases/download/v4.7/NppConvert.v4.7.x64.zip",
+            ], check=True)
+            if hashlib.sha256(archive.read_bytes()).hexdigest() != (
+                "9aa959789ed8882b18f11dae694ea8f9260901be23cb359a870e9ac28422f186"
+            ):
+                raise RuntimeError("Unexpected NppConvert v4.7 x64 archive digest")
+            dll = executable.parent / "plugins" / "NppConverter" / "NppConverter.dll"
+            dll.parent.mkdir(parents=True)
+            with zipfile.ZipFile(archive) as release:
+                dll.write_bytes(release.read(dll.name))
+            print(
+                f"NppConverter 4.7 x64 DLL SHA-256: {hashlib.sha256(dll.read_bytes()).hexdigest()}",
+                flush=True,
+            )
         if args.third_party:
             archive = root / "urlPlugin_x64.zip"
             subprocess.run([
@@ -474,6 +495,63 @@ def main():
                         raise AssertionError(f"Notification comparison differs:\nNotepad++ {official!r}\nrnotepad++ {bridge!r}")
                     for name, sender, buffer_id in bridge:
                         print(f"Dual-host notification matches: {name} sender_is_main={sender} buffer={buffer_id}", flush=True)
+                    return
+                if args.converter_plugin:
+                    deadline = time.monotonic() + 10
+                    command = None
+                    converter_menu = None
+                    while time.monotonic() < deadline:
+                        menu = user.GetMenu(frame)
+                        plugins_menu = find_submenu(menu, "Plugins")
+                        converter_menu = (
+                            find_submenu(plugins_menu, "NppConverter")
+                            or find_submenu(plugins_menu, "Converter")
+                            or find_submenu(plugins_menu, "Npp Converter")
+                            if plugins_menu else None
+                        )
+                        if converter_menu:
+                            command = find_command(converter_menu, "ASCII -> HEX")
+                        if command is not None:
+                            break
+                        if process.poll() is not None:
+                            raise RuntimeError(
+                                f"Notepad++ exited before registering NppConverter: {process.returncode}")
+                        time.sleep(0.1)
+                    if command is None:
+                        labels = [text for text, _, _ in menu_entries(plugins_menu or menu) if text]
+                        raise RuntimeError(f"Notepad++ ASCII -> HEX not found; entries: {labels!r}")
+                    entries = list(menu_entries(converter_menu))
+                    caption = next(text for text, item_id, _ in entries if item_id == command)
+                    print(f"Notepad++ v8.8.8: NppConverter loaded; caption {caption!r}, command {command}", flush=True)
+                    start = fixture.index(b"keep")
+                    send(view, 2160, start, start + len(b"keep"))
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    if edited == fixture:
+                        raise AssertionError("Notepad++ NppConverter ASCII -> HEX did not change the buffer")
+                    (root / "converter-hex-edited.bin").write_bytes(edited)
+                    print(f"Notepad++ NppConverter ASCII -> HEX: {edited[start:start+24]!r}", flush=True)
+                    decode = find_command(converter_menu, "HEX -> ASCII")
+                    if decode is None:
+                        raise RuntimeError("Notepad++ HEX -> ASCII command was not registered")
+                    hex_end = edited.index(b"20", start) + 2
+                    send(view, 2160, start, hex_end)
+                    send(frame, 0x0111, decode)
+                    (root / "converter-ascii-decoded.bin").write_bytes(contents())
+                    if contents() != fixture:
+                        raise AssertionError(
+                            f"Notepad++ NppConverter round trip did not restore fixture: {contents()!r}")
+                    send(view, 2176)
+                    (root / "converter-ascii-decoded-undone.bin").write_bytes(contents())
+                    send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError("Notepad++ NppConverter undo did not restore fixture")
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "released_converter_plugin_dual_host", "--", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
+                            "RNP_RELEASED_CONVERTER_PLUGIN": str(dll),
+                            "RNP_NOTEPADPP_DOCUMENT": str(document)}, check=True, timeout=120)
                     return
                 if args.third_party:
                     deadline = time.monotonic() + 10
