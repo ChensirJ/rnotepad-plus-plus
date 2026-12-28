@@ -283,6 +283,21 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42044 cleanup did not restore the base document")
+                send(view, 2160, fixture.index(b"lpha") + 1, fixture.index(b"keep") + 1)
+                send(frame, 0x0111, 42045)  # IDM_EDIT_TRIMALL
+                edited = contents()
+                if edited == fixture:
+                    raise AssertionError("Notepad++ 42045 did not change the buffer")
+                (root / "trim-all-edited.bin").write_bytes(edited)
+                (root / "trim-all-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "trim-all-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "trim-all-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42045 cleanup did not restore the base document")
                 tab_width = send(view, 2121)  # SCI_GETTABWIDTH
                 send(view, 2036, 4)  # SCI_SETTABWIDTH
                 for command, stem, anchor, caret in [

@@ -1255,6 +1255,22 @@ impl EditorState {
 
     fn join_line_endings(&mut self, start: usize, end: usize, positions: &mut [usize]) -> usize {
         let text = &self.active_document().text;
+        let (output, joined) = Self::joined_line_endings(text, start, end, positions);
+        if joined != 0 {
+            self.save_undo();
+            let document = self.active_document_mut();
+            document.text = output;
+            document.dirty = true;
+        }
+        joined
+    }
+
+    fn joined_line_endings(
+        text: &str,
+        start: usize,
+        end: usize,
+        positions: &mut [usize],
+    ) -> (String, usize) {
         let mut output = String::with_capacity(text.len());
         let mut copied = 0;
         let mut joined = 0;
@@ -1288,14 +1304,76 @@ impl EditorState {
             copied = next_line;
             joined += 1;
         }
-        if joined != 0 {
-            output.push_str(&text[copied..]);
-            self.save_undo();
-            let document = self.active_document_mut();
-            document.text = output;
-            document.dirty = true;
+        output.push_str(&text[copied..]);
+        (output, joined)
+    }
+
+    /// Trim spaces and tabs at line edges, then join the selected lines in one undo step.
+    pub fn trim_all(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        let text = &self.active_document().text;
+        let (lower, upper) = (anchor.min(caret), anchor.max(caret));
+        text.get(lower..upper)?;
+        let whole = lower == upper;
+        let (start, end) = if whole {
+            (0, text.len())
+        } else {
+            let line_start = |pos| {
+                text[..pos]
+                    .rfind(['\r', '\n'])
+                    .map_or(0, |offset| offset + 1)
+            };
+            let end = if line_start(upper) == upper {
+                upper
+            } else {
+                text[upper..]
+                    .find(['\r', '\n'])
+                    .map_or(text.len(), |offset| upper + offset)
+            };
+            (line_start(lower), end)
+        };
+        let mut trimmed = String::with_capacity(text.len());
+        trimmed.push_str(&text[..start]);
+        let mut input_offset = start;
+        let mut mapped_caret = caret;
+        for line in text[start..end].split_inclusive(['\r', '\n']) {
+            let body = line.trim_end_matches(['\r', '\n']);
+            let leading = body.trim_start_matches([' ', '\t']);
+            let center = leading.trim_end_matches([' ', '\t']);
+            if whole && (input_offset..input_offset + line.len()).contains(&caret) {
+                let offset = caret - input_offset;
+                mapped_caret = trimmed.len()
+                    + if offset < body.len() {
+                        offset
+                            .saturating_sub(body.len() - leading.len())
+                            .min(center.len())
+                    } else {
+                        center.len() + offset - body.len()
+                    };
+            }
+            trimmed.push_str(center);
+            trimmed.push_str(&line[body.len()..]);
+            input_offset += line.len();
         }
-        joined
+        let trimmed_end = trimmed.len();
+        if whole && caret == end {
+            mapped_caret = trimmed_end;
+        }
+        trimmed.push_str(&text[end..]);
+        let (join_start, join_end, mut selection) = if whole {
+            (0, trimmed.len(), [mapped_caret, mapped_caret])
+        } else if trimmed.len() == text.len() {
+            (lower, upper, [anchor, caret])
+        } else {
+            (start, trimmed_end, [start, trimmed_end])
+        };
+        let (output, _) = Self::joined_line_endings(&trimmed, join_start, join_end, &mut selection);
+        if output != *text {
+            self.save_undo();
+            let doc = self.active_document_mut();
+            doc.text = output;
+            doc.dirty = true;
+        }
+        Some((selection[0], selection[1]))
     }
 
     pub fn join_lines_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {

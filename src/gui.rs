@@ -691,6 +691,7 @@ impl eframe::App for RNotepadApp {
                 let trim_leading = ui.button("Trim Leading Space").clicked();
                 let trim_trailing = ui.button("Trim Trailing Space").clicked();
                 let trim_both = ui.button("Trim Both Edges").clicked();
+                let trim_all = ui.button("Trim All").clicked();
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
                 let remove_consecutive = ui.button("Remove Consecutive Duplicate Lines").clicked();
@@ -721,6 +722,7 @@ impl eframe::App for RNotepadApp {
                 if trim_leading
                     || trim_trailing
                     || trim_both
+                    || trim_all
                     || remove_empty
                     || remove_blank
                     || remove_consecutive
@@ -840,12 +842,15 @@ impl eframe::App for RNotepadApp {
                             },
                             sort_descending_ignore_case,
                         )
-                    } else if eol_to_spaces
+                    } else if trim_all
+                        || eol_to_spaces
                         || tabs_to_spaces
                         || spaces_to_tabs
                         || leading_spaces_to_tabs
                     {
-                        let selection = if leading_spaces_to_tabs {
+                        let selection = if trim_all {
+                            self.state.trim_all(anchor, caret)
+                        } else if leading_spaces_to_tabs {
                             self.state.leading_spaces_to_tabs(anchor, caret, 4)
                         } else if spaces_to_tabs {
                             self.state.spaces_to_tabs(anchor, caret, 4)
@@ -912,6 +917,8 @@ impl eframe::App for RNotepadApp {
                         "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
+                    } else if trim_all {
+                        "Trimmed line edges and joined lines".into()
                     } else if eol_to_spaces {
                         "Converted line endings to spaces".into()
                     } else if reverse {
