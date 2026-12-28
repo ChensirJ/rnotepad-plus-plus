@@ -3,6 +3,32 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn word_path_targets_and_search_engine_cycle() {
+    let dir = std::env::temp_dir().join(format!("rnp-word-path-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("target.txt");
+    fs::write(&file, b"x").unwrap();
+    let mut editor = EditorState::new();
+    let source = dir.join("source.txt");
+    editor.active_document_mut().path = Some(source);
+    editor.active_document_mut().text = "open target.txt and missing.txt".into();
+    let caret = editor.active_document().text.find("target").unwrap();
+    assert_eq!(editor.open_as_file_target(caret), Some(file.clone()));
+    assert_eq!(editor.open_in_folder_target(caret), Some(file));
+    let missing = editor.active_document().text.find("missing").unwrap();
+    assert!(editor.open_as_file_target(missing).is_none());
+    assert_eq!(
+        editor.open_in_folder_target(missing),
+        Some(dir.join("missing.txt"))
+    );
+    assert!(EditorState::column_mode_tip().contains("column-select mode"));
+    assert_eq!(editor.search_engine, "");
+    assert_eq!(editor.cycle_search_engine(), "google");
+    assert_eq!(editor.cycle_search_engine(), "duckduckgo");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn char_panel_and_clipboard_history_keep_stable_entries() {
     let entries = EditorState::char_panel_entries();
     assert!(entries.len() > 60_000);

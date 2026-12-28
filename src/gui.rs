@@ -1077,6 +1077,10 @@ impl eframe::App for RNotepadApp {
                                 ui.button("Word Completion (Current File)").clicked();
                             let autocomplete_path = ui.button("Path Completion").clicked();
                             let function_call_tip = ui.button("Function Call Tip").clicked();
+                            let open_as_file = ui.button("Open Current Word as File").clicked();
+                            let open_in_folder = ui.button("Open Current Word in Folder").clicked();
+                            let search_engine = ui.button("Change Search Engine").clicked();
+                            let column_mode_tip = ui.button("Column Mode Tip").clicked();
                             if trim_leading
                                 || trim_trailing
                                 || trim_both
@@ -1130,6 +1134,10 @@ impl eframe::App for RNotepadApp {
                                 || autocomplete_file
                                 || autocomplete_path
                                 || function_call_tip
+                                || open_as_file
+                                || open_in_folder
+                                || search_engine
+                                || column_mode_tip
                             {
                                 ui.close_menu();
                                 let id = egui::Id::new(("document-editor", self.state.active));
@@ -1194,6 +1202,31 @@ impl eframe::App for RNotepadApp {
                                 };
                                 let count = if numeric_result.is_some() {
                                     0
+                                } else if open_as_file {
+                                    if let Some(path) = self.state.open_as_file_target(caret) {
+                                        self.status = format!("Opened {}", path.display());
+                                        let _ = open_url(&path.to_string_lossy());
+                                        1
+                                    } else {
+                                        0
+                                    }
+                                } else if open_in_folder {
+                                    if let Some(path) = self.state.open_in_folder_target(caret) {
+                                        self.status =
+                                            format!("Opened folder for {}", path.display());
+                                        let folder = path.parent().unwrap_or(&path);
+                                        let _ = open_url(&folder.to_string_lossy());
+                                        1
+                                    } else {
+                                        0
+                                    }
+                                } else if search_engine {
+                                    let engine = self.state.cycle_search_engine().to_string();
+                                    self.status = format!("Search engine: {engine}");
+                                    1
+                                } else if column_mode_tip {
+                                    self.status = EditorState::column_mode_tip().to_string();
+                                    1
                                 } else if autocomplete || autocomplete_file {
                                     let candidates = self
                                         .state
@@ -1269,11 +1302,11 @@ impl eframe::App for RNotepadApp {
                                         let end = anchor.max(caret).min(text.len());
                                         text[start..end].to_owned()
                                     };
-                                    let engine =
-                                        std::env::var("RNP_SEARCH_ENGINE").unwrap_or_default();
-                                    let custom = std::env::var("RNP_SEARCH_ENGINE_CUSTOM").ok();
-                                    let url =
-                                        EditorState::search_url(&engine, custom.as_deref(), &word);
+                                    let url = EditorState::search_url(
+                                        &self.state.search_engine,
+                                        Some(&self.state.search_engine_custom),
+                                        &word,
+                                    );
                                     let _ = open_url(&url);
                                     1
                                 } else if cut || copy || cut_binary || copy_binary {
@@ -1437,6 +1470,12 @@ impl eframe::App for RNotepadApp {
                                         Ok(count) => format!("Reordered {count} numeric line(s)"),
                                         Err(error) => error.into(),
                                     }
+                                } else if open_as_file
+                                    || open_in_folder
+                                    || search_engine
+                                    || column_mode_tip
+                                {
+                                    self.status.clone()
                                 } else if autocomplete
                                     || autocomplete_file
                                     || autocomplete_path

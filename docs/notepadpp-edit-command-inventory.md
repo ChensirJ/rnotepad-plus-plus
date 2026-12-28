@@ -37,7 +37,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42034 | `COLUMNMODE` | Implemented; official-binary comparison pending |
 | 42035 | `BLOCK_COMMENT_SET` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42036 | `BLOCK_UNCOMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42037 | `COLUMNMODETIP` | Unverified |
+| 42037 | `COLUMNMODETIP` | Implemented; official-binary comparison pending |
 | 42038 | `PASTE_AS_HTML` | Implemented; official-binary comparison pending |
 | 42039 | `PASTE_AS_RTF` | Implemented; official-binary comparison pending |
 | 42042 | `TRIMLINEHEAD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -71,10 +71,10 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42070 | `SENTENCECASE_BLEND` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42071 | `INVERTCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42072 | `RANDOMCASE` | Implemented; official-binary comparison pending |
-| 42073 | `OPENASFILE` | Unverified |
-| 42074 | `OPENINFOLDER` | Unverified |
+| 42073 | `OPENASFILE` | Implemented; official-binary comparison pending |
+| 42074 | `OPENINFOLDER` | Implemented; official-binary comparison pending |
 | 42075 | `SEARCHONINTERNET` | Implemented; official-binary comparison pending |
-| 42076 | `CHANGESEARCHENGINE` | Unverified |
+| 42076 | `CHANGESEARCHENGINE` | Implemented; official-binary comparison pending |
 | 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42078 | `SORTLINES_RANDOMLY` | Implemented; official-binary comparison pending |
 | 42079 | `REMOVE_ANY_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |

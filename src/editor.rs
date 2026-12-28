@@ -665,6 +665,8 @@ pub struct EditorState {
     column_mark: Option<(usize, usize)>,
     call_tips: Vec<String>,
     call_tip_index: usize,
+    pub search_engine: String,
+    pub search_engine_custom: String,
 }
 impl EditorState {
     pub fn new() -> Self {
@@ -1029,6 +1031,106 @@ impl EditorState {
         }
         self.replace_selections(&mut [(start, end)], clipboard);
         Some(start + clipboard.len())
+    }
+
+    /// Current word under or immediately before `caret` (used by commands
+    /// 42073 `OPENASFILE`, 42074 `OPENINFOLDER`, 42075 and 42082).
+    pub fn word_at(&self, caret: usize) -> Option<(String, (usize, usize))> {
+        let text = &self.active_document().text;
+        let mut caret = caret.min(text.len());
+        while caret > 0 && !text.is_char_boundary(caret) {
+            caret -= 1;
+        }
+        let is_word = |ch: char| {
+            ch.is_alphanumeric()
+                || ch == '_'
+                || ch == '-'
+                || ch == '.'
+                || ch == '/'
+                || ch == '\\'
+                || ch == ':'
+        };
+        let mut start = caret;
+        while start > 0 {
+            let Some((index, ch)) = text[..start].char_indices().next_back() else {
+                break;
+            };
+            if is_word(ch) {
+                start = index;
+            } else {
+                break;
+            }
+        }
+        let mut end = caret;
+        while end < text.len() {
+            let ch = text[end..].chars().next()?;
+            if is_word(ch) {
+                end += ch.len_utf8();
+            } else {
+                break;
+            }
+        }
+        if start == end {
+            return None;
+        }
+        Some((text[start..end].to_owned(), (start, end)))
+    }
+
+    /// Resolve a possibly relative path found under the caret against the
+    /// active document's directory (commands 42073/42074).
+    pub fn resolve_word_path(&self, caret: usize) -> Option<PathBuf> {
+        let (word, _) = self.word_at(caret)?;
+        let candidate = PathBuf::from(&word);
+        if candidate.is_absolute() {
+            return Some(candidate);
+        }
+        let base = match self
+            .active_document()
+            .path
+            .as_deref()
+            .and_then(Path::parent)
+        {
+            Some(parent) => parent.to_path_buf(),
+            None => std::env::current_dir().ok()?,
+        };
+        Some(base.join(candidate))
+    }
+
+    /// True when the path under the caret exists and can be opened as a file
+    /// (42073 checks file existence before launching the associated app).
+    pub fn open_as_file_target(&self, caret: usize) -> Option<PathBuf> {
+        let path = self.resolve_word_path(caret)?;
+        path.is_file().then_some(path)
+    }
+
+    /// Path under the caret for opening its containing folder (42074); even a
+    /// non-existent final component is allowed, matching Notepad++.
+    pub fn open_in_folder_target(&self, caret: usize) -> Option<PathBuf> {
+        self.resolve_word_path(caret)
+    }
+
+    /// Tip text displayed by command 42037 `COLUMNMODETIP`.
+    pub fn column_mode_tip() -> &'static str {
+        "There are 3 ways to switch to column-select mode:\r\n\r\n1. (Keyboard and Mouse)  Hold Alt while left-click dragging\r\n\r\n2. (Keyboard only)  Hold Alt+Shift while using arrow keys\r\n\r\n3. (Keyboard or Mouse)\r\n      Put caret at desired start of column block position, then\r\n       execute \"Begin/End Select in Column Mode\" command;\r\n      Move caret to desired end of column block position, then\r\n       execute \"Begin/End Select in Column Mode\" command again\r\n"
+    }
+
+    /// Cycle the configured search engine (42076 `CHANGESEARCHENGINE`).
+    pub fn cycle_search_engine(&mut self) -> &str {
+        const ENGINES: [&str; 6] = [
+            "google",
+            "duckduckgo",
+            "stackoverflow",
+            "yahoo",
+            "bing",
+            "custom",
+        ];
+        let current = self.search_engine.to_ascii_lowercase();
+        let next = ENGINES
+            .iter()
+            .position(|engine| *engine == current)
+            .map_or(0, |index| (index + 1) % ENGINES.len());
+        self.search_engine = ENGINES[next].to_string();
+        &self.search_engine
     }
 
     /// Return character-panel entries for all Unicode scalar values, used by
