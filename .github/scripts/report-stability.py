@@ -1,4 +1,4 @@
-"""Run the soak binary and write a comparable JSON report for Linux or macOS."""
+"""Run the soak binary and write a comparable peak-memory and consistency report."""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -21,9 +21,15 @@ def main():
     if system == "Linux":
         timer = ["/usr/bin/time", "-f", "peak_rss_kib=%M"]
         peak_pattern, multiplier = r"^peak_rss_kib=(\d+)$", 1024
+        memory_metric = "gnu_time_peak_rss"
     elif system == "Darwin":
         timer = ["/usr/bin/time", "-l"]
         peak_pattern, multiplier = r"^\s*(\d+)\s+maximum resident set size$", 1
+        memory_metric = "bsd_time_peak_rss"
+    elif system == "Windows":
+        timer = []
+        peak_pattern, multiplier = r"^peak_working_set_bytes=(\d+)$", 1
+        memory_metric = "win32_peak_working_set"
     else:
         parser.error(f"peak RSS measurement is not configured for {system}")
 
@@ -42,6 +48,7 @@ def main():
     result = json.loads(run.stdout)
     result.update(
         peak_rss_bytes=int(peak[1]) * multiplier,
+        peak_memory_metric=memory_metric,
         started_utc=started,
         platform=f"{system}/{platform.machine()}",
         commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),

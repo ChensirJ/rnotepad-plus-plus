@@ -8,6 +8,48 @@ use std::{
 const LINES: u64 = 250_000;
 const EDIT_LINES: usize = 50_000;
 
+#[cfg(windows)]
+fn peak_working_set_bytes() -> std::io::Result<usize> {
+    use std::{ffi::c_void, mem::size_of};
+
+    // PROCESS_MEMORY_COUNTERS from psapi.h: DWORD fields followed by SIZE_T fields.
+    #[derive(Default)]
+    #[repr(C)]
+    struct ProcessMemoryCounters {
+        size: u32,
+        page_fault_count: u32,
+        peak_working_set_size: usize,
+        working_set_size: usize,
+        quota_peak_paged_pool_usage: usize,
+        quota_paged_pool_usage: usize,
+        quota_peak_non_paged_pool_usage: usize,
+        quota_non_paged_pool_usage: usize,
+        pagefile_usage: usize,
+        peak_pagefile_usage: usize,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn K32GetProcessMemoryInfo(
+            process: *mut c_void,
+            counters: *mut ProcessMemoryCounters,
+            size: u32,
+        ) -> i32;
+    }
+
+    let size = size_of::<ProcessMemoryCounters>() as u32;
+    let mut counters = ProcessMemoryCounters {
+        size,
+        ..Default::default()
+    };
+    // The pseudo-handle refers to this process and needs no cleanup.
+    if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, size) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(counters.peak_working_set_size)
+}
+
 struct Latency {
     // Each bucket represents an inclusive power-of-two upper bound in ns.
     buckets: [u64; 64],
@@ -133,6 +175,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
     }
+    #[cfg(windows)]
+    eprintln!("peak_working_set_bytes={}", peak_working_set_bytes()?);
+
     println!(
         "{}",
         json!({
