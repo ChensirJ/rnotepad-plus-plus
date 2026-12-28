@@ -1076,6 +1076,14 @@ impl EditorState {
 
     /// Trim the lines touched by a byte selection, or the whole document for a caret.
     pub fn trim_leading_whitespace_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
+        self.trim_line_edges(anchor, caret, false)
+    }
+
+    pub fn trim_both_whitespace_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
+        self.trim_line_edges(anchor, caret, true)
+    }
+
+    fn trim_line_edges(&mut self, anchor: usize, caret: usize, both: bool) -> usize {
         let text = &self.active_document().text;
         let mut start = anchor.min(caret).min(text.len());
         let end = anchor.max(caret).min(text.len());
@@ -1088,13 +1096,20 @@ impl EditorState {
         let mut offset = 0;
         for line in text.split_inclusive(['\r', '\n']) {
             let line_end = offset + line.len();
-            let trimmed = if whole_document || (offset < end && start < line_end) {
-                line.trim_start_matches([' ', '\t'])
+            if whole_document || (offset < end && start < line_end) {
+                let body = line.trim_end_matches(['\r', '\n']);
+                let leading_trimmed = body.trim_start_matches([' ', '\t']);
+                let trimmed = if both {
+                    leading_trimmed.trim_end_matches([' ', '\t'])
+                } else {
+                    leading_trimmed
+                };
+                changed += usize::from(trimmed.len() != body.len());
+                output.push_str(trimmed);
+                output.push_str(&line[body.len()..]);
             } else {
-                line
-            };
-            changed += usize::from(trimmed.len() != line.len());
-            output.push_str(trimmed);
+                output.push_str(line);
+            }
             offset = line_end;
         }
         if changed != 0 {

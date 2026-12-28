@@ -4,7 +4,7 @@ use std::fs;
 
 #[test]
 fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
-    let input = "  keep\r\n\tαlpha\n  beta\r\n\tlast";
+    let input = "  keep\r\n\tαlpha \t\n  beta  \r\n\tlast";
     let start = input.find("lpha").unwrap();
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
@@ -17,12 +17,12 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     for (end, expected, count) in [
         (
             input.find("  beta").unwrap(),
-            "  keep\r\nαlpha\n  beta\r\n\tlast",
+            "  keep\r\nαlpha \t\n  beta  \r\n\tlast",
             1,
         ),
         (
             input.find("eta").unwrap(),
-            "  keep\r\nαlpha\nbeta\r\n\tlast",
+            "  keep\r\nαlpha \t\nbeta  \r\n\tlast",
             2,
         ),
     ] {
@@ -39,15 +39,40 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         assert_eq!(editor.active_document().text.as_bytes(), input.as_bytes());
         if let Some(path) = oracle.as_ref().filter(|_| count == 2) {
             assert_eq!(
-                fs::read(path.join("edited.bin")).unwrap(),
+                fs::read(path.join("leading-edited.bin")).unwrap(),
                 expected.as_bytes()
             );
             assert_eq!(
-                fs::read(path.join("undone.bin")).unwrap(),
+                fs::read(path.join("leading-undone.bin")).unwrap(),
                 editor.active_document().text.as_bytes()
             );
             println!("Notepad++ v8.8.8 and rnotepad++ matched edited and single-undo bytes");
         }
+    }
+
+    let expected = "  keep\r\nαlpha\nbeta\r\n\tlast";
+    assert_eq!(
+        editor.trim_both_whitespace_in_selection(input.find("eta").unwrap(), start),
+        2
+    );
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        expected.as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("both-edited.bin")).unwrap(),
+            editor.active_document().text.as_bytes()
+        );
+    }
+    editor.undo();
+    assert_eq!(editor.active_document().text.as_bytes(), input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("both-undone.bin")).unwrap(),
+            editor.active_document().text.as_bytes()
+        );
+        println!("Notepad++ v8.8.8 Trim Both Edges: edit and single undo bytes match");
     }
 }
 

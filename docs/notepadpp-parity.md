@@ -13,7 +13,7 @@ exercised. The broad coverage checklist below is not a parity verdict.
 |---|---|---|---|
 | Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | v8.8.8 `doTrim(lineHeader)` removes `^[\t ]+`. Whole-document and cross-line selection fixtures cover mixed EOL, a selection ending at the next line's start, and byte-exact undo. | Text output checked against the source rule; Windows binary and post-edit selection state unverified |
 | Trim Trailing Space | `EditorState::trim_trailing_whitespace` | Existing tests; selection and EOL behavior not compared to baseline. | Implemented, parity unverified |
-| Trim Leading and Trailing Space | No dedicated command | `doTrim(lineBoth)` | Pending |
+| Trim Leading and Trailing Space | `EditorState::trim_both_whitespace_in_selection`, top-panel button | `doTrim(lineBoth)`; Windows CI dispatches command 42043, compares the mixed-EOL selection's edited bytes, then compares the bytes after one undo. | Implemented; Windows binary verification pending |
 | Remove Empty Lines | No dedicated command | `removeEmptyLine(false)` | Pending |
 | Remove Empty Lines (Containing Blank Characters) | No dedicated command | `removeEmptyLine(true)` | Pending |
 

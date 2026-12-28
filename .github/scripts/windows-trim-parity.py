@@ -62,7 +62,7 @@ def main():
             raise RuntimeError("Unexpected Notepad++ v8.8.8 archive digest")
         with zipfile.ZipFile(archive) as portable:
             portable.extractall(root)
-        fixture = "  keep\r\n\tαlpha\n  beta\r\n\tlast".encode()
+        fixture = "  keep\r\n\tαlpha \t\n  beta  \r\n\tlast".encode()
         document = root / "mixed-eol.txt"
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
@@ -92,11 +92,15 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
-                send(view, 2160, fixture.index(b"eta"), fixture.index(b"lpha"))  # SCI_SETSEL
-                send(frame, 0x0111, 42042)  # WM_COMMAND / IDM_EDIT_TRIMLINEHEAD
-                (root / "edited.bin").write_bytes(contents())
-                send(view, 2176)  # SCI_UNDO, exactly once
-                (root / "undone.bin").write_bytes(contents())
+                for command, name in [(42042, "leading"), (42043, "both")]:
+                    send(view, 2160, fixture.index(b"eta"), fixture.index(b"lpha"))  # SCI_SETSEL
+                    send(frame, 0x0111, command)  # WM_COMMAND
+                    (root / f"{name}-edited.bin").write_bytes(contents())
+                    send(view, 2176)  # SCI_UNDO, exactly once
+                    undone = contents()
+                    (root / f"{name}-undone.bin").write_bytes(undone)
+                    if undone != fixture:
+                        raise AssertionError(f"Notepad++ {name} single undo did not restore the fixture")
             finally:
                 process.kill()
 
