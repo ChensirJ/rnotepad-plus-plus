@@ -11,6 +11,7 @@ use std::{
 type Window = *mut c_void;
 type Command = unsafe extern "C" fn();
 type WindowProc = unsafe extern "system" fn(Window, u32, usize, isize) -> isize;
+const SCI_ADDTEXT: u32 = 2001;
 const SCI_APPENDTEXT: u32 = 2282;
 const SCI_GETSELTEXT: u32 = 2161;
 const SCI_REPLACESEL: u32 = 2170;
@@ -23,7 +24,10 @@ const SCI_GETSELECTIONSTART: u32 = 2143;
 const SCI_GETSELECTIONEND: u32 = 2145;
 const SCI_GETTEXTRANGE: u32 = 2162;
 const SCI_GETTEXTRANGEFULL: u32 = 2039;
+const SCI_SETSEL: u32 = 2160;
+const SCI_GETEOLMODE: u32 = 2030;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
+const NPPM_GETPLUGINSCONFIGDIR: u32 = 2034;
 
 #[repr(C)]
 struct TextRange {
@@ -254,7 +258,8 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
     trace_plugin_message("Scintilla", msg);
     if matches!(
         msg,
-        SCI_APPENDTEXT
+        SCI_ADDTEXT
+            | SCI_APPENDTEXT
             | SCI_GETSELTEXT
             | SCI_REPLACESEL
             | SCI_GETCURRENTPOS
@@ -266,6 +271,8 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETSELECTIONEND
             | SCI_GETTEXTRANGE
             | SCI_GETTEXTRANGEFULL
+            | SCI_SETSEL
+            | SCI_GETEOLMODE
     ) {
         return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -320,6 +327,25 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     }
                     return (end - start) as isize;
                 }
+                SCI_GETEOLMODE => {
+                    // Match Notepad++ document EOL mode: CRLF=0, CR=1, LF=2.
+                    if doc.bytes.windows(2).any(|pair| pair == b"\r\n") {
+                        return 0;
+                    }
+                    if doc.bytes.contains(&b'\r') {
+                        return 1;
+                    }
+                    return 2;
+                }
+                SCI_SETSEL => {
+                    let anchor = wp.min(doc.bytes.len());
+                    let caret = if lp < 0 {
+                        doc.bytes.len()
+                    } else {
+                        (lp as usize).min(doc.bytes.len())
+                    };
+                    doc.selection = anchor..caret;
+                }
                 SCI_GETCURRENTPOS => return doc.selection.end as isize,
                 SCI_INSERTTEXT if lp != 0 => {
                     let caret = doc.selection.end;
@@ -339,6 +365,14 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_APPENDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
                     doc.bytes
                         .extend_from_slice(slice::from_raw_parts(lp as *const u8, wp));
+                }
+                SCI_ADDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
+                    let insertion = slice::from_raw_parts(lp as *const u8, wp);
+                    let position = doc.selection.end.min(doc.bytes.len());
+                    doc.bytes
+                        .splice(position..position, insertion.iter().copied());
+                    let caret = position + insertion.len();
+                    doc.selection = caret..caret;
                 }
                 SCI_GETSELTEXT => {
                     let selected = &doc.bytes[doc.selection.clone()];
@@ -372,6 +406,27 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         let active = VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active));
         (lp as *mut i32).write(active as i32);
         return 1;
+    }
+    if msg == NPPM_GETPLUGINSCONFIGDIR && lp != 0 {
+        // Plugins expect a UTF-16 buffer at lp (the same wParam/lParam shape
+        // Notepad++ documents); the temp bridge provides a writable directory
+        // when the environment requests one.
+        if let Some(directory) = std::env::var_os("RNP_NOTEPADPP_PLUGIN_CONFIG_DIR") {
+            let wide: Vec<u16> = directory
+                .to_string_lossy()
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            let capacity = wp;
+            if capacity > 0 {
+                let output = lp as *mut u16;
+                let copy = wide.len().min(capacity);
+                ptr::copy_nonoverlapping(wide.as_ptr(), output, copy);
+                *output.add(copy - 1) = 0;
+                return 1;
+            }
+        }
+        return 0;
     }
     DefWindowProcW(window, msg, wp, lp)
 }

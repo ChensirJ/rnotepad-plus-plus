@@ -552,12 +552,16 @@ def main():
                             break
                     if not restored:
                         raise AssertionError("Notepad++ NppConverter undo did not restore fixture within 4 steps")
+                    config_dir = root / "plugin-config"
+                    config_dir.mkdir(exist_ok=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
                         "released_converter_plugin_dual_host", "--", "--ignored", "--nocapture",
                     ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
                             "RNP_RELEASED_CONVERTER_PLUGIN": str(dll),
-                            "RNP_NOTEPADPP_DOCUMENT": str(document)}, check=True, timeout=120)
+                            "RNP_NOTEPADPP_DOCUMENT": str(document),
+                            "RNP_NOTEPADPP_PLUGIN_CONFIG_DIR": str(config_dir)},
+                        check=True, timeout=120)
                     return
                 if args.third_party:
                     deadline = time.monotonic() + 10
