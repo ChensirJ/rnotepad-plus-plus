@@ -1697,10 +1697,23 @@ def main():
                     reset_document(b"abcd\r\nefgh\r\nijkl")
                     send(view, 2160, 1, 1)
                     print(f"Notepad++ 42034 pre-dialog pos={send(view, 2009)}, "
-                          f"len={send(view, 2006)}, rect={send(view, 2377)}", flush=True)
+                          f"len={send(view, 2006)}", flush=True)
                     run_column_dialog(text_value="|", text_mode=True)
                     print(f"Notepad++ 42034 post-dialog pos={send(view, 2009)}, "
                           f"len={send(view, 2006)}", flush=True)
+                    scillas = []
+                    @callback
+                    def visit_scilla(child, _):
+                        kind = c.create_unicode_buffer(64)
+                        user.GetClassNameW(child, kind, len(kind))
+                        if kind.value == "Scintilla":
+                            data = bytes(send(child, 2007, i) & 255
+                                         for i in range(send(child, 2006)))
+                            scillas.append((child, data))
+                        return True
+                    user.EnumChildWindows(frame, visit_scilla, 0)
+                    print(f"Notepad++ 42034 scillas after dialog: "
+                          f"{[(h, d) for h, d in scillas]!r}", flush=True)
                     edited = contents()
                     (root / "column-editor-text-edited.bin").write_bytes(edited)
                     send(view, 2176)
