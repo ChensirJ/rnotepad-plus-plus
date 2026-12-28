@@ -64,6 +64,12 @@ impl Document {
         }
     }
 
+    /// True when edits must be blocked: either the user toggled read-only or
+    /// the underlying file carries the read-only attribute.
+    pub fn is_read_only(&self) -> bool {
+        self.read_only || self.system_read_only
+    }
+
     /// Return the saved basename without its directory; untitled documents have none.
     pub fn file_name_for_clipboard(&self) -> Option<String> {
         self.path

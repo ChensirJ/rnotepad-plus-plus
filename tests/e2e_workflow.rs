@@ -2479,9 +2479,11 @@ fn toggle_system_read_only_flips_file_attribute_and_restores() {
     assert_eq!(editor.toggle_system_read_only().unwrap(), Some(true));
     assert!(fs::metadata(&path).unwrap().permissions().readonly());
     assert!(editor.active_document().system_read_only);
+    assert!(editor.active_document().is_read_only());
     assert_eq!(editor.toggle_system_read_only().unwrap(), Some(false));
     assert!(!fs::metadata(&path).unwrap().permissions().readonly());
     assert!(!editor.active_document().system_read_only);
+    assert!(!editor.active_document().is_read_only());
     // Untitled documents have no file attribute to toggle.
     editor.new_document();
     assert_eq!(editor.toggle_system_read_only().unwrap(), None);

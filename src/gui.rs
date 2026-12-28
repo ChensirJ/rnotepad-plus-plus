@@ -1758,7 +1758,7 @@ impl eframe::App for RNotepadApp {
             };
             let editor_id = egui::Id::new(("document-editor", self.state.active));
             let editable = self.config.keymap != "vim" || self.vim_insert;
-            let editor_owns_paste = !self.state.active_document().read_only
+            let editor_owns_paste = !self.state.active_document().is_read_only()
                 && ctx.memory(|memory| memory.has_focus(editor_id) || memory.focused().is_none());
             let mut paste_changed = false;
             if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
@@ -1826,6 +1826,7 @@ impl eframe::App for RNotepadApp {
                     }
                 }
             }
+            let doc_read_only = self.state.active_document().is_read_only();
             let doc = self.state.active_document_mut();
             let word_wrap = self.config.word_wrap;
             let mut layouter = move |ui: &egui::Ui, text: &str, wrap_width: f32| {
@@ -1855,7 +1856,7 @@ impl eframe::App for RNotepadApp {
                             &mut rendered
                         })
                         .id(editor_id)
-                        .interactive(editable && !doc.read_only && folded.is_empty())
+                        .interactive(editable && !doc_read_only && folded.is_empty())
                         .desired_rows(1)
                         .desired_width(editor_width)
                         .min_size(egui::vec2(0.0, editor_min_height))
@@ -1926,6 +1927,11 @@ impl eframe::App for RNotepadApp {
                         }
                     })
                 });
+            if changed && doc_read_only {
+                // Read-only documents (user toggle or read-only file attribute)
+                // must ignore editor mutations, including IME and paste paths.
+                changed = false;
+            }
             if changed {
                 doc.dirty = true;
                 if cfg!(any(target_os = "windows", target_os = "macos"))
