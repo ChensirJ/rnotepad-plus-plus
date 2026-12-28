@@ -265,6 +265,7 @@ def windows_input(process, log, mode):
         document = log.parent / "document.txt"
         set_windows_clipboard(HISTORY_PASTE.decode())
         click(*locator(b"RNP_GUI_EDITOR"))
+        time.sleep(0.25)
         offset = log.stat().st_size
         press(ord("A"), 0x11)
         press(ord("V"), 0x11)
