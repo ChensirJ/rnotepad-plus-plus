@@ -1,0 +1,37 @@
+name: macOS native GUI verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/macos-gui-coverage, ci/url-plugin-decode-fixture]
+
+permissions:
+  contents: read
+
+jobs:
+  quartz-gui:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - name: Build release GUI
+        run: cargo build --locked --release --features gui --target aarch64-apple-darwin
+      - name: Native Save
+        run: python3 .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus
+      - name: Native Replace all and Save
+        run: |
+          python3 .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus replace-save
+          for mode in miss-replace miss-save; do
+            set +e
+            python3 .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus "$mode"
+            status=$?
+            set -e
+            test "$status" -eq 42
+          done
+      - name: Native open-tabs and per-file Save
+        run: python3 .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus open-tabs
+      - name: Native paste, undo and redo
+        run: python3 .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus undo-redo
