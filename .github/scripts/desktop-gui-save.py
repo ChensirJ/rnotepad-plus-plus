@@ -180,6 +180,7 @@ def windows_input(process, log, mode):
         user.mouse_event(2, 0, 0, 0, 0)
         time.sleep(0.05)
         user.mouse_event(4, 0, 0, 0, 0)
+        user.SendMessageW(buttons[0], 0x00F5, 0, 0)  # BM_CLICK
         time.sleep(0.2)
 
     def type_letters(keys):
