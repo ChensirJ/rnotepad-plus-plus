@@ -26,7 +26,8 @@ export XDG_CONFIG_HOME="$test_dir/config"
 export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
-printf 'Original text\n' > "$test_dir/document.txt"
+printf 'Original text\n' > "$test_dir/original.txt"
+cp "$test_dir/original.txt" "$test_dir/document.txt"
 printf 'Saved by clicking the GUI menu' > "$test_dir/expected.txt"
 
 "$binary" --gui "$test_dir/document.txt" > "$test_dir/gui.log" 2>&1 &
@@ -58,6 +59,9 @@ if cmp "$test_dir/expected.txt" "$test_dir/document.txt"; then
 else
     comparison_status=$?
     if (( comparison_status == 1 )); then
+        if [[ "$mode" == miss-save ]]; then
+            cmp "$test_dir/original.txt" "$test_dir/document.txt"
+        fi
         exit 42
     fi
     exit "$comparison_status"
