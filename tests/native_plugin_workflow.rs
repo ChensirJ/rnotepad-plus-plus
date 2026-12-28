@@ -1,6 +1,28 @@
 use rnotepad_plus_plus::native_plugin::{validate_api, NativePluginApi, NATIVE_PLUGIN_ABI_VERSION};
 use std::ffi::{c_char, c_void, CStr};
 
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires the Windows CI-built DLL and Notepad++ output"]
+fn notepadpp_append_plugin_matches_official_host() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_append_command};
+    use std::{fs, path::PathBuf};
+
+    let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
+    let plugin = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_PLUGIN").unwrap());
+    let mut editor = EditorState::new();
+    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    editor.active_document_mut().text = input.clone();
+    unsafe { run_append_command(plugin, "Append parity marker", &mut editor) }.unwrap();
+    let expected = format!("{input} [native plugin]");
+    assert_eq!(editor.active_document().text, expected);
+    assert_eq!(
+        fs::read(oracle.join("plugin-edited.bin")).unwrap(),
+        expected.as_bytes()
+    );
+    println!("Notepad++ v8.8.8 native append plugin: output bytes match");
+}
+
 unsafe extern "C" fn call(_: *const c_char, _: *const c_char) -> *mut c_char {
     std::ptr::null_mut()
 }

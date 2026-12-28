@@ -18,6 +18,14 @@ def main():
     user.EnumChildWindows.argtypes = [w.HWND, callback, w.LPARAM]
     user.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]
     user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+    user.GetMenu.argtypes = [w.HWND]
+    user.GetMenu.restype = w.HMENU
+    user.GetSubMenu.argtypes = [w.HMENU, c.c_int]
+    user.GetSubMenu.restype = w.HMENU
+    user.GetMenuItemCount.argtypes = [w.HMENU]
+    user.GetMenuItemID.argtypes = [w.HMENU, c.c_int]
+    user.GetMenuItemID.restype = w.UINT
+    user.GetMenuStringW.argtypes = [w.HMENU, w.UINT, w.LPWSTR, c.c_int, w.UINT]
     user.SendMessageTimeoutW.argtypes = [w.HWND, w.UINT, pointer, w.LPARAM,
                                          w.UINT, w.UINT, c.POINTER(pointer)]
     user.SendMessageTimeoutW.restype = w.LPARAM
@@ -47,6 +55,17 @@ def main():
             user.EnumChildWindows(parent, visit, 0)
         return matches
 
+    def find_command(menu):
+        for index in range(user.GetMenuItemCount(menu)):
+            text = c.create_unicode_buffer(128)
+            user.GetMenuStringW(menu, index, text, len(text), 0x0400)  # MF_BYPOSITION
+            if text.value.replace("&", "") == "Append parity marker":
+                return user.GetMenuItemID(menu, index)
+            submenu = user.GetSubMenu(menu, index)
+            if submenu and (command := find_command(submenu)) is not None:
+                return command
+        return None
+
     with tempfile.TemporaryDirectory(prefix="rnp-npp-8.8.8-") as directory:
         root = Path(directory)
         archive = root / "npp.zip"
@@ -66,7 +85,22 @@ def main():
         document = root / "mixed-eol.txt"
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
-        with subprocess.Popen([str(executable), "-multiInst", "-nosession", "-noPlugin",
+        plugin_dir = executable.parent / "plugins" / "ParityAppend"
+        plugin_dir.mkdir(parents=True)
+        plugin = plugin_dir / "ParityAppend.dll"
+        upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
+        for name, source in {
+            "PluginInterface.h": "PowerEditor/src/MISC/PluginsManager/",
+            "Notepad_plus_msgs.h": "PowerEditor/src/MISC/PluginsManager/",
+            "Scintilla.h": "scintilla/include/",
+            "Sci_Position.h": "scintilla/include/",
+        }.items():
+            subprocess.run(["curl.exe", "-fsSL", "--max-time", "30", "-o", str(root / name),
+                            upstream + source + name], check=True)
+        source = Path(__file__).resolve().parents[2] / "fixtures/notepadpp_append/ParityAppend.cpp"
+        subprocess.run(["cl.exe", "/nologo", "/LD", "/EHsc", f"/I{root}", str(source),
+                        "/link", f"/OUT:{plugin}", "user32.lib"], cwd=root, check=True)
+        with subprocess.Popen([str(executable), "-multiInst", "-nosession",
                                str(document)]) as process:
             try:
                 deadline = time.monotonic() + 20
@@ -109,6 +143,11 @@ def main():
                     (root / f"{name}-undone.bin").write_bytes(undone)
                     if undone != fixture:
                         raise AssertionError(f"Notepad++ {name} single undo did not restore the fixture")
+                command = find_command(user.GetMenu(frame))
+                if command is None or command == 0xFFFFFFFF:
+                    raise RuntimeError("Notepad++ did not load the Parity Append plugin command")
+                send(frame, 0x0111, command)
+                (root / "plugin-edited.bin").write_bytes(contents())
             finally:
                 process.kill()
 
@@ -117,6 +156,11 @@ def main():
             "trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step",
             "--", "--exact", "--nocapture",
         ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root)}, check=True)
+        subprocess.run([
+            "cargo", "test", "--test", "native_plugin_workflow",
+            "notepadpp_append_plugin_matches_official_host", "--", "--exact", "--ignored", "--nocapture",
+        ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
+                "RNP_NOTEPADPP_PLUGIN": str(plugin)}, check=True)
 
 
 if __name__ == "__main__":

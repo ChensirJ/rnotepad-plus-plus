@@ -35,6 +35,6 @@ exercised. The broad coverage checklist below is not a parity verdict.
 | GUI | startup on Linux/macOS/Windows | `.github/workflows/build.yml` | GUI startup smoke | covered |
 | GUI | deterministic menu/shortcut action replay | `src/gui_automation.rs` | `tests/gui_automation_workflow.rs` | covered |
 | GUI | native mouse/window interaction matrix | pending | platform GUI driver | planned |
-| Plugins | native NP++ ABI compatibility | pending | compatibility host and fixtures | planned |
+| Plugins | Notepad++ v8.8.8 Unicode plugin ABI | `src/notepadpp_plugin.rs`, `fixtures/notepadpp_append/` | Windows CI builds one DLL against the tagged headers and compares its `SCI_APPENDTEXT` output in both hosts. | First bridge and fixture implemented; Windows execution pending |
 | Plugins | stable rnotepad++ native C ABI contract | `src/native_plugin.rs` | `tests/native_plugin_workflow.rs` | covered |
 | Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 100 edit cycles under 5 seconds | covered |

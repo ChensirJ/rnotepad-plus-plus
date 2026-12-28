@@ -269,6 +269,8 @@ pub mod highlighter;
 pub mod language;
 pub mod r#macro;
 pub mod native_plugin;
+#[cfg(all(windows, target_pointer_width = "64"))]
+pub mod notepadpp_plugin;
 pub mod plugin;
 pub mod print;
 pub mod session;

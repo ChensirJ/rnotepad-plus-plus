@@ -39,7 +39,9 @@ jobs:
         run: cargo test --features gui
       - name: End-to-end workflow regression
         run: cargo test --features gui --test e2e_workflow
-      - name: Notepad++ v8.8.8 Trim Leading Space byte comparison
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Notepad++ v8.8.8 command and plugin byte comparison
         if: runner.os == 'Windows'
         run: python .github/scripts/windows-trim-parity.py
       - name: CLI workflow regression
