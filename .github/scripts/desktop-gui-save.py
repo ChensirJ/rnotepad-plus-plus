@@ -226,6 +226,11 @@ def windows_input(process, log, mode):
                 last = caption.value
                 if time.monotonic() % 1 < 0.1:
                     print(f"win32 GUI (print-pdf): foreground={last!r}", flush=True)
+                    artifact_dir = os.environ.get("RNP_GUI_ARTIFACT_DIR")
+                    if artifact_dir:
+                        os.makedirs(artifact_dir, exist_ok=True)
+                        with open(os.path.join(artifact_dir, "print-dialog.log"), "a", encoding="utf-8") as debug:
+                            debug.write(f"{last!r}\n")
                 save_dialog = title == "Save Print Output As" and "Save" in last and "Print" in last
                 if foreground != window and (last == title or save_dialog):
                     print(f"win32 GUI (print-pdf): native dialog {title!r}", flush=True)
