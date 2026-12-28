@@ -81,6 +81,27 @@ jobs:
         run: cargo test --features gui --test print_workflow
       - name: Build release GUI
         run: cargo build --release --features gui --target ${{ matrix.target }}
+      - name: Set up software OpenGL for Windows GUI tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'mesa3d-26.3.3.7z'
+          $mesa = Join-Path $env:RUNNER_TEMP 'rnp-mesa'
+          curl.exe --fail --location --retry 2 --max-time 120 --output $archive `
+            https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
+          if ($LASTEXITCODE -ne 0) { throw 'Mesa download failed' }
+          $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash
+          if ($hash -ne '13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c') {
+            throw 'Unexpected Mesa archive digest'
+          }
+          & 7z x $archive "-o$mesa" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Mesa extraction failed' }
+          $dll = Get-ChildItem $mesa -Recurse -Filter opengl32.dll |
+            Where-Object { $_.Directory.Name -eq 'x64' } | Select-Object -First 1
+          if (-not $dll) { throw 'Mesa x64 opengl32.dll not found' }
+          "GLUTIN_WGL_OPENGL_DLL=$($dll.FullName)" >> $env:GITHUB_ENV
+          'GALLIUM_DRIVER=llvmpipe' >> $env:GITHUB_ENV
+          $dll.Directory.FullName >> $env:GITHUB_PATH
       - name: GUI startup interaction smoke
         # The Linux end-to-end test below also asserts that the window opens.
         if: runner.os != 'Linux'

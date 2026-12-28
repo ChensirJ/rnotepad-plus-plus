@@ -6,16 +6,18 @@ row has a regression test or CI step named in the evidence column.
 ## Versioned edit-command comparison
 
 Baseline: [Notepad++ v8.8.8](https://github.com/notepad-plus-plus/notepad-plus-plus/tree/v8.8.8).
-Comparison here is against the tagged source; the Windows binary has not been
-exercised. The broad coverage checklist below is not a parity verdict.
+The official Windows binary was exercised at commit `0296db8` in
+[run 52197550724, Windows job 161411541269](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197550724/job/161411541269).
+The byte-comparison step passed before the workflow was cancelled. These
+results apply to the fixtures, not full command parity.
 
 | Notepad++ command | Rust implementation | Comparison scope | Status |
 |---|---|---|---|
-| Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | v8.8.8 `doTrim(lineHeader)` removes `^[\t ]+`. Whole-document and cross-line selection fixtures cover mixed EOL, a selection ending at the next line's start, and byte-exact undo. | Text output checked against the source rule; Windows binary and post-edit selection state unverified |
+| Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | Local whole-document and selection tests; Windows binary exercised on the mixed-EOL cross-line selection. | Windows edit and single-undo bytes match for the selection fixture |
 | Trim Trailing Space | `EditorState::trim_trailing_whitespace` | Existing tests; selection and EOL behavior not compared to baseline. | Implemented, parity unverified |
-| Trim Leading and Trailing Space | `EditorState::trim_both_whitespace_in_selection`, top-panel button | `doTrim(lineBoth)`; Windows CI dispatches command 42043, compares the mixed-EOL selection's edited bytes, then compares the bytes after one undo. | Implemented; Windows binary verification pending |
-| Remove Empty Lines | `EditorState::remove_empty_lines_in_selection`, top-panel button | Windows CI dispatches command 42055 in whole-document and reverse cross-line selection modes. It compares edited and single-undo bytes, including selected whitespace-only and unselected empty lines that must survive. | Local regression passes; Windows binary verification pending |
-| Remove Empty Lines (Containing Blank Characters) | `EditorState::remove_whitespace_only_lines_in_selection`, **Remove Empty Lines (Including Spaces)** button | Windows CI dispatches command 42056 and compares edit and single-undo bytes on a mixed-LF/CRLF document containing empty lines and a space/tab-only line. | Local regression passes; Windows binary verification pending |
+| Trim Leading and Trailing Space | `EditorState::trim_both_whitespace_in_selection`, top-panel button | Command 42043, mixed-EOL cross-line selection. | Windows edit and single-undo bytes match |
+| Remove Empty Lines | `EditorState::remove_empty_lines_in_selection`, top-panel button | Command 42055 in whole-document and reverse cross-line selection modes. | Windows edit and single-undo bytes match in both modes |
+| Remove Empty Lines (Containing Blank Characters) | `EditorState::remove_whitespace_only_lines_in_selection`, **Remove Empty Lines (Including Spaces)** button | Command 42056, mixed-LF/CRLF document with empty and space/tab-only lines. | Windows edit and single-undo bytes match for the whole-document fixture |
 
 ## Existing coverage
 
@@ -35,6 +37,6 @@ exercised. The broad coverage checklist below is not a parity verdict.
 | GUI | startup on Linux/macOS/Windows | `.github/workflows/build.yml` | GUI startup smoke | covered |
 | GUI | deterministic menu/shortcut action replay | `src/gui_automation.rs` | `tests/gui_automation_workflow.rs` | covered |
 | GUI | native mouse/window interaction matrix | pending | platform GUI driver | planned |
-| Plugins | Notepad++ v8.8.8 Unicode plugin ABI | `src/notepadpp_plugin.rs`, `fixtures/notepadpp_append/` | Windows CI builds one DLL against the tagged headers and compares its `SCI_APPENDTEXT` output in both hosts. | First bridge and fixture implemented; Windows execution pending |
+| Plugins | Notepad++ v8.8.8 Unicode plugin ABI | `src/notepadpp_plugin.rs`, `fixtures/notepadpp_append/` | [Windows job 161412658690](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197877871/job/161412658690) at `537f634`: the same DLL ran **Append parity marker** in both hosts; `notepadpp_append_plugin_matches_official_host` passed. | Byte-exact output verified for synchronous `SCI_APPENDTEXT` only |
 | Plugins | stable rnotepad++ native C ABI contract | `src/native_plugin.rs` | `tests/native_plugin_workflow.rs` | covered |
 | Stability | long-running and large-file soak | `tests/performance_workflow.rs` | 250,000-line index plus 100 edit cycles under 5 seconds | covered |

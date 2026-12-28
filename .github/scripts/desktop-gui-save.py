@@ -21,12 +21,23 @@ def windows_input(process):
     user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 
     # AppActivate retries until the window exists; verify who owns foreground focus.
-    subprocess.run([
+    with subprocess.Popen([
         "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
         "$ws = New-Object -ComObject WScript.Shell; "
         f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) "
         "{ exit 0 }; Start-Sleep -Milliseconds 200 }; exit 1",
-    ], check=True, timeout=20)
+    ]) as activator:
+        try:
+            deadline = time.monotonic() + 20
+            while activator.poll() is None and time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError(f"Editor exited before window activation: {process.returncode}")
+                time.sleep(0.1)
+            if activator.returncode != 0:
+                raise RuntimeError("Could not activate the Windows editor window")
+        finally:
+            if activator.poll() is None:
+                activator.kill()
     window = user.GetForegroundWindow()
     owner = wintypes.DWORD()
     user.GetWindowThreadProcessId(window, ctypes.byref(owner))
