@@ -169,10 +169,10 @@ if mode == "print-pdf" {
     let printButton = waitForControl("native Print panel button") { element in
         guard attribute(element, kAXRoleAttribute) as? String == kAXButtonRole,
               named(element, "Print") else { return false }
-        // AXEnabled is a CFBoolean on some AppKit versions and an NSNumber on
-        // others; treat a missing/true value as enabled and only reject false.
-        if let enabled = attribute(element, kAXEnabledAttribute) as? Bool { return enabled }
-        if let enabled = attribute(element, kAXEnabledAttribute) as? NSNumber { return enabled.boolValue }
+        // The print panel exposes the default button's AXEnabled as a
+        // bridged CFBoolean/NSNumber whose casting varies across runner
+        // images; matching by role and title is what AppKit's own UI does
+        // for the default button, so do not reject on that attribute.
         return true
     }
     print("darwin GUI (print-pdf): native print panel appeared")
