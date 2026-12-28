@@ -12,6 +12,11 @@ import time
 import zipfile
 
 
+def menu_label(text):
+    # Win32 menu strings can include a tab-separated accelerator caption.
+    return text.partition("\t")[0].replace("&", "").strip()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--third-party", action="store_true")
@@ -85,15 +90,29 @@ def main():
             user.EnumChildWindows(parent, visit, 0)
         return matches
 
-    def find_command(menu, label):
+    def menu_entries(menu):
         for index in range(user.GetMenuItemCount(menu)):
-            text = c.create_unicode_buffer(128)
+            text = c.create_unicode_buffer(256)
             user.GetMenuStringW(menu, index, text, len(text), 0x0400)  # MF_BYPOSITION
-            if text.value.replace("&", "") == label:
-                return user.GetMenuItemID(menu, index)
             submenu = user.GetSubMenu(menu, index)
-            if submenu and (command := find_command(submenu, label)) is not None:
+            yield text.value, user.GetMenuItemID(menu, index), submenu
+
+    def find_command(menu, label):
+        for text, command, submenu in menu_entries(menu):
+            if not submenu and menu_label(text) == label and command != 0xFFFFFFFF:
                 return command
+            if submenu and (found := find_command(submenu, label)) is not None:
+                return found
+        return None
+
+    def find_submenu(menu, label):
+        for text, _, submenu in menu_entries(menu):
+            if not submenu:
+                continue
+            if menu_label(text) == label:
+                return submenu
+            if found := find_submenu(submenu, label):
+                return found
         return None
 
     with ExitStack() as resources:
@@ -180,10 +199,24 @@ def main():
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
                 if args.third_party:
-                    command = find_command(user.GetMenu(frame), "Encode URL")
-                    if command is None or command == 0xFFFFFFFF:
-                        raise RuntimeError("Notepad++ did not load the released URL Plugin command")
-                    print("Notepad++ v8.8.8: released URL Plugin loaded and Encode URL registered", flush=True)
+                    deadline = time.monotonic() + 10
+                    command = None
+                    while time.monotonic() < deadline:
+                        menu = user.GetMenu(frame)
+                        plugins_menu = find_submenu(menu, "Plugins")
+                        url_menu = find_submenu(plugins_menu, "URL Plugin") if plugins_menu else None
+                        if url_menu and (command := find_command(url_menu, "Encode URL")) is not None:
+                            break
+                        if process.poll() is not None:
+                            raise RuntimeError(f"Notepad++ exited before registering URL Plugin: {process.returncode}")
+                        time.sleep(0.1)
+                    entries = list(menu_entries(url_menu or plugins_menu or menu))
+                    labels = [text for text, _, _ in entries if text]
+                    if command is None:
+                        scope = "URL Plugin" if url_menu else "Plugins" if plugins_menu else "main menu"
+                        raise RuntimeError(f"Notepad++ Encode URL not found under {scope}; raw entries: {labels!r}")
+                    caption = next(text for text, item_id, _ in entries if item_id == command)
+                    print(f"Notepad++ v8.8.8: released URL Plugin loaded; registered caption {caption!r}, command {command}", flush=True)
                     start = fixture.index(b"  keep")
                     send(view, 2160, start, start + len(b"  keep"))
                     send(frame, 0x0111, command)
