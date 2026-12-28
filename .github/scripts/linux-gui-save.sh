@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save) ;;
+    save|miss-save|replace-save|miss-replace) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -26,30 +26,60 @@ export XDG_CONFIG_HOME="$test_dir/config"
 export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
-printf 'Original text\n' > "$test_dir/original.txt"
+if [[ "$mode" == *replace* ]]; then
+    export RNP_GUI_TEST_LOCATORS=1
+    printf 'alpha needle\r\nneedle beta needle\r\nkeep café\r\n' > "$test_dir/original.txt"
+    printf 'alpha PATCH\r\nPATCH beta PATCH\r\nkeep café\r\n' > "$test_dir/expected.txt"
+else
+    printf 'Original text\n' > "$test_dir/original.txt"
+    printf 'Saved by clicking the GUI menu' > "$test_dir/expected.txt"
+fi
 cp "$test_dir/original.txt" "$test_dir/document.txt"
-printf 'Saved by clicking the GUI menu' > "$test_dir/expected.txt"
 
 "$binary" --gui "$test_dir/document.txt" > "$test_dir/gui.log" 2>&1 &
 gui_pid=$!
 window=$(timeout 20s xdotool search --sync --onlyvisible --pid "$gui_pid" --name '^rnotepad\+\+$')
 # Xvfb has no window manager: focus directly rather than using EWMH activation.
 timeout 5s xdotool windowfocus --sync "$window"
-xdotool mousemove --window "$window" 180 140 click 1
-xdotool key --clearmodifiers ctrl+a
-xdotool type --clearmodifiers --delay 20 'Saved by clicking the GUI menu'
-if [[ "$mode" == save ]]; then
-    # The first row of the top panel is New, Open, Save, Export, Print.
-    xdotool mousemove --window "$window" 99 12 click 1
+click() {
+    xdotool mousemove --window "$window" "$1" "$2" click 1
+}
+if [[ "$mode" == *replace* ]]; then
+    coordinates=
+    for ((attempt = 0; attempt < 100; attempt++)); do
+        kill -0 "$gui_pid"
+        coordinates=$(sed -n 's/^RNP_GUI_LOCATORS //p' "$test_dir/gui.log" | tail -n 1)
+        [[ -n "$coordinates" ]] && break
+        sleep 0.1
+    done
+    read -r find_x find_y replace_x replace_y all_x all_y save_x save_y <<< "$coordinates"
+    [[ "$save_y" =~ ^[0-9]+$ ]]
+    click "$find_x" "$find_y"
+    xdotool type --clearmodifiers --delay 20 needle
+    click "$replace_x" "$replace_y"
+    xdotool type --clearmodifiers --delay 20 PATCH
+    if [[ "$mode" == replace-save ]]; then
+        click "$all_x" "$all_y"
+    else
+        click "$replace_x" "$replace_y"
+    fi
+    cmp "$test_dir/original.txt" "$test_dir/document.txt"
+    click "$save_x" "$save_y"
 else
-    # Deliberately click the editor instead of Save for the negative control.
-    xdotool mousemove --window "$window" 180 140 click 1
+    click 180 140
+    xdotool key --clearmodifiers ctrl+a
+    xdotool type --clearmodifiers --delay 20 'Saved by clicking the GUI menu'
+    if [[ "$mode" == save ]]; then
+        click 99 12
+    else
+        click 180 140
+    fi
 fi
 
 for ((attempt = 0; attempt < 50; attempt++)); do
     kill -0 "$gui_pid"
     if cmp -s "$test_dir/expected.txt" "$test_dir/document.txt"; then
-        echo 'Linux GUI: mouse-click Save produced the expected bytes'
+        echo "Linux GUI ($mode): mouse-click Save produced the expected bytes"
         exit 0
     fi
     sleep 0.1
@@ -59,7 +89,7 @@ if cmp "$test_dir/expected.txt" "$test_dir/document.txt"; then
 else
     comparison_status=$?
     if (( comparison_status == 1 )); then
-        if [[ "$mode" == miss-save ]]; then
+        if [[ "$mode" == miss-* ]]; then
             cmp "$test_dir/original.txt" "$test_dir/document.txt"
         fi
         exit 42

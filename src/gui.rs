@@ -590,6 +590,7 @@ impl eframe::App for RNotepadApp {
             self.status = "Vim normal mode".into();
         }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
+            let mut save_center = egui::Pos2::ZERO;
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
                     self.state.new_document();
@@ -602,7 +603,9 @@ impl eframe::App for RNotepadApp {
                         }
                     }
                 }
-                if ui.button("Save").clicked() {
+                let save = ui.button("Save");
+                save_center = save.rect.center();
+                if save.clicked() {
                     match self.state.active_document_mut().save() {
                         Ok(()) => self.status = "Saved".into(),
                         Err(e) => self.status = e.to_string(),
@@ -758,14 +761,30 @@ impl eframe::App for RNotepadApp {
                     self.state
                         .insert_at_cursors(&mut positions, &self.cursor_insert);
                 }
-                ui.separator();
+            });
+            ui.horizontal(|ui| {
                 ui.label("Find:");
-                ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new("find")));
+                let find =
+                    ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new("find")));
                 ui.label("Replace:");
-                ui.text_edit_singleline(&mut self.replacement);
+                let replace = ui.text_edit_singleline(&mut self.replacement);
                 ui.checkbox(&mut self.case_sensitive, "Case");
                 ui.checkbox(&mut self.whole_word, "Word");
-                if ui.button("Replace all").clicked() {
+                let replace_all = ui.button("Replace all");
+                if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
+                    let scale = ctx.pixels_per_point();
+                    let pixels = |point: egui::Pos2| {
+                        format!("{:.0} {:.0}", point.x * scale, point.y * scale)
+                    };
+                    eprintln!(
+                        "RNP_GUI_LOCATORS {} {} {} {}",
+                        pixels(find.rect.center()),
+                        pixels(replace.rect.center()),
+                        pixels(replace_all.rect.center()),
+                        pixels(save_center)
+                    );
+                }
+                if replace_all.clicked() {
                     let count = self.state.replace_all_matching(
                         &self.search,
                         &self.replacement,
