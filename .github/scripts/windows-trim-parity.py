@@ -1696,7 +1696,11 @@ def main():
 
                     reset_document(b"abcd\r\nefgh\r\nijkl")
                     send(view, 2160, 1, 1)
+                    print(f"Notepad++ 42034 pre-dialog pos={send(view, 2009)}, "
+                          f"len={send(view, 2006)}, rect={send(view, 2377)}", flush=True)
                     run_column_dialog(text_value="|", text_mode=True)
+                    print(f"Notepad++ 42034 post-dialog pos={send(view, 2009)}, "
+                          f"len={send(view, 2006)}", flush=True)
                     edited = contents()
                     (root / "column-editor-text-edited.bin").write_bytes(edited)
                     send(view, 2176)
