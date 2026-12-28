@@ -638,6 +638,7 @@ def main():
                "RNP_GUI_TEST_LOCATORS": "1"}
         if mode == "print-pdf":
             env["RNP_PRINT_TARGET"] = str(root / "printed.pdf")
+            env["RNP_PRINT_LOG"] = str(root / "print-script.log")
             os.environ["RNP_PRINT_TARGET_TEST_SKIP_SAVE"] = "1"
         launch = [str(binary), "--gui"]
         if mode != "open-tabs":
