@@ -27,14 +27,14 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42022 | `BLOCK_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42023 | `STREAM_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42024 | `TRIMTRAILING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42026 | `RTL` | Unverified |
-| 42027 | `LTR` | Unverified |
+| 42026 | `RTL` | Implemented; official-binary comparison pending |
+| 42027 | `LTR` | Implemented; official-binary comparison pending |
 | 42028 | `TOGGLEREADONLY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42029 | `FULLPATHTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42030 | `FILENAMETOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42031 | `CURRENTDIRTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42033 | `TOGGLESYSTEMREADONLY` | Unverified |
-| 42034 | `COLUMNMODE` | Unverified |
+| 42033 | `TOGGLESYSTEMREADONLY` | Implemented; official-binary comparison pending |
+| 42034 | `COLUMNMODE` | Implemented; official-binary comparison pending |
 | 42035 | `BLOCK_COMMENT_SET` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42036 | `BLOCK_UNCOMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42037 | `COLUMNMODETIP` | Unverified |
@@ -70,24 +70,24 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42069 | `SENTENCECASE_FORCE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42070 | `SENTENCECASE_BLEND` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42071 | `INVERTCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42072 | `RANDOMCASE` | Unverified |
+| 42072 | `RANDOMCASE` | Implemented; official-binary comparison pending |
 | 42073 | `OPENASFILE` | Unverified |
 | 42074 | `OPENINFOLDER` | Unverified |
 | 42075 | `SEARCHONINTERNET` | Unverified |
 | 42076 | `CHANGESEARCHENGINE` | Unverified |
 | 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42078 | `SORTLINES_RANDOMLY` | Unverified |
+| 42078 | `SORTLINES_RANDOMLY` | Implemented; official-binary comparison pending |
 | 42079 | `REMOVE_ANY_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42081 | `SORTLINES_LEXICO_CASE_INSENS_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42082 | `COPY_LINK` | Unverified |
 | 42083 | `SORTLINES_REVERSE_ORDER` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42084 | `INSERT_DATETIME_SHORT` | Unverified |
-| 42085 | `INSERT_DATETIME_LONG` | Unverified |
-| 42086 | `INSERT_DATETIME_CUSTOMIZED` | Unverified |
+| 42084 | `INSERT_DATETIME_SHORT` | Implemented; official-binary comparison pending |
+| 42085 | `INSERT_DATETIME_LONG` | Implemented; official-binary comparison pending |
+| 42086 | `INSERT_DATETIME_CUSTOMIZED` | Implemented; official-binary comparison pending |
 | 42087 | `COPY_ALL_NAMES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42088 | `COPY_ALL_PATHS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42089 | `BEGINENDSELECT_COLUMNMODE` | Unverified |
+| 42089 | `BEGINENDSELECT_COLUMNMODE` | Implemented; official-binary comparison pending |
 | 42090 | `MULTISELECTALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42091 | `MULTISELECTALLMATCHCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42092 | `MULTISELECTALLWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -98,8 +98,8 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42097 | `MULTISELECTNEXTMATCHCASEWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42098 | `MULTISELECTUNDO` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42099 | `MULTISELECTSSKIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42100 | `SORTLINES_LOCALE_ASCENDING` | Unverified |
-| 42101 | `SORTLINES_LOCALE_DESCENDING` | Unverified |
+| 42100 | `SORTLINES_LOCALE_ASCENDING` | Implemented; official-binary comparison pending |
+| 42101 | `SORTLINES_LOCALE_DESCENDING` | Implemented; official-binary comparison pending |
 | 42102 | `SETREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42103 | `CLEARREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 50000 | `AUTOCOMPLETE` | Unverified |
