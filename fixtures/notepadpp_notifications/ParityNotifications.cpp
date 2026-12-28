@@ -5,7 +5,7 @@
 
 static NppData host;
 
-static void record(const char *name, HWND sender, UINT_PTR id) {
+static void record(const char *name, const void *sender, UINT_PTR id) {
     wchar_t path[32768];
     const DWORD length = GetEnvironmentVariableW(L"RNP_NOTIFICATION_TRACE", path, ARRAYSIZE(path));
     if (!length || length >= ARRAYSIZE(path)) return;
