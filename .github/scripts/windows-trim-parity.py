@@ -226,7 +226,8 @@ def main():
             "Sci_Position.h": "scintilla/include/",
         }
         for name, source in headers.items():
-            subprocess.run(["curl.exe", "-fsSL", "--max-time", "30", "-o", str(root / name),
+            subprocess.run(["curl.exe", "-fsSL", "--retry", "5", "--retry-all-errors",
+                            "--retry-delay", "2", "--max-time", "60", "-o", str(root / name),
                             upstream + source + name], check=True)
         fixtures = Path(__file__).resolve().parents[2] / "fixtures"
         plugins = {}
@@ -245,7 +246,8 @@ def main():
         if args.third_party:
             archive = root / "urlPlugin_x64.zip"
             subprocess.run([
-                "curl.exe", "--fail", "--location", "--retry", "2", "--max-time", "90",
+                "curl.exe", "--fail", "--location", "--retry", "5", "--retry-all-errors",
+                "--retry-delay", "2", "--max-time", "90",
                 "--output", str(archive),
                 "https://github.com/SinghRajenM/nppURLPlugin/releases/download/1.2.0.0/urlPlugin_x64.zip",
             ], check=True)
@@ -499,23 +501,24 @@ def main():
                     if edited != fixture.replace(b"  keep", b"%20%20keep", 1):
                         raise AssertionError(f"Notepad++ URL Plugin Encode URL produced {edited!r}")
                     (root / "url-plugin-edited.bin").write_bytes(edited)
-                    send(view, 2176)
-                    undone = contents()
-                    if undone != fixture:
-                        raise AssertionError("Notepad++ URL Plugin undo did not restore the original bytes")
-                    (root / "url-plugin-undone.bin").write_bytes(undone)
                     decode = find_command(url_menu, "Decode URL")
                     if decode is None:
                         raise RuntimeError("Notepad++ URL Plugin Decode URL command was not registered")
-                    send(view, 2160, start, start + len(b"  keep"))
-                    set_clipboard_text("%20%20keep")
-                    send(view, 2179)  # SCI_PASTE
+                    # The encoded selection is still in place: Decode URL must
+                    # replace exactly those bytes with the original text.
                     send(view, 2160, start, start + len(b"%20%20keep"))
                     send(frame, 0x0111, decode)
                     decoded = contents()
                     if decoded != fixture:
                         raise AssertionError(f"Notepad++ URL Plugin Decode URL produced {decoded!r}")
                     (root / "url-plugin-decoded.bin").write_bytes(decoded)
+                    send(view, 2176)
+                    (root / "url-plugin-decoded-undone.bin").write_bytes(contents())
+                    send(view, 2176)
+                    undone = contents()
+                    if undone != fixture:
+                        raise AssertionError("Notepad++ URL Plugin undo did not restore the original bytes")
+                    (root / "url-plugin-undone.bin").write_bytes(undone)
                     print("Notepad++ v8.8.8: released URL Plugin Encode URL and Decode URL byte fixtures passed", flush=True)
                     print("Notepad++ v8.8.8: released URL Plugin encoded '  keep' as '%20%20keep'", flush=True)
                     subprocess.run([

@@ -90,13 +90,34 @@ fn released_url_plugin_dual_host() {
         editor.active_document().text.as_bytes(),
         fs::read(oracle.join("url-plugin-edited.bin")).unwrap()
     );
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        fs::read(oracle.join("url-plugin-edited.bin")).unwrap()
+    );
+    let encoded = "%20%20keep";
+    unsafe { run_command(dll, "Decode URL", &mut editor, start..start + encoded.len()) }
+        .expect("rnotepad++ must invoke Decode URL");
+    assert_eq!(editor.active_document().text, input);
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        fs::read(oracle.join("url-plugin-decoded.bin")).unwrap()
+    );
+    editor.undo();
+    assert_eq!(
+        editor.active_document().text,
+        input.replacen("  keep", encoded, 1)
+    );
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        fs::read(oracle.join("url-plugin-decoded-undone.bin")).unwrap()
+    );
     editor.undo();
     assert_eq!(editor.active_document().text, input);
     assert_eq!(
         editor.active_document().text.as_bytes(),
         fs::read(oracle.join("url-plugin-undone.bin")).unwrap()
     );
-    println!("Released URL Plugin 1.2.0.0 x64: both hosts loaded and ran Encode URL; edit and undo bytes match");
+    println!("Released URL Plugin 1.2.0.0 x64: both hosts loaded and ran Encode and Decode URL; edit, decode and undo bytes match");
 }
 
 #[cfg(all(windows, target_pointer_width = "64"))]
