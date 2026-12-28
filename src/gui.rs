@@ -696,6 +696,7 @@ impl eframe::App for RNotepadApp {
                 let remove_consecutive = ui.button("Remove Consecutive Duplicate Lines").clicked();
                 let join = ui.button("Join Lines").clicked();
                 let eol_to_spaces = ui.button("EOL to Spaces").clicked();
+                let tabs_to_spaces = ui.button("Tabs to Spaces (4 columns)").clicked();
                 let reverse = ui.button("Reverse Line Order").clicked();
                 let sort_ignore_case = ui.button("Sort Ascending (Ignore Case)").clicked();
                 let sort_integer = ui.button("Sort Integers Ascending").clicked();
@@ -719,6 +720,7 @@ impl eframe::App for RNotepadApp {
                     || remove_consecutive
                     || join
                     || eol_to_spaces
+                    || tabs_to_spaces
                     || reverse
                     || sort_ignore_case
                     || sort_integer
@@ -803,10 +805,13 @@ impl eframe::App for RNotepadApp {
                             },
                             sort_descending_ignore_case,
                         )
-                    } else if eol_to_spaces {
-                        if let Some((anchor, caret)) =
+                    } else if eol_to_spaces || tabs_to_spaces {
+                        let selection = if tabs_to_spaces {
+                            self.state.tabs_to_spaces(anchor, caret, 4)
+                        } else {
                             self.state.replace_eol_with_spaces(anchor, caret)
-                        {
+                        };
+                        if let Some((anchor, caret)) = selection {
                             let text = &self.state.active_document().text;
                             let cursor =
                                 |offset| egui::text::CCursor::new(text[..offset].chars().count());
@@ -860,6 +865,8 @@ impl eframe::App for RNotepadApp {
                         format!("Transposed {count} line pair(s)")
                     } else if sort_ignore_case || sort_descending_ignore_case {
                         format!("Sorted {count} line(s) ignoring case")
+                    } else if tabs_to_spaces {
+                        "Converted tabs to spaces".into()
                     } else if eol_to_spaces {
                         "Converted line endings to spaces".into()
                     } else if reverse {

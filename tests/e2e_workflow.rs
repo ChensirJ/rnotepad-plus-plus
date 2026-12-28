@@ -3,6 +3,47 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn tabs_to_spaces_compares_expanded_selection_buffer_undo_and_redo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let expanded = "    αlpha   ";
+    let expected = input.replacen("\tαlpha \t", expanded, 1);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let start = input.find("lpha").unwrap();
+    let line_start = input.find("\tα").unwrap();
+    let selection = editor.tabs_to_spaces(start + 3, start + 1, 4).unwrap();
+    assert_eq!(selection, (line_start, line_start + expanded.len()));
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read_to_string(path.join("tabs-spaces-selection.txt")).unwrap(),
+            format!("{} {}\n", selection.0, selection.1)
+        );
+    }
+    for (stage, bytes) in [
+        ("edited", expected.as_str()),
+        ("undone", input),
+        ("redone", expected.as_str()),
+    ] {
+        match stage {
+            "undone" => editor.undo(),
+            "redone" => editor.redo(),
+            _ => {}
+        }
+        assert_eq!(editor.active_document().text, bytes);
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("tabs-spaces-{stage}.bin"))).unwrap(),
+                bytes.as_bytes()
+            );
+        }
+    }
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 42046: buffer, expanded selection, undo and redo bytes match");
+    }
+}
+
+#[test]
 fn eol_to_spaces_compares_reverse_selection_buffer_undo_and_redo() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let expected = input.replacen("keep\r\n", "keep ", 1);

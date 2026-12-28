@@ -1093,6 +1093,72 @@ impl EditorState {
         breaks.len()
     }
 
+    /// Expand tabs at fixed tab stops in complete selected lines.
+    pub fn tabs_to_spaces(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        width: usize,
+    ) -> Option<(usize, usize)> {
+        let text = &self.active_document().text;
+        let (lower, upper) = (anchor.min(caret), anchor.max(caret));
+        text.get(lower..upper)?;
+        if width == 0 {
+            return None;
+        }
+        let line_start = |offset| text[..offset].rfind(['\r', '\n']).map_or(0, |pos| pos + 1);
+        let entire_document = anchor == caret;
+        let (start, end) = if entire_document {
+            (0, text.len())
+        } else {
+            let end = if line_start(upper) == upper {
+                upper
+            } else {
+                text[upper..]
+                    .find(['\r', '\n'])
+                    .map_or(text.len(), |pos| upper + pos)
+            };
+            (line_start(lower), end)
+        };
+        let selected = &text[start..end];
+        if !selected.contains('\t') {
+            return Some((anchor, caret));
+        }
+        let mut expanded = String::with_capacity(selected.len());
+        let mut column = 0;
+        let mut new_caret = 0;
+        for (offset, ch) in selected.char_indices() {
+            if offset + start == caret {
+                new_caret = expanded.len();
+            }
+            match ch {
+                '\t' => {
+                    let spaces = width - column % width;
+                    expanded.extend(std::iter::repeat_n(' ', spaces));
+                    column += spaces;
+                }
+                '\r' | '\n' => {
+                    expanded.push(ch);
+                    column = 0;
+                }
+                _ => {
+                    expanded.push(ch);
+                    column += 1;
+                }
+            }
+        }
+        if entire_document && caret == end {
+            new_caret = expanded.len();
+        }
+        let selection = if entire_document {
+            (new_caret, new_caret)
+        } else {
+            (start, start + expanded.len())
+        };
+        self.replace_selections(&mut [(start, end)], &expanded);
+        Some(selection)
+    }
+
     /// Replace line endings in a stream selection, or in the entire document if empty.
     pub fn replace_eol_with_spaces(
         &mut self,

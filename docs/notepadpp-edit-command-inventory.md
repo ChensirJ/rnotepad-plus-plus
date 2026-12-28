@@ -44,7 +44,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42043 | `TRIM_BOTH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42044 | `EOL2WS` | Windows buffer, reverse selection, undo and redo comparison wired; result pending |
 | 42045 | `TRIMALL` | Unverified |
-| 42046 | `TAB2SW` | Unverified |
+| 42046 | `TAB2SW` | Windows buffer, expanded selection, undo and redo comparison wired; result pending |
 | 42047 | `STREAM_UNCOMMENT` | Unverified |
 | 42048 | `COPY_BINARY` | Unverified |
 | 42049 | `CUT_BINARY` | Unverified |

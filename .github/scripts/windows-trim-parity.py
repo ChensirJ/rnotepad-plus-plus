@@ -283,6 +283,22 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42044 cleanup did not restore the base document")
+                tab_width = send(view, 2121)  # SCI_GETTABWIDTH
+                send(view, 2036, 4)  # SCI_SETTABWIDTH
+                start = fixture.index(b"lpha")
+                send(view, 2160, start + 3, start + 1)
+                send(frame, 0x0111, 42046)  # IDM_EDIT_TAB2SW
+                (root / "tabs-spaces-edited.bin").write_bytes(contents())
+                (root / "tabs-spaces-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "tabs-spaces-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "tabs-spaces-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                send(view, 2036, tab_width)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42046 cleanup did not restore the base document")
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [
