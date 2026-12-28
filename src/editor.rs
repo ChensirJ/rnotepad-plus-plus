@@ -1036,6 +1036,63 @@ impl EditorState {
         changed
     }
 
+    /// Insert hard breaks in the logical lines touched by a byte range.
+    pub fn split_lines_at_column(&mut self, anchor: usize, caret: usize, columns: usize) -> usize {
+        if columns == 0 {
+            return 0;
+        }
+        let doc = self.active_document();
+        let text = &doc.text;
+        let first = anchor.min(caret).min(text.len());
+        let last = anchor.max(caret).min(text.len());
+        let newline = match doc.newline.as_str() {
+            "CRLF" => "\r\n",
+            "CR" => "\r",
+            _ => "\n",
+        };
+        let mut breaks = Vec::new();
+        let mut line_start = 0;
+        let mut endings = text.match_indices(['\r', '\n']).peekable();
+        while line_start <= last {
+            let (end, ending) = endings.next().unwrap_or((text.len(), ""));
+            if end >= first {
+                let mut start = line_start;
+                while let Some((width_limit, _)) = text[start..end].char_indices().nth(columns) {
+                    let prefix_end = start + width_limit;
+                    let mut split = prefix_end;
+                    let mut next_is_space = matches!(text.as_bytes()[prefix_end], b' ' | b'\t');
+                    for (offset, ch) in text[start..prefix_end].char_indices().rev() {
+                        let is_space = matches!(ch, ' ' | '\t');
+                        if is_space && !next_is_space {
+                            split = start + offset + ch.len_utf8();
+                            break;
+                        }
+                        next_is_space = is_space;
+                    }
+                    breaks.push(split);
+                    start = split;
+                }
+            }
+            if ending.is_empty() {
+                break;
+            }
+            line_start = end + 1;
+            if ending == "\r" && endings.peek() == Some(&(line_start, "\n")) {
+                endings.next();
+                line_start += 1;
+            }
+        }
+        if !breaks.is_empty() {
+            self.save_undo();
+            let doc = self.active_document_mut();
+            for &offset in breaks.iter().rev() {
+                doc.text.insert_str(offset, newline);
+            }
+            doc.dirty = true;
+        }
+        breaks.len()
+    }
+
     /// Join the lines spanned by a byte selection in one undo step.
     pub fn join_selected_lines(&mut self, anchor: usize, caret: usize) -> usize {
         let text = &self.active_document().text;

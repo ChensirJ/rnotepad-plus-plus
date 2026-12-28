@@ -3,6 +3,38 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn split_lines_inserts_document_eol_and_undoes_once() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    let caret = input.find("eep").unwrap();
+    assert_eq!(editor.split_lines_at_column(caret, caret, 4), 1);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\n  \r\nkeep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("split-lines-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("split-lines-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 Split Lines: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn undo_menu_restores_deleted_multibyte_character() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let start = input.find('α').unwrap();

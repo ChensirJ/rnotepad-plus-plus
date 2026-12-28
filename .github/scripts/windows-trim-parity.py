@@ -170,6 +170,7 @@ def main():
                     (42010, "duplicate", (fixture.index(b"lpha"),) * 2),
                     (42010, "duplicate-final", (len(fixture),) * 2),
                     (42013, "join", (fixture.index(b"eta"), fixture.index(b"eep"))),
+                    (42012, "split-lines", (fixture.index(b"eep"),) * 2),
                     (42014, "move-up", trim_selection),
                     (42015, "move-down", (fixture.index(b"lpha"), fixture.index(b"eep"))),
                     (42042, "leading", trim_selection),
@@ -184,7 +185,12 @@ def main():
                     if name == "paste":
                         # Use the real Unicode clipboard populated by the immediately preceding Copy.
                         (root / "paste-clipboard.bin").write_bytes(clipboard_text())
+                    if name == "split-lines":
+                        send(view, 2361, 4)  # SCI_SETEDGECOLUMN: width is five glyphs
+                        send(view, 2363, 1)  # SCI_SETEDGEMODE: EDGE_LINE
                     send(frame, 0x0111, command)  # WM_COMMAND
+                    if name == "split-lines":
+                        send(view, 2363, 0)  # Restore EDGE_NONE
                     if name == "transpose-line":
                         # v8.8.8 binds Ctrl+T directly to SCI_LINETRANSPOSE;
                         # the legacy menu ID has no editor-command handler.
