@@ -1461,6 +1461,41 @@ impl EditorState {
         removed
     }
 
+    pub fn remove_consecutive_duplicate_lines(&mut self, anchor: usize, caret: usize) -> usize {
+        let text = &self.active_document().text;
+        let start = anchor.min(caret).min(text.len());
+        let end = anchor.max(caret).min(text.len());
+        let mut endings = text.match_indices(['\r', '\n']).peekable();
+        let mut previous = None;
+        let mut output = String::with_capacity(text.len());
+        let mut removed = 0;
+        let mut offset = 0;
+        while offset < text.len() {
+            let (line_end, ending) = endings.next().unwrap_or((text.len(), ""));
+            let mut next = line_end + ending.len();
+            if ending == "\r" && endings.peek() == Some(&(next, "\n")) {
+                endings.next();
+                next += 1;
+            }
+            let line = &text[offset..next];
+            let selected = start == end || (offset < end && start < next);
+            if selected && previous == Some(line) {
+                removed += 1;
+            } else {
+                output.push_str(line);
+            }
+            previous = selected.then_some(line);
+            offset = next;
+        }
+        if removed != 0 {
+            self.save_undo();
+            let doc = self.active_document_mut();
+            doc.text = output;
+            doc.dirty = true;
+        }
+        removed
+    }
+
     pub fn remove_duplicate_lines(&mut self) -> usize {
         let text = &self.active_document().text;
         let mut seen = std::collections::HashSet::new();

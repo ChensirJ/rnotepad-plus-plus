@@ -653,6 +653,7 @@ impl eframe::App for RNotepadApp {
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
+                let remove_consecutive = ui.button("Remove Consecutive Duplicate Lines").clicked();
                 let join = ui.button("Join Lines").clicked();
                 let reverse = ui.button("Reverse Line Order").clicked();
                 let split = ui.button("Split Lines (80 columns)").clicked();
@@ -664,6 +665,7 @@ impl eframe::App for RNotepadApp {
                     || trim_both
                     || remove_empty
                     || remove_blank
+                    || remove_consecutive
                     || join
                     || reverse
                     || split
@@ -707,6 +709,8 @@ impl eframe::App for RNotepadApp {
                         self.state.split_lines_at_column(anchor, caret, 80)
                     } else if join {
                         self.state.join_selected_lines(anchor, caret)
+                    } else if remove_consecutive {
+                        self.state.remove_consecutive_duplicate_lines(anchor, caret)
                     } else if remove_blank {
                         self.state
                             .remove_whitespace_only_lines_in_selection(anchor, caret)
@@ -736,6 +740,8 @@ impl eframe::App for RNotepadApp {
                         format!("Inserted {count} line break(s)")
                     } else if join {
                         format!("Joined {count} line break(s)")
+                    } else if remove_consecutive {
+                        format!("Removed {count} consecutive duplicate line(s)")
                     } else if remove_empty || remove_blank {
                         format!("Removed {count} empty line(s)")
                     } else {

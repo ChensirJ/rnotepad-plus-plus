@@ -75,7 +75,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42074 | `OPENINFOLDER` | Unverified |
 | 42075 | `SEARCHONINTERNET` | Unverified |
 | 42076 | `CHANGESEARCHENGINE` | Unverified |
-| 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | Unverified |
+| 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | Windows edit and single-undo comparison wired; result pending |
 | 42078 | `SORTLINES_RANDOMLY` | Unverified |
 | 42079 | `REMOVE_ANY_DUP_LINES` | Unverified |
 | 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | Unverified |
