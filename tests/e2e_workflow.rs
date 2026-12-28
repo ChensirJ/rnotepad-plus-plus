@@ -3,6 +3,24 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn char_panel_and_clipboard_history_keep_stable_entries() {
+    let entries = EditorState::char_panel_entries();
+    assert!(entries.len() > 60_000);
+    assert!(entries.contains(&'α'));
+    assert!(entries.contains(&'セ'));
+    assert!(!entries.contains(&'\n'));
+    let mut history = Vec::new();
+    EditorState::push_clipboard_history(&mut history, "one", 2);
+    EditorState::push_clipboard_history(&mut history, "two", 2);
+    EditorState::push_clipboard_history(&mut history, "one", 2);
+    assert_eq!(history, vec!["one".to_string(), "two".to_string()]);
+    EditorState::push_clipboard_history(&mut history, "three", 2);
+    assert_eq!(history, vec!["three".to_string(), "one".to_string()]);
+    EditorState::push_clipboard_history(&mut history, "", 2);
+    assert_eq!(history, vec!["three".to_string(), "one".to_string()]);
+}
+
+#[test]
 fn autocomplete_uses_current_file_words_and_replaces_prefix_in_one_undo() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "alpha alphabet alpine beta\nalph".into();

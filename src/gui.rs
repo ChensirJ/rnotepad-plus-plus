@@ -1072,6 +1072,11 @@ impl eframe::App for RNotepadApp {
                             let search_internet = ui.button("Search on Internet").clicked();
                             let paste_as_html = ui.button("Paste as HTML").clicked();
                             let paste_as_rtf = ui.button("Paste as RTF").clicked();
+                            let autocomplete = ui.button("Word Completion").clicked();
+                            let autocomplete_file =
+                                ui.button("Word Completion (Current File)").clicked();
+                            let autocomplete_path = ui.button("Path Completion").clicked();
+                            let function_call_tip = ui.button("Function Call Tip").clicked();
                             if trim_leading
                                 || trim_trailing
                                 || trim_both
@@ -1121,6 +1126,10 @@ impl eframe::App for RNotepadApp {
                                 || search_internet
                                 || paste_as_html
                                 || paste_as_rtf
+                                || autocomplete
+                                || autocomplete_file
+                                || autocomplete_path
+                                || function_call_tip
                             {
                                 ui.close_menu();
                                 let id = egui::Id::new(("document-editor", self.state.active));
@@ -1185,6 +1194,52 @@ impl eframe::App for RNotepadApp {
                                 };
                                 let count = if numeric_result.is_some() {
                                     0
+                                } else if autocomplete || autocomplete_file {
+                                    let candidates = self
+                                        .state
+                                        .autocomplete_candidates(caret, autocomplete_file);
+                                    if let Some(candidate) = candidates.first() {
+                                        if let Some(new_caret) =
+                                            self.state.accept_completion(caret, candidate)
+                                        {
+                                            self.set_editor_caret(ctx, new_caret);
+                                            1
+                                        } else {
+                                            0
+                                        }
+                                    } else {
+                                        0
+                                    }
+                                } else if autocomplete_path {
+                                    let directory = self
+                                        .state
+                                        .active_document()
+                                        .path
+                                        .as_deref()
+                                        .and_then(|path| path.parent())
+                                        .map(std::path::Path::to_path_buf)
+                                        .unwrap_or_else(|| std::path::PathBuf::from("."));
+                                    let candidates =
+                                        self.state.path_completion_candidates(caret, &directory);
+                                    if let Some(candidate) = candidates.first() {
+                                        if let Some(new_caret) =
+                                            self.state.accept_completion(caret, candidate)
+                                        {
+                                            self.set_editor_caret(ctx, new_caret);
+                                            1
+                                        } else {
+                                            0
+                                        }
+                                    } else {
+                                        0
+                                    }
+                                } else if function_call_tip {
+                                    if let Some(tip) = self.state.start_call_tip(caret) {
+                                        self.status = format!("Call tip: {tip}");
+                                        1
+                                    } else {
+                                        0
+                                    }
                                 } else if paste_as_html || paste_as_rtf {
                                     let format = if paste_as_html { "html" } else { "rtf" };
                                     // Clipboard HTML/RTF payloads are supplied by the
@@ -1381,6 +1436,18 @@ impl eframe::App for RNotepadApp {
                                     match result {
                                         Ok(count) => format!("Reordered {count} numeric line(s)"),
                                         Err(error) => error.into(),
+                                    }
+                                } else if autocomplete
+                                    || autocomplete_file
+                                    || autocomplete_path
+                                    || function_call_tip
+                                {
+                                    if count == 0 {
+                                        "No completion candidates".into()
+                                    } else if function_call_tip {
+                                        self.status.clone()
+                                    } else {
+                                        "Completed the current word".into()
                                     }
                                 } else if paste_as_html || paste_as_rtf {
                                     if count == 0 {

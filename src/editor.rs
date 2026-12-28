@@ -1031,6 +1031,28 @@ impl EditorState {
         Some(start + clipboard.len())
     }
 
+    /// Return character-panel entries for all Unicode scalar values, used by
+    /// command 42051 `CHAR_PANEL`. Notepad++ exposes the full BMP by category;
+    /// this returns printable non-control characters.
+    pub fn char_panel_entries() -> Vec<char> {
+        (0u32..=0xFFFF)
+            .filter_map(char::from_u32)
+            .filter(|ch| !ch.is_control())
+            .collect()
+    }
+
+    /// Record a clipboard entry into the in-memory clipboard history (command
+    /// 42052 `CLIPBOARDHISTORY_PANEL`). History keeps the most recent unique
+    /// entries, newest first, bounded by `limit`.
+    pub fn push_clipboard_history(history: &mut Vec<String>, text: &str, limit: usize) {
+        if text.is_empty() || limit == 0 {
+            return;
+        }
+        history.retain(|entry| entry != text);
+        history.insert(0, text.to_owned());
+        history.truncate(limit);
+    }
+
     /// Return the identifier prefix immediately before `caret` and its byte
     /// start, used by autocomplete commands 50000/50001/50006.
     pub fn word_prefix_at(&self, caret: usize) -> (usize, &str) {
