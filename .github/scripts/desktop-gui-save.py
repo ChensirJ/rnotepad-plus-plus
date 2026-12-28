@@ -264,7 +264,7 @@ def windows_input(process, log, mode):
 
         user.EnumChildWindows(dialog, collect, 0)
         buttons = [child for child, kind, caption in controls
-                   if kind == "Button" and caption.replace("&", "").strip() == "Print"]
+                   if kind == "Button" and caption.replace("&", "").strip() in ("Print", "OK")]
         if len(buttons) != 1:
             # Windows' modern print surface can expose no child controls through
             # EnumChildWindows; its focused default action is still Print.
