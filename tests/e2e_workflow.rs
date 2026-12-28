@@ -102,6 +102,31 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         assert_eq!(fs::read(path.join("empty-undone.bin")).unwrap(), undone);
         println!("Notepad++ v8.8.8 Remove Empty Lines: edit and single undo bytes match");
     }
+
+    let start = input.find("eta").unwrap();
+    let end = input.find("\tlast").unwrap();
+    assert_eq!(editor.remove_empty_lines_in_selection(end, start), 1);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("empty-selection-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("empty-selection-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 Remove Empty Lines selection: edit and single undo bytes match");
+    }
 }
 
 #[test]

@@ -14,7 +14,7 @@ exercised. The broad coverage checklist below is not a parity verdict.
 | Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | v8.8.8 `doTrim(lineHeader)` removes `^[\t ]+`. Whole-document and cross-line selection fixtures cover mixed EOL, a selection ending at the next line's start, and byte-exact undo. | Text output checked against the source rule; Windows binary and post-edit selection state unverified |
 | Trim Trailing Space | `EditorState::trim_trailing_whitespace` | Existing tests; selection and EOL behavior not compared to baseline. | Implemented, parity unverified |
 | Trim Leading and Trailing Space | `EditorState::trim_both_whitespace_in_selection`, top-panel button | `doTrim(lineBoth)`; Windows CI dispatches command 42043, compares the mixed-EOL selection's edited bytes, then compares the bytes after one undo. | Implemented; Windows binary verification pending |
-| Remove Empty Lines | `EditorState::remove_empty_lines`, top-panel button | Whole document; Windows CI dispatches `removeEmptyLine(false)` via command 42055 and compares edited and single-undo bytes, including a whitespace-only line that must survive. | Implemented for whole document; binary verification and selection mode pending |
+| Remove Empty Lines | `EditorState::remove_empty_lines_in_selection`, top-panel button | Windows CI dispatches command 42055 in whole-document and reverse cross-line selection modes. It compares edited and single-undo bytes, including selected whitespace-only and unselected empty lines that must survive. | Local regression passes; Windows binary verification pending |
 | Remove Empty Lines (Containing Blank Characters) | No dedicated command | `removeEmptyLine(true)` | Pending |
 
 ## Existing coverage

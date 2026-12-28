@@ -1148,29 +1148,46 @@ impl EditorState {
 
     /// Remove zero-length lines throughout the document, preserving whitespace-only lines.
     pub fn remove_empty_lines(&mut self) -> usize {
+        self.remove_empty_lines_in_selection(0, 0)
+    }
+
+    pub fn remove_empty_lines_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
         let text = &self.active_document().text;
+        let start = anchor.min(caret).min(text.len());
+        let end = anchor.max(caret).min(text.len());
+        let whole_document = start == end;
         let mut output = String::with_capacity(text.len());
         let mut lines = text.split_inclusive(['\r', '\n']).peekable();
         let mut removed = 0;
+        let mut offset = 0;
+        let mut last_kept_end = 0;
         while let Some(line) = lines.next() {
             let crlf = line.ends_with('\r') && lines.peek() == Some(&"\n");
-            if line == "\r" || line == "\n" {
+            let line_end = offset + line.len() + usize::from(crlf);
+            if (line == "\r" || line == "\n")
+                && (whole_document || (start <= offset && line_end <= end))
+            {
                 removed += 1;
             } else {
                 output.push_str(line);
                 if crlf {
                     output.push('\n');
                 }
+                last_kept_end = line_end;
             }
             if crlf {
                 lines.next();
             }
+            offset = line_end;
         }
         // A final line ending creates an empty last line, even after removing
         // all physical empty lines above.
-        let end = output.trim_end_matches(['\r', '\n']).len();
-        if end != output.len() {
-            output.truncate(end);
+        let trimmed_end = output.trim_end_matches(['\r', '\n']).len();
+        let trailing_bytes = output.len() - trimmed_end;
+        if trailing_bytes != 0
+            && (whole_document || (end == text.len() && start <= last_kept_end - trailing_bytes))
+        {
+            output.truncate(trimmed_end);
             removed += 1;
         }
         if removed != 0 {

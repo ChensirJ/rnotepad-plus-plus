@@ -92,10 +92,14 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
-                for command, name in [(42042, "leading"), (42043, "both"), (42055, "empty")]:
-                    anchor, caret = (0, 0) if name == "empty" else (
-                        fixture.index(b"eta"), fixture.index(b"lpha")
-                    )
+                trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
+                empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
+                for command, name, (anchor, caret) in [
+                    (42042, "leading", trim_selection),
+                    (42043, "both", trim_selection),
+                    (42055, "empty", (0, 0)),
+                    (42055, "empty-selection", empty_selection),
+                ]:
                     send(view, 2160, anchor, caret)  # SCI_SETSEL
                     send(frame, 0x0111, command)  # WM_COMMAND
                     (root / f"{name}-edited.bin").write_bytes(contents())

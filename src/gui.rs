@@ -647,7 +647,8 @@ impl eframe::App for RNotepadApp {
                 }
                 let trim_leading = ui.button("Trim Leading Space").clicked();
                 let trim_both = ui.button("Trim Both Edges").clicked();
-                if trim_leading || trim_both {
+                let remove_empty = ui.button("Remove Empty Lines").clicked();
+                if trim_leading || trim_both || remove_empty {
                     let id = egui::Id::new(("document-editor", self.state.active));
                     let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
                         .and_then(|state| state.cursor.char_range())
@@ -664,23 +665,25 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let count = if trim_both {
+                    let count = if remove_empty {
+                        self.state.remove_empty_lines_in_selection(anchor, caret)
+                    } else if trim_both {
                         self.state.trim_both_whitespace_in_selection(anchor, caret)
                     } else {
                         self.state
                             .trim_leading_whitespace_in_selection(anchor, caret)
                     };
-                    self.status = format!("Trimmed whitespace on {count} line(s)");
+                    self.status = if remove_empty {
+                        format!("Removed {count} empty line(s)")
+                    } else {
+                        format!("Trimmed whitespace on {count} line(s)")
+                    };
                 }
                 if ui.button("Settings").clicked() {
                     self.show_settings = !self.show_settings;
                 }
                 if ui.button("Plugins").clicked() {
                     self.show_plugins = !self.show_plugins;
-                }
-                if ui.button("Remove Empty Lines (Document)").clicked() {
-                    let count = self.state.remove_empty_lines();
-                    self.status = format!("Removed {count} empty line(s)");
                 }
                 ui.label("Cursors:");
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
