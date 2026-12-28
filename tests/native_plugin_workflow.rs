@@ -158,6 +158,10 @@ fn released_converter_plugin_dual_host() {
     // so its undo stack has more steps; the bridge coalesces one command into
     // one replacement. Both hosts must restore the fixture on undo.
     editor.undo();
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        expected_hex.as_slice()
+    );
     editor.undo();
     assert_eq!(editor.active_document().text, input);
     println!("Released NppConverter 4.7 x64: both hosts loaded and ran ASCII -> HEX and HEX -> ASCII; bytes match");
