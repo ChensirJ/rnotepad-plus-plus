@@ -262,7 +262,7 @@ def main():
             profile.parent.mkdir(parents=True, exist_ok=True)
             with profile.open("x", encoding="ascii") as config:
                 resources.callback(profile.unlink)
-                config.write("[ENCODE]\nREPLACE_IN_SAME_FILE=1\n")
+                config.write("[ENCODE]\nREPLACE_IN_SAME_FILE=1\n[DECODE]\nREPLACE_IN_SAME_FILE=1\n")
         if args.gui_notifications:
             bridge_trace = root / "gui-notifications.txt"
             subprocess.run([

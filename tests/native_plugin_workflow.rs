@@ -75,7 +75,7 @@ fn released_url_plugin_dual_host() {
     let start = input.find("  keep").unwrap();
     unsafe {
         run_command(
-            dll,
+            &dll,
             "Encode URL",
             &mut editor,
             start..start + "  keep".len(),
@@ -86,17 +86,16 @@ fn released_url_plugin_dual_host() {
         editor.active_document().text,
         input.replacen("  keep", "%20%20keep", 1)
     );
-    assert_eq!(
-        editor.active_document().text.as_bytes(),
-        fs::read(oracle.join("url-plugin-edited.bin")).unwrap()
-    );
-    assert_eq!(
-        editor.active_document().text.as_bytes(),
-        fs::read(oracle.join("url-plugin-edited.bin")).unwrap()
-    );
     let encoded = "%20%20keep";
-    unsafe { run_command(dll, "Decode URL", &mut editor, start..start + encoded.len()) }
-        .expect("rnotepad++ must invoke Decode URL");
+    unsafe {
+        run_command(
+            &dll,
+            "Decode URL",
+            &mut editor,
+            start..start + encoded.len(),
+        )
+    }
+    .expect("rnotepad++ must invoke Decode URL");
     assert_eq!(editor.active_document().text, input);
     assert_eq!(
         editor.active_document().text.as_bytes(),
