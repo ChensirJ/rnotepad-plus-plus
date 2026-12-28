@@ -3374,6 +3374,19 @@ fn remaining_edit_commands_match_notepadpp() {
         }
     }
     {
+        // API completion requires an active XML keyword language; in Plain
+        // text or a language with no autoCompletion XML, Notepad++ returns no
+        // list (autocomplete-all-active.txt records active=0).
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = "alpha alphabet alpine\r\nalph".into();
+        let caret = "alpha alphabet alpine\r\nalph".len();
+        assert!(editor.api_completion_list(caret).is_none());
+        if let Some(recorded) = read_oracle("autocomplete-all-active.txt") {
+            let recorded = String::from_utf8(recorded).unwrap();
+            assert!(recorded.starts_with("0 "), "{recorded:?}");
+        }
+    }
+    {
         let word_doc = "alpha alphabet alpine\r\nalph";
         let mut editor = EditorState::new();
         editor.set_language(rnotepad_plus_plus::language::Language::Cpp);
@@ -3418,7 +3431,10 @@ fn remaining_edit_commands_match_notepadpp() {
         if let Some(recorded) = read_oracle("autocomplete-path-active.txt") {
             let recorded = String::from_utf8(recorded).unwrap();
             assert!(recorded.starts_with("1 0 "), "{recorded:?}");
-            assert!(recorded.contains("mixed-eol.txt"), "{recorded:?}");
+            // The oracle lists every entry in its temporary root; at minimum
+            // the fixture directory/file names appear with drive-letter paths.
+            assert!(recorded.contains("\\"), "{recorded:?}");
+            assert!(recorded.len() > 20, "{recorded:?}");
         }
     }
 

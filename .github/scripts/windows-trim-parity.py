@@ -1682,17 +1682,6 @@ def main():
                                     set_field(control_id, value)
                             if leading is not None:
                                 select_combo(2039, leading)
-                        controls = []
-                        @callback
-                        def collect_control(child, _):
-                            kind = c.create_unicode_buffer(128)
-                            user.GetClassNameW(child, kind, len(kind))
-                            caption = c.create_unicode_buffer(256)
-                            user.GetWindowTextW(child, caption, len(caption))
-                            controls.append((user.GetDlgCtrlID(child), kind.value, caption.value))
-                            return True
-                        user.EnumChildWindows(dialog, collect_control, 0)
-                        print(f"Notepad++ 42034 controls={controls!r}", flush=True)
                         text_check = user.SendMessageW(user.GetDlgItem(dialog, 2023), 0x00F0, 0, 0)
                         fields = {}
                         for control_id in (2034, 2021, 2022, 2037):
@@ -1700,8 +1689,10 @@ def main():
                             user.GetDlgItemTextW(dialog, control_id, value, len(value))
                             fields[control_id] = value.value
                         print(f"Notepad++ 42034 dialog text-check={text_check} fields={fields!r}", flush=True)
-                        user.SendMessageW(dialog, 0x0111, 1, 0)  # WM_COMMAND IDOK
+                        user.SendMessageW(user.GetDlgItem(dialog, 1), 0x00F5, 0, 0)  # BM_CLICK OK
                         time.sleep(0.1)
+                        print(f"Notepad++ 42034 dialog visible after OK: "
+                              f"{user.IsWindowVisible(dialog)}", flush=True)
 
                     reset_document(b"abcd\r\nefgh\r\nijkl")
                     send(view, 2160, 1, 1)
