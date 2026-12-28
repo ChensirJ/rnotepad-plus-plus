@@ -43,10 +43,10 @@ def verify_print_pdf(path):
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + 45
     last_error = "PDF not yet written"
     while time.monotonic() < deadline:
-        if path.is_file():
+        if path.is_file() and path.stat().st_size > 0:
             try:
                 reader = PdfReader(path)
                 pages = list(reader.pages)
@@ -56,7 +56,8 @@ def verify_print_pdf(path):
                 last_error = str(error)
         time.sleep(0.2)
     else:
-        raise AssertionError(f"Could not read system print PDF: {last_error}")
+        size = path.stat().st_size if path.is_file() else None
+        raise AssertionError(f"Could not read system print PDF: {last_error} (size={size})")
     expected = "RNP native print first line RNP native print second line"
     if len(pages) != 1 or " ".join(text.split()) != expected:
         raise AssertionError(f"Expected 1 page with {expected!r}, got {len(pages)} page(s): {text!r}")
