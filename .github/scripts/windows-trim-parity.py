@@ -271,6 +271,18 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42058 cleanup did not restore the base document")
+                send(view, 2160, fixture.index(b"lpha") + 1, fixture.index(b"keep") + 1)
+                send(frame, 0x0111, 42044)  # IDM_EDIT_EOL2WS
+                (root / "eol-spaces-edited.bin").write_bytes(contents())
+                (root / "eol-spaces-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)  # SCI_UNDO
+                (root / "eol-spaces-undone.bin").write_bytes(contents())
+                send(view, 2011)  # SCI_REDO
+                (root / "eol-spaces-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42044 cleanup did not restore the base document")
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [

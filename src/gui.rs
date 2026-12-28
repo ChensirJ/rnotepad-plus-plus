@@ -695,6 +695,7 @@ impl eframe::App for RNotepadApp {
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
                 let remove_consecutive = ui.button("Remove Consecutive Duplicate Lines").clicked();
                 let join = ui.button("Join Lines").clicked();
+                let eol_to_spaces = ui.button("EOL to Spaces").clicked();
                 let reverse = ui.button("Reverse Line Order").clicked();
                 let sort_ignore_case = ui.button("Sort Ascending (Ignore Case)").clicked();
                 let sort_integer = ui.button("Sort Integers Ascending").clicked();
@@ -717,6 +718,7 @@ impl eframe::App for RNotepadApp {
                     || remove_blank
                     || remove_consecutive
                     || join
+                    || eol_to_spaces
                     || reverse
                     || sort_ignore_case
                     || sort_integer
@@ -801,6 +803,23 @@ impl eframe::App for RNotepadApp {
                             },
                             sort_descending_ignore_case,
                         )
+                    } else if eol_to_spaces {
+                        if let Some((anchor, caret)) =
+                            self.state.replace_eol_with_spaces(anchor, caret)
+                        {
+                            let text = &self.state.active_document().text;
+                            let cursor =
+                                |offset| egui::text::CCursor::new(text[..offset].chars().count());
+                            let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+                            state
+                                .cursor
+                                .set_char_range(Some(egui::text::CCursorRange::two(
+                                    cursor(anchor),
+                                    cursor(caret),
+                                )));
+                            state.store(ctx, id);
+                        }
+                        0
                     } else if reverse {
                         self.state.reverse_line_order(anchor, caret)
                     } else if split {
@@ -841,6 +860,8 @@ impl eframe::App for RNotepadApp {
                         format!("Transposed {count} line pair(s)")
                     } else if sort_ignore_case || sort_descending_ignore_case {
                         format!("Sorted {count} line(s) ignoring case")
+                    } else if eol_to_spaces {
+                        "Converted line endings to spaces".into()
                     } else if reverse {
                         format!("Reversed {count} line-order item(s)")
                     } else if split {

@@ -42,7 +42,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42039 | `PASTE_AS_RTF` | Unverified |
 | 42042 | `TRIMLINEHEAD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42043 | `TRIM_BOTH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42044 | `EOL2WS` | Unverified |
+| 42044 | `EOL2WS` | Windows buffer, reverse selection, undo and redo comparison wired; result pending |
 | 42045 | `TRIMALL` | Unverified |
 | 42046 | `TAB2SW` | Unverified |
 | 42047 | `STREAM_UNCOMMENT` | Unverified |

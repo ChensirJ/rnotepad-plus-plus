@@ -1093,11 +1093,37 @@ impl EditorState {
         breaks.len()
     }
 
+    /// Replace line endings in a stream selection, or in the entire document if empty.
+    pub fn replace_eol_with_spaces(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Option<(usize, usize)> {
+        let text = &self.active_document().text;
+        let (start, end) = (anchor.min(caret), anchor.max(caret));
+        text.get(start..end)?;
+        let (start, end) = if anchor == caret {
+            (0, text.len())
+        } else {
+            (start, end)
+        };
+        let mut selection = [anchor, caret];
+        self.join_line_endings(start, end, &mut selection);
+        Some((selection[0], selection[1]))
+    }
+
     /// Join the lines spanned by a byte selection in one undo step.
     pub fn join_selected_lines(&mut self, anchor: usize, caret: usize) -> usize {
+        let len = self.active_document().text.len();
+        self.join_line_endings(
+            anchor.min(caret).min(len),
+            anchor.max(caret).min(len),
+            &mut [],
+        )
+    }
+
+    fn join_line_endings(&mut self, start: usize, end: usize, positions: &mut [usize]) -> usize {
         let text = &self.active_document().text;
-        let start = anchor.min(caret).min(text.len());
-        let end = anchor.max(caret).min(text.len());
         let mut output = String::with_capacity(text.len());
         let mut copied = 0;
         let mut joined = 0;
@@ -1115,8 +1141,18 @@ impl EditorState {
                 continue;
             }
             output.push_str(&text[copied..offset]);
+            let replacement_start = output.len();
             if !output.ends_with(' ') {
                 output.push(' ');
+            }
+            let deleted = next_line - offset;
+            let inserted = output.len() - replacement_start;
+            for position in positions.iter_mut() {
+                if *position >= replacement_start + deleted {
+                    *position = *position - deleted + inserted;
+                } else if *position > replacement_start {
+                    *position = replacement_start;
+                }
             }
             copied = next_line;
             joined += 1;

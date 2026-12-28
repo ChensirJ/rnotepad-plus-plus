@@ -3,6 +3,46 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn eol_to_spaces_compares_reverse_selection_buffer_undo_and_redo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let expected = input.replacen("keep\r\n", "keep ", 1);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let anchor = input.find("lpha").unwrap() + 1;
+    let caret = input.find("keep").unwrap() + 1;
+    let selection = editor.replace_eol_with_spaces(anchor, caret).unwrap();
+    assert_eq!(selection, (anchor - 1, caret));
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read_to_string(path.join("eol-spaces-selection.txt")).unwrap(),
+            format!("{} {}\n", selection.0, selection.1)
+        );
+    }
+    for (stage, bytes) in [
+        ("edited", expected.as_str()),
+        ("undone", input),
+        ("redone", expected.as_str()),
+    ] {
+        match stage {
+            "undone" => editor.undo(),
+            "redone" => editor.redo(),
+            _ => {}
+        }
+        assert_eq!(editor.active_document().text, bytes);
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("eol-spaces-{stage}.bin"))).unwrap(),
+                bytes.as_bytes()
+            );
+        }
+    }
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 42044: buffer, reverse selection, undo and redo bytes match");
+    }
+}
+
+#[test]
 fn blank_line_below_compares_buffer_caret_undo_and_redo() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let expected = input.replacen("keep\r\n", "keep\r\n\r\n", 1);
