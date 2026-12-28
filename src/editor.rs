@@ -864,6 +864,49 @@ impl EditorState {
         })
     }
 
+    pub fn remove_c_stream_comment(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Option<(usize, usize)> {
+        let text = &self.active_document().text;
+        let (lower, upper) = (anchor.min(caret), anchor.max(caret));
+        text.get(lower..upper)?;
+        let mut ranges = Vec::new();
+        let mut search = 0;
+        while let Some(open) = text[search..].find("/*") {
+            let open = search + open;
+            let body_start = open + 2;
+            let Some(close) = text[body_start..].find("*/") else {
+                break;
+            };
+            let close = body_start + close;
+            search = close + 2;
+            if open >= upper && lower != upper {
+                break;
+            }
+            if lower >= search || upper < open {
+                continue;
+            }
+            let trim_start = body_start + usize::from(text[body_start..close].starts_with(' '));
+            let trim_end = close - usize::from(text[trim_start..close].ends_with(' '));
+            ranges.extend([(open, trim_start), (trim_end, search)]);
+        }
+        if ranges.is_empty() {
+            return None;
+        }
+        let adjust = |position: usize| {
+            position
+                - ranges
+                    .iter()
+                    .map(|&(start, end)| position.min(end).saturating_sub(start))
+                    .sum::<usize>()
+        };
+        let result = (adjust(anchor), adjust(caret));
+        self.replace_selections(&mut ranges, "");
+        Some(result)
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;

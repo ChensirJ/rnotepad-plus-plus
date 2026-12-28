@@ -73,6 +73,11 @@ static void seedSentenceCase() {
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
 }
 
+static void seedStreamUncomment() {
+    const char text[] = "/* \xCE\xB1" "lpha */";
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
+}
+
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
         {L"Wrap parity selection", wrapSelection},
@@ -85,6 +90,7 @@ FuncItem *getFuncsArray(int *count) {
         {L"Seed parity comma decimal sort", seedDecimalCommaSort},
         {L"Seed parity proper case", seedProperCase},
         {L"Seed parity sentence case", seedSentenceCase},
+        {L"Seed parity stream uncomment", seedStreamUncomment},
     };
     *count = sizeof(commands) / sizeof(commands[0]);
     return commands;

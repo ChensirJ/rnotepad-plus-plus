@@ -693,6 +693,7 @@ impl eframe::App for RNotepadApp {
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let trim_all = ui.button("Trim All").clicked();
                 let stream_comment = ui.button("Stream Comment (/* */)").clicked();
+                let stream_uncomment = ui.button("Remove Stream Comment (/* */)").clicked();
                 let proper_case = ui.button("Proper Case (Force)").clicked();
                 let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
                 let sentence_case_force = ui.button("Sentence Case (Force)").clicked();
@@ -729,6 +730,7 @@ impl eframe::App for RNotepadApp {
                     || trim_both
                     || trim_all
                     || stream_comment
+                    || stream_uncomment
                     || proper_case
                     || proper_case_blend
                     || sentence_case_force
@@ -853,6 +855,7 @@ impl eframe::App for RNotepadApp {
                             sort_descending_ignore_case,
                         )
                     } else if stream_comment
+                        || stream_uncomment
                         || proper_case
                         || proper_case_blend
                         || sentence_case_force
@@ -863,7 +866,9 @@ impl eframe::App for RNotepadApp {
                         || spaces_to_tabs
                         || leading_spaces_to_tabs
                     {
-                        let selection = if stream_comment {
+                        let selection = if stream_uncomment {
+                            self.state.remove_c_stream_comment(anchor, caret)
+                        } else if stream_comment {
                             self.state.insert_c_stream_comment(anchor, caret)
                         } else if sentence_case_blend {
                             self.state.sentence_case_blend(anchor, caret)
@@ -942,6 +947,8 @@ impl eframe::App for RNotepadApp {
                         "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
+                    } else if stream_uncomment {
+                        "Removed C-style stream comment delimiters".into()
                     } else if stream_comment {
                         "Inserted a C-style stream comment".into()
                     } else if sentence_case_force || sentence_case_blend {

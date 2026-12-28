@@ -336,9 +336,33 @@ def main():
                 send(view, 2011)
                 (root / "stream-comment-redone.bin").write_bytes(contents())
                 send(view, 2176)
-                send(frame, 0x0111, 46016)  # IDM_LANG_TEXT
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42023 cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity stream uncomment")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the stream uncomment fixture command")
+                start = fixture.index(b"  keep")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, seed)
+                seeded = contents()
+                (root / "stream-uncomment-input.bin").write_bytes(seeded)
+                send(view, 2160, start + len("/* αlpha".encode()), start + 3)
+                send(frame, 0x0111, 42047)  # IDM_EDIT_STREAM_UNCOMMENT
+                edited = contents()
+                if edited == seeded:
+                    raise AssertionError("Notepad++ 42047 did not change the buffer")
+                (root / "stream-uncomment-edited.bin").write_bytes(edited)
+                (root / "stream-uncomment-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "stream-uncomment-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "stream-uncomment-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                send(view, 2176)
+                send(frame, 0x0111, 46016)  # IDM_LANG_TEXT
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42047 cleanup did not restore the base document")
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [
