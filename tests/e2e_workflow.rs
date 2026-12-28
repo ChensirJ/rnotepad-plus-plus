@@ -1164,6 +1164,44 @@ fn remove_any_duplicate_lines_removes_nonadjacent_unicode_duplicate_and_undoes()
 }
 
 #[test]
+fn select_all_occurrences_matches_case_sensitive_notepadpp_ranges() {
+    let input = "\r\n  keep\r\n\tαlpha \t\r\n\tΑLPHA \t\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let word = "αlpha";
+    let first = input.find(word).unwrap();
+    let last = input.rfind(word).unwrap();
+    let mut cursors = CursorSet {
+        positions: vec![(first, first + word.len())],
+    };
+    assert_eq!(
+        cursors.select_all_occurrences(&editor.active_document().text),
+        2
+    );
+    assert_eq!(
+        cursors.ranges(),
+        &[(first, first + word.len()), (last, last + word.len())]
+    );
+    assert_eq!(editor.active_document().text, input);
+    assert!(!editor.active_document().dirty);
+    if let Some(root) = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(root.join("multiselect-match-case-buffer.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("multiselect-match-case-ranges.txt")).unwrap(),
+            format!(
+                "{first} {}\n{last} {}\n",
+                first + word.len(),
+                last + word.len()
+            )
+        );
+        println!("Notepad++ v8.8.8 42091: both case-sensitive selection byte ranges and unchanged buffer match");
+    }
+}
+
+#[test]
 fn remove_consecutive_duplicates_compares_line_endings_and_undoes_once() {
     let input = "\r\n  keep\r\n\tαlpha \t\r\n\tαlpha \t\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

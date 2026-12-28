@@ -677,6 +677,28 @@ def main():
                     send(frame, 0x0111, 42010)  # Seed adjacent Unicode lines via Duplicate Current Line.
                 seeded = contents()
                 (root / "consecutive-duplicates-input.bin").write_bytes(seeded)
+                word = "αlpha".encode()
+                first = seeded.index(word)
+                second = seeded.index(word, first + len(word))
+                send(view, 2160, second, second + len(word))
+                send(frame, 0x0111, 42016)  # Create a mixed-case distractor.
+                multi_input = contents()
+                send(view, 2160, first, first + len(word))
+                multiple_selection = send(view, 2564)  # SCI_GETMULTIPLESELECTION
+                send(view, 2563, 1)  # SCI_SETMULTIPLESELECTION
+                send(frame, 0x0111, 42091)  # IDM_EDIT_MULTISELECTALLMATCHCASE
+                ranges = sorted((send(view, 2579, i), send(view, 2577, i))
+                                for i in range(send(view, 2570)))
+                (root / "multiselect-match-case-buffer.bin").write_bytes(contents())
+                (root / "multiselect-match-case-ranges.txt").write_bytes(
+                    "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
+                if contents() != multi_input:
+                    raise AssertionError("Notepad++ 42091 changed the buffer")
+                send(view, 2160, 0, 0)  # Drop the additional selections.
+                send(view, 2563, multiple_selection)
+                send(view, 2176)
+                if contents() != seeded:
+                    raise AssertionError("Notepad++ 42091 changed the undo history")
                 send(view, 2160, 0, 0)
                 send(frame, 0x0111, 42077)
                 (root / "consecutive-duplicates-edited.bin").write_bytes(contents())
