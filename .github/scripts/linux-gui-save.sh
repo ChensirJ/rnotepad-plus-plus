@@ -144,18 +144,28 @@ if [[ "$mode" == open-tabs ]]; then
         printf 'Linux GUI (open-tabs): %s.txt chooser PID %s, window %s, title: %s\n' \
             "$name" "$chooser" "$dialog" "$(xdotool getwindowname "$dialog")"
         timeout 5s xdotool windowfocus --sync "$dialog"
-        # GTK can prefill the location entry from the previous folder or selection.
-        # Wait after opening it, then replace any prefilled text before submitting.
-        xdotool key --clearmodifiers --delay 250 ctrl+l ctrl+a
-        xdotool type --clearmodifiers --delay 15 "$test_dir/$name.txt"
-        sleep 0.25
+        # Paste the complete location in one input event so GTK cannot complete
+        # individual path components while the driver is still typing them.
+        printf '%s' "$test_dir/$name.txt" | xclip -selection clipboard -in
+        xdotool key --clearmodifiers ctrl+l
+        sleep 0.35
+        xdotool key --clearmodifiers --delay 150 ctrl+a ctrl+v
+        sleep 0.35
         xdotool key --clearmodifiers Return
         for ((attempt = 0; attempt < 50; attempt++)); do
-            kill -0 "$chooser" 2>/dev/null || break
+            if ! xdotool search --onlyvisible --pid "$chooser" >/dev/null 2>&1; then
+                break
+            fi
+            # GTK may consume the first Return to accept a location completion.
+            if (( attempt == 10 )) && [[ "$(xdotool getwindowfocus)" == "$dialog" ]]; then
+                printf 'Linux GUI (open-tabs): %s.txt chooser still focused; confirming location again\n' "$name"
+                xdotool key --clearmodifiers Return
+            fi
             sleep 0.1
         done
-        if kill -0 "$chooser" 2>/dev/null; then
-            echo "Linux GUI (open-tabs): chooser did not accept the path for $name.txt" >&2
+        if (( attempt == 50 )); then
+            echo "Linux GUI (open-tabs): chooser still visible after submitting $name.txt; focus $(xdotool getwindowfocus)" >&2
+            xdotool search --onlyvisible --pid "$chooser" getwindowname %@ >&2 || true
             exit 124
         fi
         expect_event "RNP_GUI_ACTIVE $name.txt" "$first_line"
