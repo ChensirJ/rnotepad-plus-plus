@@ -1653,14 +1653,15 @@ def main():
                             # reads the text-radio check state directly.
                             user.SendMessageW(dialog, 0x0111, control_id, control)
                         def set_field(control_id, value):
-                            # SetDlgItemTextW lets Windows marshal the pointer for
-                            # the system WM_SETTEXT message; a remote address is
-                            # invalid for system-message pointer marshaling.
                             control = user.GetDlgItem(dialog, control_id)
-                            user.SetDlgItemTextW(dialog, control_id, value)
-                            # EN_CHANGE = 0x0300.
-                            user.SendMessageW(dialog, 0x0111,
-                                              (0x0300 << 16) | control_id, control)
+                            if not control:
+                                raise RuntimeError(f"Column Editor field {control_id} missing")
+                            # Type through WM_CHAR so the edit control updates
+                            # normally and emits EN_CHANGE to the dialog.
+                            user.SendMessageW(control, 0x00B1, 0, -1)  # EM_SETSEL(0,-1)
+                            user.SendMessageW(control, 0x0303, 0, 0)  # WM_CLEAR
+                            for ch in value:
+                                user.SendMessageW(control, 0x0102, ord(ch), 1)  # WM_CHAR
                         def select_combo(control_id, index):
                             combo = user.GetDlgItem(dialog, control_id)
                             user.SendMessageW(combo, 0x014E, index, 0)  # CB_SETCURSEL
