@@ -19,10 +19,10 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42011 | `TRANSPOSE_LINE` | Unverified |
 | 42012 | `SPLIT_LINES` | Unverified |
 | 42013 | `JOIN_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42014 | `LINE_UP` | Unverified |
+| 42014 | `LINE_UP` | Windows comparison wired; result pending |
 | 42015 | `LINE_DOWN` | Unverified |
 | 42016 | `UPPERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42017 | `LOWERCASE` | Windows comparison wired; result pending |
+| 42017 | `LOWERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42020 | `BEGINENDSELECT` | Unverified |
 | 42022 | `BLOCK_COMMENT` | Unverified |
 | 42023 | `STREAM_COMMENT` | Unverified |
@@ -69,7 +69,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42068 | `PROPERCASE_BLEND` | Unverified |
 | 42069 | `SENTENCECASE_FORCE` | Unverified |
 | 42070 | `SENTENCECASE_BLEND` | Unverified |
-| 42071 | `INVERTCASE` | Windows comparison wired; result pending |
+| 42071 | `INVERTCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42072 | `RANDOMCASE` | Unverified |
 | 42073 | `OPENASFILE` | Unverified |
 | 42074 | `OPENINFOLDER` | Unverified |

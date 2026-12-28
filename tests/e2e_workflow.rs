@@ -3,6 +3,17 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn move_unterminated_final_line_up_uses_document_eol() {
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "first\nlast".into();
+    editor.active_document_mut().newline = "CRLF".into();
+    assert_eq!(editor.move_lines(&mut CursorSet::primary(8), -1), 1);
+    assert_eq!(editor.active_document().text, "last\r\nfirst");
+    editor.undo();
+    assert_eq!(editor.active_document().text, "first\nlast");
+}
+
+#[test]
 fn remove_empty_lines_removes_terminal_empty_line_but_keeps_spaces() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "a\r\n\n \t\r\n\r\n".into();
@@ -27,6 +38,28 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
     editor.active_document_mut().newline = "CRLF".into();
+    let mut moved = CursorSet {
+        positions: vec![(input.find("eta").unwrap(), start)],
+    };
+    assert_eq!(editor.move_lines(&mut moved, -1), 1);
+    let moved_bytes = editor.active_document().text.as_bytes();
+    assert_eq!(
+        moved_bytes,
+        "\r\n\tαlpha \t\n  beta  \r\n  keep\r\n\r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("move-up-edited.bin")).unwrap(),
+            moved_bytes
+        );
+    }
+    editor.undo();
+    let restored = editor.active_document().text.as_bytes();
+    assert_eq!(restored, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("move-up-undone.bin")).unwrap(), restored);
+        println!("Notepad++ v8.8.8 Move Line Up: edit and single undo bytes match");
+    }
     let mut deletion = CursorSet {
         positions: vec![(input.find("beta").unwrap() + 2, input.find("eep").unwrap())],
     };
