@@ -87,7 +87,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42086 | `INSERT_DATETIME_CUSTOMIZED` | Implemented; official-binary comparison pending |
 | 42087 | `COPY_ALL_NAMES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42088 | `COPY_ALL_PATHS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42089 | `BEGINENDSELECT_COLUMNMODE` | Implemented; official-binary comparison pending |
+| 42089 | `BEGINENDSELECT_COLUMNMODE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42090 | `MULTISELECTALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42091 | `MULTISELECTALLMATCHCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42092 | `MULTISELECTALLWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -98,8 +98,8 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42097 | `MULTISELECTNEXTMATCHCASEWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42098 | `MULTISELECTUNDO` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42099 | `MULTISELECTSSKIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42100 | `SORTLINES_LOCALE_ASCENDING` | Implemented; official-binary comparison pending |
-| 42101 | `SORTLINES_LOCALE_DESCENDING` | Implemented; official-binary comparison pending |
+| 42100 | `SORTLINES_LOCALE_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42101 | `SORTLINES_LOCALE_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42102 | `SETREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42103 | `CLEARREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 50000 | `AUTOCOMPLETE` | Implemented; official-binary comparison pending |
