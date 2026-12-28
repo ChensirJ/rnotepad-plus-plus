@@ -337,6 +337,30 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42022 cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity line comment")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the line comment fixture command")
+                start = fixture.index(b"  keep")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, seed)
+                seeded = contents()
+                (root / "line-comment-add-input.bin").write_bytes(seeded)
+                send(view, 2160, seeded.index(b"lpha") + 1, seeded.index(b"keep") + 1)
+                send(frame, 0x0111, 42035)  # IDM_EDIT_BLOCK_COMMENT_SET
+                edited = contents()
+                if edited == seeded:
+                    raise AssertionError("Notepad++ 42035 did not change the buffer")
+                (root / "line-comment-add-edited.bin").write_bytes(edited)
+                (root / "line-comment-add-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "line-comment-add-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "line-comment-add-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42035 cleanup did not restore the base document")
                 start = fixture.index("αlpha".encode())
                 send(view, 2160, start + len("αlpha".encode()), start)
                 send(frame, 0x0111, 42023)  # IDM_EDIT_STREAM_COMMENT

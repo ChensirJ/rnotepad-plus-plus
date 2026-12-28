@@ -913,6 +913,19 @@ impl EditorState {
         anchor: usize,
         caret: usize,
     ) -> Option<(usize, usize)> {
+        self.edit_c_line_comments(anchor, caret, false)
+    }
+
+    pub fn add_c_line_comments(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        self.edit_c_line_comments(anchor, caret, true)
+    }
+
+    fn edit_c_line_comments(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        force: bool,
+    ) -> Option<(usize, usize)> {
         let text = &self.active_document().text;
         let (lower, upper) = (anchor.min(caret), anchor.max(caret));
         text.get(lower..upper)?;
@@ -934,7 +947,7 @@ impl EditorState {
             } else {
                 let indent = body.len() - content.len();
                 output.push_str(&body[..indent]);
-                if let Some(rest) = content.strip_prefix("//") {
+                if let Some(rest) = content.strip_prefix("//").filter(|_| !force) {
                     let rest = rest.strip_prefix(' ').unwrap_or(rest);
                     changes.push((cursor + indent, content.len() - rest.len(), 0));
                     output.push_str(rest);

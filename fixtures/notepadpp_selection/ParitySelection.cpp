@@ -78,6 +78,11 @@ static void seedStreamUncomment() {
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
 }
 
+static void seedLineComment() {
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0,
+                 reinterpret_cast<LPARAM>("  // keep"));
+}
+
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
         {L"Wrap parity selection", wrapSelection},
@@ -91,6 +96,7 @@ FuncItem *getFuncsArray(int *count) {
         {L"Seed parity proper case", seedProperCase},
         {L"Seed parity sentence case", seedSentenceCase},
         {L"Seed parity stream uncomment", seedStreamUncomment},
+        {L"Seed parity line comment", seedLineComment},
     };
     *count = sizeof(commands) / sizeof(commands[0]);
     return commands;
