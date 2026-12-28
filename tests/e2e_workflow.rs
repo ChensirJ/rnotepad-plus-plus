@@ -3,6 +3,40 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn paste_unicode_clipboard_replaces_selection_and_undoes_once() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    let clipboard = oracle.as_ref().map_or_else(
+        || "αlp".to_owned(),
+        |path| fs::read_to_string(path.join("paste-clipboard.bin")).unwrap(),
+    );
+    assert_eq!(clipboard, "αlp");
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let start = input.find("beta").unwrap();
+    assert_eq!(
+        editor.paste_selection(start + 4, start, &clipboard),
+        Some(start + clipboard.len())
+    );
+    let edited = editor.active_document().text.clone();
+    assert_eq!(
+        edited,
+        "\r\n  keep\r\n\tαlpha \t\n  αlp  \r\n\r\n \t\n\tlast"
+    );
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("paste-edited.bin")).unwrap(),
+            edited.as_bytes()
+        );
+        assert_eq!(fs::read(path.join("paste-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Paste: Unicode clipboard, edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn copy_unicode_selection_preserves_buffer_and_dirty_state() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let start = input.find("αlpha").unwrap();

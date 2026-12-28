@@ -1110,6 +1110,55 @@ impl eframe::App for RNotepadApp {
                 result.join("\n")
             };
             let editor_id = egui::Id::new(("document-editor", self.state.active));
+            let editable = self.config.keymap != "vim" || self.vim_insert;
+            if editable
+                && folded.is_empty()
+                && ctx.memory(|memory| memory.has_focus(editor_id))
+                && ctx.input(|input| {
+                    input
+                        .events
+                        .iter()
+                        .any(|event| matches!(event, egui::Event::Paste(_)))
+                })
+            {
+                if let Some(mut state) = egui::TextEdit::load_state(ctx, editor_id) {
+                    if let Some(range) = state.cursor.char_range() {
+                        let mut pastes = Vec::new();
+                        ctx.input_mut(|input| {
+                            input.events.retain(|event| {
+                                if let egui::Event::Paste(text) = event {
+                                    pastes.push(text.clone());
+                                    false
+                                } else {
+                                    true
+                                }
+                            })
+                        });
+                        let text = &self.state.active_document().text;
+                        let byte = |index| {
+                            text.char_indices()
+                                .nth(index)
+                                .map_or(text.len(), |(offset, _)| offset)
+                        };
+                        let (mut anchor, mut caret) =
+                            (byte(range.secondary.index), byte(range.primary.index));
+                        for paste in pastes {
+                            if let Some(end) = self.state.paste_selection(anchor, caret, &paste) {
+                                anchor = end;
+                                caret = end;
+                                let index =
+                                    self.state.active_document().text[..end].chars().count();
+                                state
+                                    .cursor
+                                    .set_char_range(Some(egui::text::CCursorRange::one(
+                                        egui::text::CCursor::new(index),
+                                    )));
+                                state.clone().store(ctx, editor_id);
+                            }
+                        }
+                    }
+                }
+            }
             let doc = self.state.active_document_mut();
             let mut layouter = move |ui: &egui::Ui, text: &str, _wrap_width: f32| {
                 ui.fonts(|fonts| {
@@ -1130,7 +1179,6 @@ impl eframe::App for RNotepadApp {
                             }
                         }
                     });
-                let editable = self.config.keymap != "vim" || self.vim_insert;
                 let mut rendered = display_text.clone();
                 let output = egui::TextEdit::multiline(if folded.is_empty() {
                     &mut doc.text

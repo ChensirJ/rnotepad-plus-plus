@@ -159,6 +159,7 @@ def main():
                 for command, name, (anchor, caret) in [
                     (42001, "cut", (fixture.index(b"lpha") + 4, fixture.index("αlpha".encode()))),
                     (42002, "copy", (fixture.index(b"lpha") + 2, fixture.index("αlpha".encode()))),
+                    (42005, "paste", (fixture.index(b"beta") + 4, fixture.index(b"beta"))),
                     (42006, "delete-selection", (fixture.index(b"beta") + 2, fixture.index(b"eep"))),
                     (42009, "unindent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
                     (42008, "indent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
@@ -178,6 +179,9 @@ def main():
                 ]:
                     send(view, 2160, anchor, caret)  # SCI_SETSEL
                     clipboard_sequence = user.GetClipboardSequenceNumber() if name in ("cut", "copy") else None
+                    if name == "paste":
+                        # Use the real Unicode clipboard populated by the immediately preceding Copy.
+                        (root / "paste-clipboard.bin").write_bytes(clipboard_text())
                     send(frame, 0x0111, command)  # WM_COMMAND
                     if clipboard_sequence is not None:
                         if user.GetClipboardSequenceNumber() == clipboard_sequence:

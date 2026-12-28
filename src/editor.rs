@@ -506,6 +506,21 @@ impl EditorState {
         Some(clipboard)
     }
 
+    pub fn paste_selection(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        clipboard: &str,
+    ) -> Option<usize> {
+        let start = anchor.min(caret);
+        let end = anchor.max(caret);
+        if clipboard.is_empty() || self.active_document().text.get(start..end).is_none() {
+            return None;
+        }
+        self.replace_selections(&mut [(start, end)], clipboard);
+        Some(start + clipboard.len())
+    }
+
     pub fn delete_at_cursors(&mut self, cursors: &mut CursorSet) -> usize {
         let text = &self.active_document().text;
         let mut ranges: Vec<(usize, usize)> = cursors
