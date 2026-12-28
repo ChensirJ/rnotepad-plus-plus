@@ -1249,6 +1249,18 @@ impl eframe::App for RNotepadApp {
                             format!("{} selection(s) remain", self.cursor_set.ranges().len());
                         ui.close_menu();
                     }
+                    if ui
+                        .add_enabled(
+                            self.cursor_set.ranges().len() > 1,
+                            egui::Button::new("Skip Additional Selection"),
+                        )
+                        .clicked()
+                    {
+                        self.cursor_set.skip_additional_selection();
+                        self.status =
+                            format!("{} selection(s) remain", self.cursor_set.ranges().len());
+                        ui.close_menu();
+                    }
                     for (label, match_case, whole_word) in [
                         ("Select All Occurrences", false, false),
                         ("Select All Whole Words", false, true),
