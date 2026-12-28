@@ -17,9 +17,21 @@ def menu_label(text):
     return text.partition("\t")[0].replace("&", "").strip()
 
 
-def verify_notifications(trace):
-    rows = [(name, int(sender), int(buffer_id)) for name, sender, buffer_id in
+def notification_rows(trace):
+    return [(name, int(sender), int(buffer_id)) for name, sender, buffer_id in
             (line.split() for line in trace.read_text(encoding="ascii").splitlines())]
+
+
+def fixture_notifications(rows):
+    opened = next(buffer_id for name, _, buffer_id in rows if name == "FILEOPENED")
+    lifecycle = {"READY", "BEFORESHUTDOWN", "SHUTDOWN"}
+    return [(name, sender, 1 if buffer_id == opened else buffer_id)
+            for name, sender, buffer_id in rows
+            if name in lifecycle or buffer_id == opened]
+
+
+def verify_notifications(trace):
+    rows = notification_rows(trace)
     buffer_ids = {}
     for name, sender, buffer_id in rows:
         token = buffer_ids.setdefault(buffer_id, len(buffer_ids) + 1) if buffer_id else 0
@@ -248,6 +260,19 @@ def main():
                     if process.wait(timeout=15) != 0:
                         raise RuntimeError(f"Notepad++ shutdown exited with {process.returncode}")
                     verify_notifications(trace)
+                    bridge_trace = root / "bridge-notifications.txt"
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_lifecycle_probe", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_NOTIFICATION_TRACE": str(bridge_trace),
+                            "RNP_NOTIFICATION_DLL": str(plugins["notifications"]),
+                            "RNP_NOTIFICATION_DOCUMENT": str(document)}, check=True, timeout=120)
+                    official = fixture_notifications(notification_rows(trace))
+                    bridge = fixture_notifications(notification_rows(bridge_trace))
+                    if bridge != official:
+                        raise AssertionError(f"Notification comparison differs:\nNotepad++ {official!r}\nrnotepad++ {bridge!r}")
+                    for name, sender, buffer_id in bridge:
+                        print(f"Dual-host notification matches: {name} sender_is_main={sender} buffer={buffer_id}", flush=True)
                     return
                 if args.third_party:
                     deadline = time.monotonic() + 10

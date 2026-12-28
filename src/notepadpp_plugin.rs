@@ -55,6 +55,130 @@ struct NppData {
 }
 
 #[repr(C)]
+struct Notification {
+    sender: Window,
+    id: usize,
+    code: u32,
+    position: isize,
+    ch: i32,
+    modifiers: i32,
+    modification_type: i32,
+    text: *const c_char,
+    length: isize,
+    lines_added: isize,
+    message: i32,
+    w_param: usize,
+    l_param: isize,
+    line: isize,
+    fold_level_now: i32,
+    fold_level_previous: i32,
+    margin: i32,
+    list_type: i32,
+    x: i32,
+    y: i32,
+    token: i32,
+    annotation_lines_added: isize,
+    updated: i32,
+    list_completion_method: i32,
+    character_source: i32,
+}
+
+/// A synchronous DLL notification session for opening and closing a startup file.
+pub struct NotificationSession {
+    host: EditorWindow,
+    _view: EditorWindow,
+    notify: unsafe extern "C" fn(*mut Notification),
+    _library: libloading::Library,
+    editor: EditorState,
+    buffer: Option<usize>,
+    ready: bool,
+}
+
+impl NotificationSession {
+    /// Load one trusted DLL and initialize its host handles.
+    ///
+    /// # Safety
+    /// The DLL must obey the synchronous Notepad++ Unicode ABI and must not
+    /// retain the notification pointer or use the handles after this session.
+    pub unsafe fn load(path: impl AsRef<Path>) -> Result<Self, String> {
+        let library = libloading::Library::new(path.as_ref()).map_err(|err| err.to_string())?;
+        let set_info = *library
+            .get::<unsafe extern "C" fn(NppData)>(b"setInfo\0")
+            .map_err(|err| err.to_string())?;
+        let unicode = library
+            .get::<unsafe extern "C" fn() -> i32>(b"isUnicode\0")
+            .map_err(|err| err.to_string())?;
+        if unicode() == 0 {
+            return Err("Notepad++ plugin must support Unicode".into());
+        }
+        let notify = *library
+            .get::<unsafe extern "C" fn(*mut Notification)>(b"beNotified\0")
+            .map_err(|err| err.to_string())?;
+        let host = create_message_window(host_window)?;
+        let view = create_message_window(editor_window)?;
+        set_info(NppData {
+            main: host.0,
+            primary: view.0,
+            secondary: ptr::null_mut(),
+        });
+        Ok(Self {
+            host,
+            _view: view,
+            notify,
+            _library: library,
+            editor: EditorState::new(),
+            buffer: None,
+            ready: false,
+        })
+    }
+
+    fn emit(&self, code: u32, id: usize) {
+        // SCNotification contains only integers and raw pointers. The unused
+        // Scintilla payload fields are zero for these NPPN events.
+        let mut event: Notification = unsafe { std::mem::zeroed() };
+        event.sender = self.host.0;
+        event.id = id;
+        event.code = code;
+        unsafe { (self.notify)(&mut event) };
+    }
+
+    pub fn start(&mut self, file: impl AsRef<Path>) -> Result<(), String> {
+        if self.ready {
+            return Err("Notification session already started".into());
+        }
+        self.editor
+            .open_document(file)
+            .map_err(|err| err.to_string())?;
+        let id = 1;
+        self.buffer = Some(id);
+        self.emit(1006, id); // FILEBEFOREOPEN
+        self.emit(1010, id); // BUFFERACTIVATED
+        self.emit(1004, id); // FILEOPENED
+        self.emit(1001, 0); // READY
+        self.ready = true;
+        Ok(())
+    }
+
+    pub fn close_file(&mut self) {
+        if let Some(id) = self.buffer.take() {
+            self.emit(1003, id); // FILEBEFORECLOSE
+            self.editor.close_document(self.editor.active);
+            self.emit(1005, id); // FILECLOSED
+        }
+    }
+}
+
+impl Drop for NotificationSession {
+    fn drop(&mut self) {
+        if self.ready {
+            self.emit(1019, 0); // BEFORESHUTDOWN
+            self.close_file();
+            self.emit(1009, 0); // SHUTDOWN
+        }
+    }
+}
+
+#[repr(C)]
 struct FuncItem {
     name: [u16; 64],
     command: Option<Command>,

@@ -3,6 +3,20 @@ use std::ffi::{c_char, c_void, CStr};
 
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
+#[ignore = "requires the Windows CI-built notification probe DLL"]
+fn notepadpp_lifecycle_probe() {
+    use rnotepad_plus_plus::notepadpp_plugin::NotificationSession;
+
+    let dll = std::env::var_os("RNP_NOTIFICATION_DLL").unwrap();
+    let file = std::env::var_os("RNP_NOTIFICATION_DOCUMENT").unwrap();
+    let mut session = unsafe { NotificationSession::load(dll) }.unwrap();
+    session.start(file).unwrap();
+    session.close_file();
+    drop(session);
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
 #[ignore = "requires the released Windows DLL and Notepad++ output"]
 fn released_url_plugin_dual_host() {
     use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
