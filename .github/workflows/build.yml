@@ -304,6 +304,11 @@ jobs:
       - name: Performance smoke benchmark
         shell: bash
         run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            # Git for Windows ships a GNU link tool that otherwise shadows
+            # MSVC's linker when cargo invokes link.exe from bash.
+            export PATH="$(cygpath -u "$VCToolsInstallDir")bin/Hostx64/x64:$PATH"
+          fi
           python3 - <<'PY'
           from pathlib import Path
           p = Path("benchmark-input.txt")
