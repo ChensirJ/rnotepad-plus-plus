@@ -1237,6 +1237,18 @@ impl eframe::App for RNotepadApp {
                     });
                 });
                 ui.menu_button("Cursors", |ui| {
+                    if ui
+                        .add_enabled(
+                            self.cursor_set.ranges().len() > 1,
+                            egui::Button::new("Undo Additional Selection"),
+                        )
+                        .clicked()
+                    {
+                        self.cursor_set.undo_additional_selection();
+                        self.status =
+                            format!("{} selection(s) remain", self.cursor_set.ranges().len());
+                        ui.close_menu();
+                    }
                     for (label, match_case, whole_word) in [
                         ("Select All Occurrences", false, false),
                         ("Select All Whole Words", false, true),

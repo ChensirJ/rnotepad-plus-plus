@@ -320,10 +320,22 @@ def main():
                         (root / f"whole-word-{command}-buffer.bin").write_bytes(buffer)
                         (root / f"whole-word-{command}-ranges.txt").write_bytes(
                             "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
+                    send(view, 2160, 0, 6)
+                    send(view, 2573, 7, 13)  # SCI_ADDSELECTION(caret, anchor): reverse.
+                    send(view, 2573, 38, 32)  # Third, forward selection.
+                    for stage in ("two", "one", "minimum"):
+                        send(frame, 0x0111, 42098)  # IDM_EDIT_MULTISELECTUNDO
+                        ranges = [(send(view, 2579, i), send(view, 2577, i))
+                                  for i in range(send(view, 2570))]
+                        (root / f"multiselect-undo-{stage}.txt").write_bytes(
+                            "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
+                        if contents() != fixture:
+                            raise AssertionError(f"Notepad++ 42098 changed the buffer at stage {stage}")
+                    (root / "multiselect-undo-buffer.bin").write_bytes(contents())
                     subprocess.run([
-                        "cargo", "test", "--test", "e2e_workflow", "whole_word_multiselect_matches_notepadpp",
-                        "--", "--exact", "--nocapture",
-                    ], env={**os.environ, "RNP_WHOLE_WORD_ORACLE": str(root)}, check=True, timeout=120)
+                        "cargo", "test", "--test", "e2e_workflow", "multiselect_matches_notepadpp",
+                        "--", "--nocapture",
+                    ], env={**os.environ, "RNP_WHOLE_WORD_ORACLE": str(root), "RNP_MULTISELECT_UNDO_ORACLE": str(root)}, check=True, timeout=120)
                     return
                 if copy_tabs:
                     command = 42088 if args.copy_all_paths else 42087

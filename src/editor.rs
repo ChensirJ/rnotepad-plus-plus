@@ -96,12 +96,16 @@ impl Document {
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let path = path.as_ref().to_path_buf();
         let bytes = fs::read(&path)?;
-        let encoding = if std::str::from_utf8(&bytes).is_ok() {
-            "UTF-8"
-        } else {
-            "Windows-1252 (lossy)"
+        let (text, encoding) = match String::from_utf8(bytes) {
+            Ok(text) => (text, "UTF-8"),
+            Err(error) => (
+                WINDOWS_1252
+                    .decode_without_bom_handling(error.as_bytes())
+                    .0
+                    .into_owned(),
+                "Windows-1252",
+            ),
         };
-        let text = String::from_utf8_lossy(&bytes).into_owned();
         let title = path
             .file_name()
             .and_then(|x| x.to_str())
@@ -132,7 +136,14 @@ impl Document {
             normalized
         };
         let bytes = if self.encoding == "Windows-1252" {
-            WINDOWS_1252.encode(&output).0.into_owned()
+            let (bytes, _, had_errors) = WINDOWS_1252.encode(&output);
+            if had_errors {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "document contains characters not representable in Windows-1252",
+                ));
+            }
+            bytes.into_owned()
         } else {
             output.into_bytes()
         };
@@ -174,6 +185,14 @@ impl CursorSet {
     }
     pub fn ranges(&self) -> &[(usize, usize)] {
         &self.positions
+    }
+    /// Remove the last additional selection without discarding the primary one.
+    pub fn undo_additional_selection(&mut self) -> bool {
+        if self.positions.len() <= 1 {
+            return false;
+        }
+        self.positions.pop();
+        true
     }
     pub fn select_all(&mut self, text: &str) {
         self.positions.clear();

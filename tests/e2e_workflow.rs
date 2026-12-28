@@ -1209,6 +1209,39 @@ fn whole_word_multiselect_matches_notepadpp() {
 }
 
 #[test]
+fn multiselect_undo_matches_notepadpp() {
+    let input = "αlpha ΑLPHA xαlpha αlpha_\r\n(αlpha)\n";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let mut cursors = CursorSet {
+        positions: vec![(0, 6), (7, 13), (32, 38)],
+    };
+    assert!(cursors.undo_additional_selection());
+    assert_eq!(cursors.ranges(), &[(0, 6), (7, 13)]);
+    assert!(cursors.undo_additional_selection());
+    assert_eq!(cursors.ranges(), &[(0, 6)]);
+    assert!(!cursors.undo_additional_selection());
+    assert_eq!(editor.active_document().text, input);
+    if let Some(root) =
+        std::env::var_os("RNP_MULTISELECT_UNDO_ORACLE").map(std::path::PathBuf::from)
+    {
+        assert_eq!(
+            fs::read(root.join("multiselect-undo-buffer.bin")).unwrap(),
+            input.as_bytes()
+        );
+        for (stage, ranges) in [("two", "0 6\n7 13\n"), ("one", "0 6\n"), ("minimum", "")] {
+            assert_eq!(
+                fs::read_to_string(root.join(format!("multiselect-undo-{stage}.txt"))).unwrap(),
+                ranges
+            );
+        }
+        println!(
+            "Notepad++ v8.8.8 42098: selection ranges undo in reverse order; buffer unchanged"
+        );
+    }
+}
+
+#[test]
 fn select_all_occurrences_matches_case_sensitive_notepadpp_ranges() {
     let input = "\r\n  keep\r\n\tαlpha \t\r\n\tΑLPHA \t\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
@@ -2143,6 +2176,21 @@ fn editing_feature_matrix_preserves_crlf_and_encoding_on_save() {
     let bytes = fs::read(&path).unwrap();
     assert!(bytes.windows(2).any(|pair| pair == b"\r\n"));
     assert!(bytes.contains(&0xe9));
+    editor.open_document(&path).unwrap();
+    let doc = editor.active_document_mut();
+    assert_eq!(doc.encoding, "Windows-1252");
+    assert_eq!(doc.text, "café\r\nsecond");
+    doc.save().unwrap();
+    assert_eq!(fs::read(&path).unwrap(), b"caf\xe9\r\nsecond");
+
+    doc.text.push('漢');
+    doc.dirty = true;
+    assert_eq!(
+        doc.save().unwrap_err().kind(),
+        std::io::ErrorKind::InvalidData
+    );
+    assert!(doc.dirty);
+    assert_eq!(fs::read(&path).unwrap(), bytes);
     fs::remove_file(path).unwrap();
 }
 
