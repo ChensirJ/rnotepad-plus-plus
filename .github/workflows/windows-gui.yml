@@ -1,0 +1,27 @@
+name: Windows native GUI verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/gui-paste-focus, ci/gui-print-fallback]
+
+permissions:
+  contents: read
+
+jobs:
+  win32-gui:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Build release GUI
+        run: cargo build --locked --release --features gui --target x86_64-pc-windows-msvc
+      - name: Native paste, undo and redo
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py target/x86_64-pc-windows-msvc/release/rnotepad-plus-plus.exe undo-redo
+      - name: Native Print to PDF
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py target/x86_64-pc-windows-msvc/release/rnotepad-plus-plus.exe print-pdf
