@@ -44,18 +44,7 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
         Color32::DARK_GRAY
     };
     let font = FontId::monospace(font_size);
-    for (line_no, line) in text.split_inclusive('\n').enumerate() {
-        if line_no > 0 {
-            job.append(
-                "\n",
-                0.0,
-                TextFormat {
-                    font_id: font.clone(),
-                    color: normal,
-                    ..Default::default()
-                },
-            );
-        }
+    for line in text.split_inclusive('\n') {
         let keywords = match language {
             Language::Python => &["def", "class", "import", "from", "None", "True", "False"][..],
             Language::JavaScript | Language::TypeScript => &[
@@ -339,6 +328,11 @@ pub fn layout_for(text: &str, font_size: f32, dark: bool, language: Language) ->
 #[cfg(test)]
 mod tests {
     use super::layout;
+    #[test]
+    fn layout_preserves_original_character_positions() {
+        let text = "// café\r\n\r\nfn main() {\n    let α = \"β\";\n}\n";
+        assert_eq!(layout(text, 14.0, true).text, text);
+    }
     #[test]
     fn lays_out_keywords_strings_and_comments() {
         let job = layout("fn main() { // comment\n let x = \"ok\"; }", 14.0, true);

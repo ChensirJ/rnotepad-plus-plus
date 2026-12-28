@@ -33,7 +33,7 @@ fn run() -> Result<(), String> {
         return Err("GUI support is disabled; rebuild with --features gui".into());
     }
     if first.as_deref() == Some("--version") || first.as_deref() == Some("-V") {
-        println!("rnotepad++ {}", env!("CARGO_PKG_VERSION"));
+        println!("Rnotepad ++ {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     if first.as_deref() == Some("--mcp") {

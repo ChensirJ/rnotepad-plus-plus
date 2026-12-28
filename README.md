@@ -1,65 +1,131 @@
-# rnotepad++
+# Rnotepad ++
 
-A fast, cross-platform text editor foundation written in Rust, inspired by Notepad++. The core is dependency-light and designed for large files: it builds a sparse line index and reads only the requested ranges instead of loading an entire document.
+**A cross-platform text editor and large-file toolkit written in Rust.** The project uses Notepad++ v8.8.8 as its compatibility reference and offers a desktop editor, command-line file inspection, and a stdio MCP server from the same executable.
 
-## Current capabilities
+The desktop editor is usable for everyday text editing. Notepad++ compatibility is still being expanded: the [acceptance matrix](docs/acceptance-matrix.md) distinguishes implemented features, verified behavior, failing checks, and work that remains.
 
-- Rust core with LF/CRLF, UTF-8, and binary-safe line access
-- Sparse indexing for fast random access in very large files
-- Cross-platform CLI and native GUI shell (macOS, Linux, Windows via egui/eframe)
-- Multi-document tabs, editing, save, undo/redo, and basic find
-- Cross-platform CLI (macOS, Linux, Windows through Rust's standard library)
-- MCP stdio server for AI/editor automation
+## Quick start
 
-## CLI
+Download a published archive from [GitHub Releases](https://github.com/ChensirJ/rnotepad-plus-plus/releases), if available for your platform, or build with the stable Rust toolchain. The hosted build targets Linux x86_64, macOS ARM64, and Windows x86_64.
 
 ```sh
-cargo run -- file.txt 42
-cargo run -- file.txt --stats
-cargo run -- file.txt --stride 4096 --chunk-size 65536
-cargo run --features gui -- --gui
-cargo run -- --mcp
-cargo run -- --version
+cargo build --locked --release                # CLI and MCP server
+cargo build --locked --release --features gui # Also includes the desktop editor
+cargo run --features gui -- --gui             # Start the editor
+cargo run --features gui -- --gui "example.txt" # Open a specific file
 ```
 
-Line numbers are zero-based. MCP exposes `read_line`, `read_lines`, `file_stats`, `search_file`, and atomic exact-text `replace_file` tools using JSON-RPC over stdin/stdout. Build a release binary with `cargo build --release`.
+The executable is `target/release/rnotepad-plus-plus` (`rnotepad-plus-plus.exe` on Windows, or under the configured Cargo target directory). A GUI-enabled build also opens the editor when invoked without arguments. Desktop tests need a graphical session; the CLI and MCP server do not.
 
-## Roadmap
+## Desktop editor
 
-The editor shell, multi-document tabs, syntax highlighting, search/replace, undo/redo, settings, plugin manifests, and native packaging are implemented incrementally on this portable core.
+![Rnotepad ++ on macOS showing a Rust source file, the main toolbar, tabs, and aligned line numbers](docs/screenshots/editor-macos.png)
 
-### Editor shortcuts
+*Actual macOS application screenshot.* New, Open, Save, and search are visible on the main toolbar. Less frequently used actions sit in the **Edit**, **Cursors**, **Code Folds**, and **Macro** menus. **Help** shows how to get started and lists the main shortcuts.
 
-- `Cmd/Ctrl+N` new document
-- `Cmd/Ctrl+S` save
-- `Cmd/Ctrl+F` focus find
+| Area | Available workflows |
+| --- | --- |
+| Files and tabs | System file picker; open, switch, edit, close and save documents; Save As; remember saved file paths between sessions. |
+| Editing | Undo/redo, Unicode text, multiple cursors and selections, indentation, line duplication and reordering, comments, case conversion, sorting, whitespace cleanup and duplicate-line removal. |
+| Search and navigation | Find next, find all, replace next and replace all; case-sensitive and whole-word search; bookmarks and foldable regions. |
+| Display and automation | Syntax highlighting, configurable theme/font/tab width/wrapping/keymap, keyboard shortcuts, and JSON macro recording and replay. |
+| Text formats | UTF-8 and Windows-1252 text workflows, with detected LF/CRLF metadata. The file inspection CLI can read raw line bytes without decoding the file as text. |
+| Export and printing | Text export. Windows and macOS have a system print-dialog path; Linux exports printable HTML and can send it to the default printer via `lp`. See the acceptance matrix for native PDF test coverage. |
 
-## Acceptance checks
+Common shortcuts in the default keymap:
 
-The repository keeps repeatable checks for the core editor contract:
+| Shortcut | Action |
+| --- | --- |
+| `Cmd/Ctrl+N` | New document |
+| `Cmd/Ctrl+O` | Open a file |
+| `Cmd/Ctrl+S` | Save active document |
+| `Cmd/Ctrl+F` | Focus Find |
+| `Cmd/Ctrl+Z` | Undo |
+
+Editor preferences are kept in `~/.rnotepad-plus-plus.json`; session recovery tracks file paths in `~/.rnotepad-plus-plus-session.json`. Session recovery reopens existing files; it does not back up unsaved edits.
+
+## CLI and large-file access
 
 ```sh
-cargo test --features gui
-cargo check --release --features gui
+rnotepad-plus-plus --version
+rnotepad-plus-plus "example.txt" 42
+rnotepad-plus-plus "example.txt" --stats
+rnotepad-plus-plus "example.txt" --stats --stride 4096 --chunk-size 65536
+```
+
+- Line numbers are **zero-based**: `42` selects the 43rd line. Without a line number or `--stats`, the CLI streams lines to stdout and appends an LF to each emitted line. Use a file-copy tool if you need to preserve the original byte stream, including its separators.
+- `--stats` reports file size, line count, and the number of sparse checkpoints. `--stride` is the number of lines between checkpoints (default `1024`); `--chunk-size` is the index-read buffer size in bytes (default `65536`).
+- The large-file core scans to build a sparse index, then reads requested ranges from disk. The desktop editor loads editable documents into memory; sparse CLI and MCP reads are not evidence of unlimited in-memory GUI editing.
+
+## MCP server
+
+Launch `rnotepad-plus-plus --mcp` as a local **stdio** server. Point your MCP client's command configuration at the built executable; client configuration file names and locations vary.
+
+```json
+{
+  "mcpServers": {
+    "rnotepad-plus-plus": {
+      "command": "[ABSOLUTE_PATH_TO_EXECUTABLE]",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+The server uses JSON-RPC over stdin/stdout. Clients can discover parameter schemas through `tools/list`.
+
+| Tool | Purpose | Main arguments |
+| --- | --- | --- |
+| `read_line` | Read one zero-based line | `path`, `line` |
+| `read_lines` | Read a bounded range of lines | `path`, `start`, optional `end` |
+| `file_stats` | Report byte and line counts | `path` |
+| `search_file` | Search a file and return matching lines | `path`, `query`, optional `case_sensitive`, `whole_word`, `max_results` |
+| `replace_file` | Atomically replace exact UTF-8 text in an on-disk file | `path`, `old`, `new`, optional `whole_word`, `max_replacements` |
+
+The MCP server works on files, independently of unsaved buffers in an open desktop window.
+
+## Plugin interfaces
+
+- **External command plugins:** the GUI's Plugins panel loads JSON manifests from `~/.rnotepad-plus-plus/plugins`. A manifest declares `name`, `version`, `tools`, and, for runnable tools, `command` and optional `command_args`. The child receives the plugin name as its final argument and a JSON object with `tool` and `arguments` on stdin; its stdout must be JSON. See [`src/plugin.rs`](src/plugin.rs) and [workflow tests](tests/plugin_workflow.rs) for examples.
+- **Project native ABI:** [`src/native_plugin.rs`](src/native_plugin.rs) defines a separate versioned C-compatible ABI. This is distinct from the Notepad++ ABI.
+- **Notepad++ Windows bridge:** [`src/notepadpp_plugin.rs`](src/notepadpp_plugin.rs) covers a subset of the Unicode DLL ABI and primary-view Scintilla calls. Verified evidence includes four targeted DLL scenarios, one command from the unmodified URL Plugin 1.2.0.0 x64, and a synchronous lifecycle notification fixture. The GUI notification path, secondary view, and broad compatibility with third-party plugins are not fully verified.
+
+## Testing and performance
+
+```sh
+cargo fmt --check
+cargo test --locked --features gui
+cargo clippy --locked --all-targets --features gui -- -D warnings
+cargo check --locked --release --features gui
+
+cargo bench --bench large_file
 cargo bench --bench editor_commands
+cargo bench --bench search_replace
 cargo bench --features gui --bench highlighter
 ```
 
-The cross-platform workflow additionally builds the GUI and runs the large-file
-benchmark on Linux x86_64, macOS ARM64, and Windows x86_64. A release is
-accepted only when all three jobs pass functional tests, release compilation,
-and the performance smoke benchmark; packaged archives are then checked before
-their SHA-256 values are recorded.
-
-The GUI Open button uses the native file picker. Documents retain UTF-8 and detected LF/CRLF metadata; configuration is persisted on exit.
-
-### Performance smoke test
+For a local stability report on Linux or macOS (on Windows, use the `.exe` example binary and `python` if `python3` is unavailable):
 
 ```sh
-fallocate -l 100M large.txt  # Linux (use `mkfile 100m large.txt` on macOS)
-time cargo run --release -- large.txt --stats
+cargo build --locked --release --example stability_soak
+python3 .github/scripts/report-stability.py target/release/examples/stability_soak 600 stability/report.json
 ```
 
-## License scope
+The report checks editor-state consistency and records operation latencies and process peak memory. Linux and macOS report peak RSS; Windows reports peak working set. The [scheduled stability workflow](.github/workflows/stability.yml) retains original reports and stderr for 90 days. These measurements are workload-specific and are not a cross-platform long-term regression budget.
 
-MITNC-1.1 applies only to original project material that the project copyright holder has authority to relicense. Third-party material, dependencies, and assets remain subject to their respective licenses. See [LICENSE](LICENSE).
+The [cross-platform build workflow](.github/workflows/build.yml) runs functional checks, platform GUI automation, compatibility fixtures, performance smoke tests and archive validation. Native GUI cases use OS mouse and keyboard input, with file-byte checks for saves and intentional missed-click controls where available.
+
+## Compatibility and project status
+
+| Goal | Current evidence |
+| --- | --- |
+| Editor parity | **57 of 102** inventoried edit menu commands have passing Notepad++ v8.8.8 fixtures. See the [command inventory](docs/notepadpp-edit-command-inventory.md), [shortcut inventory](docs/notepadpp-shortcut-action-inventory.md), and [binary comparison details](docs/notepadpp-parity.md). |
+| Plugin ecosystem | Several Windows ABI fixtures and one unchanged third-party plugin command have passed. This is not complete plugin ecosystem compatibility. |
+| Native GUI coverage | Save and Replace All → Save have platform evidence; Linux also has verified two-tab saves. Multi-tab, notification, and printing automation still have gaps or pending reruns, tracked by platform. |
+| Stability | Five of six planned hosted 30-minute samples have been verified: two Linux, two Windows, and one macOS. Longer-duration trends and regression thresholds are still open. |
+
+See the [acceptance matrix](docs/acceptance-matrix.md) for exact scope, linked CI evidence and outstanding checks. A passing fixture applies to the named command, platform and revision, not to the entire feature group.
+
+## License
+
+[MITNC-1.1](LICENSE) applies only to original project material that the project copyright holder has authority to relicense. Third-party material, dependencies and assets remain under their respective licenses.

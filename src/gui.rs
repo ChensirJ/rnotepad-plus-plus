@@ -27,7 +27,6 @@ pub struct RNotepadApp {
     cursor_lines: String,
     cursor_insert: String,
     cursor_ranges: String,
-    page: usize,
     plugins: PluginRegistry,
     cursor_set: CursorSet,
     show_plugins: bool,
@@ -170,7 +169,6 @@ impl Default for RNotepadApp {
             cursor_lines: String::new(),
             cursor_insert: String::new(),
             cursor_ranges: String::new(),
-            page: 0,
             plugins: PluginRegistry::new(),
             cursor_set: CursorSet::default(),
             show_plugins: false,
@@ -184,6 +182,14 @@ impl Default for RNotepadApp {
 }
 impl eframe::App for RNotepadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let dark = self.config.theme == "dark";
+        if ctx.style().visuals.dark_mode != dark {
+            ctx.set_visuals(if dark {
+                egui::Visuals::dark()
+            } else {
+                egui::Visuals::light()
+            });
+        }
         let current_line = || {
             let position = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
             self.state.active_document().text
@@ -693,18 +699,24 @@ impl eframe::App for RNotepadApp {
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             let report_gui_test = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
             let mut save_center = egui::Pos2::ZERO;
-            ui.horizontal(|ui| {
-                if ui.button("New").clicked() {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .button("New")
+                    .on_hover_text("Start a new document (Ctrl/⌘+N)")
+                    .clicked()
+                {
                     self.new_document();
                 }
-                let open = ui.button("Open");
+                let open = ui.button("Open").on_hover_text("Choose a file (Ctrl/⌘+O)");
                 if report_gui_test {
                     if let Some((offset, scale)) = gui_test_coordinates(ctx) {
                         let point = (open.rect.center() + offset) * scale;
                         eprintln!("RNP_GUI_OPEN {:.0} {:.0}", point.x, point.y);
                     }
                 }
-                if open.clicked() {
+                if open.clicked()
+                    || ctx.input(|input| input.modifiers.command && input.key_pressed(egui::Key::O))
+                {
                     if report_gui_test && cfg!(target_os = "macos") {
                         eprintln!("RNP_GUI_OPEN_CLICKED");
                     }
@@ -739,7 +751,9 @@ impl eframe::App for RNotepadApp {
                         }
                     }
                 }
-                let save = ui.button("Save");
+                let save = ui
+                    .button("Save")
+                    .on_hover_text("Save the active file (Ctrl/⌘+S)");
                 save_center = save.rect.center();
                 if save.clicked() {
                     match self.state.active_document_mut().save() {
@@ -850,395 +864,444 @@ impl eframe::App for RNotepadApp {
                         );
                     }
                 }
-                let trim_leading = ui.button("Trim Leading Space").clicked();
-                let trim_trailing = ui.button("Trim Trailing Space").clicked();
-                let trim_both = ui.button("Trim Both Edges").clicked();
-                let trim_all = ui.button("Trim All").clicked();
-                let begin_end_select = ui.button("Begin/End Select").clicked();
-                let stream_comment = ui.button("Stream Comment (/* */)").clicked();
-                let toggle_line_comment = ui.button("Toggle Line Comment (//)").clicked();
-                let add_line_comment = ui.button("Add Line Comment (//)").clicked();
-                let remove_line_comment = ui.button("Remove Line Comment (//)").clicked();
-                let stream_uncomment = ui.button("Remove Stream Comment (/* */)").clicked();
-                let proper_case = ui.button("Proper Case (Force)").clicked();
-                let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
-                let sentence_case_force = ui.button("Sentence Case (Force)").clicked();
-                let sentence_case_blend = ui.button("Sentence Case (Blend)").clicked();
-                let remove_empty = ui.button("Remove Empty Lines").clicked();
-                let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
-                let remove_consecutive = ui.button("Remove Consecutive Duplicate Lines").clicked();
-                let join = ui.button("Join Lines").clicked();
-                let eol_to_spaces = ui.button("EOL to Spaces").clicked();
-                let tabs_to_spaces = ui.button("Tabs to Spaces (4 columns)").clicked();
-                let spaces_to_tabs = ui.button("Spaces to Tabs (4 columns)").clicked();
-                let leading_spaces_to_tabs =
-                    ui.button("Leading Spaces to Tabs (4 columns)").clicked();
-                let reverse = ui.button("Reverse Line Order").clicked();
-                let sort_ignore_case = ui.button("Sort Ascending (Ignore Case)").clicked();
-                let sort_integer = ui.button("Sort Integers Ascending").clicked();
-                let sort_integer_descending = ui.button("Sort Integers Descending").clicked();
-                let sort_decimal_dot = ui.button("Sort Decimals Ascending (Dot)").clicked();
-                let sort_decimal_comma = ui.button("Sort Decimals Ascending (Comma)").clicked();
-                let sort_decimal_comma_descending =
-                    ui.button("Sort Decimals Descending (Comma)").clicked();
-                let sort_decimal_dot_descending =
-                    ui.button("Sort Decimals Descending (Dot)").clicked();
-                let sort_descending_ignore_case =
-                    ui.button("Sort Descending (Ignore Case)").clicked();
-                let split = ui.button("Split Lines (80 columns)").clicked();
-                let transpose_line = ui.button("Transpose Line").clicked();
-                let blank_above = ui.button("Insert Blank Line Above").clicked();
-                let blank_below = ui.button("Insert Blank Line Below").clicked();
-                let cut = ui.button("Cut").clicked();
-                let copy = ui.button("Copy").clicked();
-                if trim_leading
-                    || trim_trailing
-                    || trim_both
-                    || trim_all
-                    || begin_end_select
-                    || stream_comment
-                    || toggle_line_comment
-                    || add_line_comment
-                    || remove_line_comment
-                    || stream_uncomment
-                    || proper_case
-                    || proper_case_blend
-                    || sentence_case_force
-                    || sentence_case_blend
-                    || remove_empty
-                    || remove_blank
-                    || remove_consecutive
-                    || join
-                    || eol_to_spaces
-                    || tabs_to_spaces
-                    || spaces_to_tabs
-                    || leading_spaces_to_tabs
-                    || reverse
-                    || sort_ignore_case
-                    || sort_integer
-                    || sort_integer_descending
-                    || sort_decimal_dot
-                    || sort_decimal_comma
-                    || sort_decimal_comma_descending
-                    || sort_decimal_dot_descending
-                    || sort_descending_ignore_case
-                    || split
-                    || transpose_line
-                    || blank_above
-                    || blank_below
-                    || cut
-                    || copy
-                {
-                    let id = egui::Id::new(("document-editor", self.state.active));
-                    let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
-                        .and_then(|state| state.cursor.char_range())
-                        .filter(|_| self.folded_blocks.is_empty())
-                        .map_or_else(
-                            || (0, 0),
-                            |range| {
-                                let text = &self.state.active_document().text;
-                                let byte = |index| {
-                                    text.char_indices()
-                                        .nth(index)
-                                        .map_or(text.len(), |(offset, _)| offset)
+                ui.menu_button("Edit", |ui| {
+                    ui.set_min_width(240.0);
+                    egui::ScrollArea::vertical()
+                        .max_height(420.0)
+                        .show(ui, |ui| {
+                            let trim_leading = ui.button("Trim Leading Space").clicked();
+                            let trim_trailing = ui.button("Trim Trailing Space").clicked();
+                            let trim_both = ui.button("Trim Both Edges").clicked();
+                            let trim_all = ui.button("Trim All").clicked();
+                            let begin_end_select = ui.button("Begin/End Select").clicked();
+                            let stream_comment = ui.button("Stream Comment (/* */)").clicked();
+                            let toggle_line_comment =
+                                ui.button("Toggle Line Comment (//)").clicked();
+                            let add_line_comment = ui.button("Add Line Comment (//)").clicked();
+                            let remove_line_comment =
+                                ui.button("Remove Line Comment (//)").clicked();
+                            let stream_uncomment =
+                                ui.button("Remove Stream Comment (/* */)").clicked();
+                            let proper_case = ui.button("Proper Case (Force)").clicked();
+                            let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
+                            let sentence_case_force = ui.button("Sentence Case (Force)").clicked();
+                            let sentence_case_blend = ui.button("Sentence Case (Blend)").clicked();
+                            let remove_empty = ui.button("Remove Empty Lines").clicked();
+                            let remove_blank =
+                                ui.button("Remove Empty Lines (Including Spaces)").clicked();
+                            let remove_consecutive =
+                                ui.button("Remove Consecutive Duplicate Lines").clicked();
+                            let join = ui.button("Join Lines").clicked();
+                            let eol_to_spaces = ui.button("EOL to Spaces").clicked();
+                            let tabs_to_spaces = ui.button("Tabs to Spaces (4 columns)").clicked();
+                            let spaces_to_tabs = ui.button("Spaces to Tabs (4 columns)").clicked();
+                            let leading_spaces_to_tabs =
+                                ui.button("Leading Spaces to Tabs (4 columns)").clicked();
+                            let reverse = ui.button("Reverse Line Order").clicked();
+                            let sort_ignore_case =
+                                ui.button("Sort Ascending (Ignore Case)").clicked();
+                            let sort_integer = ui.button("Sort Integers Ascending").clicked();
+                            let sort_integer_descending =
+                                ui.button("Sort Integers Descending").clicked();
+                            let sort_decimal_dot =
+                                ui.button("Sort Decimals Ascending (Dot)").clicked();
+                            let sort_decimal_comma =
+                                ui.button("Sort Decimals Ascending (Comma)").clicked();
+                            let sort_decimal_comma_descending =
+                                ui.button("Sort Decimals Descending (Comma)").clicked();
+                            let sort_decimal_dot_descending =
+                                ui.button("Sort Decimals Descending (Dot)").clicked();
+                            let sort_descending_ignore_case =
+                                ui.button("Sort Descending (Ignore Case)").clicked();
+                            let split = ui.button("Split Lines (80 columns)").clicked();
+                            let transpose_line = ui.button("Transpose Line").clicked();
+                            let blank_above = ui.button("Insert Blank Line Above").clicked();
+                            let blank_below = ui.button("Insert Blank Line Below").clicked();
+                            let cut = ui.button("Cut").clicked();
+                            let copy = ui.button("Copy").clicked();
+                            if trim_leading
+                                || trim_trailing
+                                || trim_both
+                                || trim_all
+                                || begin_end_select
+                                || stream_comment
+                                || toggle_line_comment
+                                || add_line_comment
+                                || remove_line_comment
+                                || stream_uncomment
+                                || proper_case
+                                || proper_case_blend
+                                || sentence_case_force
+                                || sentence_case_blend
+                                || remove_empty
+                                || remove_blank
+                                || remove_consecutive
+                                || join
+                                || eol_to_spaces
+                                || tabs_to_spaces
+                                || spaces_to_tabs
+                                || leading_spaces_to_tabs
+                                || reverse
+                                || sort_ignore_case
+                                || sort_integer
+                                || sort_integer_descending
+                                || sort_decimal_dot
+                                || sort_decimal_comma
+                                || sort_decimal_comma_descending
+                                || sort_decimal_dot_descending
+                                || sort_descending_ignore_case
+                                || split
+                                || transpose_line
+                                || blank_above
+                                || blank_below
+                                || cut
+                                || copy
+                            {
+                                ui.close_menu();
+                                let id = egui::Id::new(("document-editor", self.state.active));
+                                let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
+                                    .and_then(|state| state.cursor.char_range())
+                                    .filter(|_| self.folded_blocks.is_empty())
+                                    .map_or_else(
+                                        || (0, 0),
+                                        |range| {
+                                            let text = &self.state.active_document().text;
+                                            let byte = |index| {
+                                                text.char_indices()
+                                                    .nth(index)
+                                                    .map_or(text.len(), |(offset, _)| offset)
+                                            };
+                                            (byte(range.secondary.index), byte(range.primary.index))
+                                        },
+                                    );
+                                let numeric_result = if sort_decimal_comma
+                                    || sort_decimal_comma_descending
+                                {
+                                    Some(
+                                        self.state
+                                            .sort_decimal_comma_lines(
+                                                anchor,
+                                                caret,
+                                                sort_decimal_comma_descending,
+                                            )
+                                            .map(|(count, (anchor, caret))| {
+                                                let text = &self.state.active_document().text;
+                                                let cursor = |offset| {
+                                                    egui::text::CCursor::new(
+                                                        text[..offset].chars().count(),
+                                                    )
+                                                };
+                                                let mut state = egui::TextEdit::load_state(ctx, id)
+                                                    .unwrap_or_default();
+                                                state.cursor.set_char_range(Some(
+                                                    egui::text::CCursorRange::two(
+                                                        cursor(anchor),
+                                                        cursor(caret),
+                                                    ),
+                                                ));
+                                                state.store(ctx, id);
+                                                count
+                                            }),
+                                    )
+                                } else if sort_decimal_dot || sort_decimal_dot_descending {
+                                    Some(self.state.sort_decimal_dot_lines(
+                                        anchor,
+                                        caret,
+                                        sort_decimal_dot_descending,
+                                    ))
+                                } else {
+                                    (sort_integer || sort_integer_descending).then(|| {
+                                        self.state.sort_integer_lines(
+                                            anchor,
+                                            caret,
+                                            sort_integer_descending,
+                                        )
+                                    })
                                 };
-                                (byte(range.secondary.index), byte(range.primary.index))
-                            },
-                        );
-                    let numeric_result = if sort_decimal_comma || sort_decimal_comma_descending {
-                        Some(
-                            self.state
-                                .sort_decimal_comma_lines(
-                                    anchor,
-                                    caret,
-                                    sort_decimal_comma_descending,
-                                )
-                                .map(|(count, (anchor, caret))| {
-                                    let text = &self.state.active_document().text;
-                                    let cursor = |offset| {
-                                        egui::text::CCursor::new(text[..offset].chars().count())
+                                let count = if numeric_result.is_some() {
+                                    0
+                                } else if cut || copy {
+                                    let clipboard = if cut {
+                                        self.state.cut_selection(anchor, caret)
+                                    } else {
+                                        self.state.copy_selection(anchor, caret).map(str::to_owned)
                                     };
-                                    let mut state =
-                                        egui::TextEdit::load_state(ctx, id).unwrap_or_default();
-                                    state.cursor.set_char_range(Some(
-                                        egui::text::CCursorRange::two(
-                                            cursor(anchor),
-                                            cursor(caret),
-                                        ),
-                                    ));
-                                    state.store(ctx, id);
-                                    count
-                                }),
-                        )
-                    } else if sort_decimal_dot || sort_decimal_dot_descending {
-                        Some(self.state.sort_decimal_dot_lines(
-                            anchor,
-                            caret,
-                            sort_decimal_dot_descending,
-                        ))
-                    } else {
-                        (sort_integer || sort_integer_descending).then(|| {
-                            self.state
-                                .sort_integer_lines(anchor, caret, sort_integer_descending)
-                        })
-                    };
-                    let count = if numeric_result.is_some() {
-                        0
-                    } else if cut || copy {
-                        let clipboard = if cut {
-                            self.state.cut_selection(anchor, caret)
-                        } else {
-                            self.state.copy_selection(anchor, caret).map(str::to_owned)
-                        };
-                        if let Some(clipboard) = clipboard {
-                            ctx.copy_text(clipboard);
-                            1
-                        } else {
-                            0
-                        }
-                    } else if blank_above || blank_below {
-                        let offset = if blank_below {
-                            self.state.insert_blank_line_below(caret)
-                        } else {
-                            self.state.insert_blank_line_above(caret)
-                        };
-                        if let Some(offset) = offset {
-                            let index = self.state.active_document().text[..offset].chars().count();
-                            let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
-                            state
-                                .cursor
-                                .set_char_range(Some(egui::text::CCursorRange::one(
-                                    egui::text::CCursor::new(index),
-                                )));
-                            state.store(ctx, id);
-                            1
-                        } else {
-                            0
-                        }
-                    } else if transpose_line {
-                        usize::from(self.state.transpose_line(caret))
-                    } else if sort_ignore_case || sort_descending_ignore_case {
-                        self.state.sort_lines_ignoring_case(
-                            &CursorSet {
-                                positions: vec![(anchor, caret)],
-                            },
-                            sort_descending_ignore_case,
-                        )
-                    } else if begin_end_select
-                        || remove_line_comment
-                        || add_line_comment
-                        || toggle_line_comment
-                        || stream_comment
-                        || stream_uncomment
-                        || proper_case
-                        || proper_case_blend
-                        || sentence_case_force
-                        || sentence_case_blend
-                        || trim_all
-                        || eol_to_spaces
-                        || tabs_to_spaces
-                        || spaces_to_tabs
-                        || leading_spaces_to_tabs
-                    {
-                        let selection = if begin_end_select {
-                            self.state.begin_or_end_select(caret)
-                        } else if remove_line_comment {
-                            self.state.remove_c_line_comments(anchor, caret)
-                        } else if add_line_comment {
-                            self.state.add_c_line_comments(anchor, caret)
-                        } else if toggle_line_comment {
-                            self.state.toggle_c_line_comments(anchor, caret)
-                        } else if stream_uncomment {
-                            self.state.remove_c_stream_comment(anchor, caret)
-                        } else if stream_comment {
-                            self.state.insert_c_stream_comment(anchor, caret)
-                        } else if sentence_case_blend {
-                            self.state.sentence_case_blend(anchor, caret)
-                        } else if sentence_case_force {
-                            self.state.sentence_case_force(anchor, caret)
-                        } else if proper_case_blend {
-                            self.state.proper_case_blend(anchor, caret)
-                        } else if proper_case {
-                            self.state.proper_case_force(anchor, caret)
-                        } else if trim_all {
-                            self.state.trim_all(anchor, caret)
-                        } else if leading_spaces_to_tabs {
-                            self.state.leading_spaces_to_tabs(anchor, caret, 4)
-                        } else if spaces_to_tabs {
-                            self.state.spaces_to_tabs(anchor, caret, 4)
-                        } else if tabs_to_spaces {
-                            self.state.tabs_to_spaces(anchor, caret, 4)
-                        } else {
-                            self.state.replace_eol_with_spaces(anchor, caret)
-                        };
-                        if let Some((anchor, caret)) = selection {
-                            let text = &self.state.active_document().text;
-                            let cursor =
-                                |offset| egui::text::CCursor::new(text[..offset].chars().count());
-                            let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
-                            state
-                                .cursor
-                                .set_char_range(Some(egui::text::CCursorRange::two(
-                                    cursor(anchor),
-                                    cursor(caret),
-                                )));
-                            state.store(ctx, id);
-                        }
-                        usize::from(selection.is_some())
-                    } else if reverse {
-                        self.state.reverse_line_order(anchor, caret)
-                    } else if split {
-                        self.state.split_lines_at_column(anchor, caret, 80)
-                    } else if join {
-                        self.state.join_selected_lines(anchor, caret)
-                    } else if remove_consecutive {
-                        self.state.remove_consecutive_duplicate_lines(anchor, caret)
-                    } else if remove_blank {
-                        self.state
-                            .remove_whitespace_only_lines_in_selection(anchor, caret)
-                    } else if remove_empty {
-                        self.state.remove_empty_lines_in_selection(anchor, caret)
-                    } else if trim_both {
-                        self.state.trim_both_whitespace_in_selection(anchor, caret)
-                    } else if trim_trailing {
-                        self.state
-                            .trim_trailing_whitespace_in_selection(anchor, caret)
-                    } else {
-                        self.state
-                            .trim_leading_whitespace_in_selection(anchor, caret)
-                    };
-                    self.status = if let Some(result) = numeric_result {
-                        match result {
-                            Ok(count) => format!("Reordered {count} numeric line(s)"),
-                            Err(error) => error.into(),
-                        }
-                    } else if cut || copy {
-                        match (count, cut) {
-                            (0, _) => "No selection",
-                            (_, true) => "Cut selection",
-                            (_, false) => "Copied selection",
-                        }
-                        .into()
-                    } else if blank_above || blank_below {
-                        format!("Inserted {count} blank line(s)")
-                    } else if transpose_line {
-                        format!("Transposed {count} line pair(s)")
-                    } else if sort_ignore_case || sort_descending_ignore_case {
-                        format!("Sorted {count} line(s) ignoring case")
-                    } else if spaces_to_tabs || leading_spaces_to_tabs {
-                        "Converted spaces to tabs".into()
-                    } else if tabs_to_spaces {
-                        "Converted tabs to spaces".into()
-                    } else if begin_end_select {
-                        if count == 0 {
-                            "Selection start marked"
-                        } else {
-                            "Selection completed"
-                        }
-                        .into()
-                    } else if remove_line_comment {
-                        "Removed C-style line comments".into()
-                    } else if add_line_comment {
-                        "Added C-style line comments".into()
-                    } else if toggle_line_comment {
-                        "Toggled C-style line comments".into()
-                    } else if stream_uncomment {
-                        "Removed C-style stream comment delimiters".into()
-                    } else if stream_comment {
-                        "Inserted a C-style stream comment".into()
-                    } else if sentence_case_force || sentence_case_blend {
-                        "Converted selection to sentence case".into()
-                    } else if proper_case || proper_case_blend {
-                        "Converted selection to proper case".into()
-                    } else if trim_all {
-                        "Trimmed line edges and joined lines".into()
-                    } else if eol_to_spaces {
-                        "Converted line endings to spaces".into()
-                    } else if reverse {
-                        format!("Reversed {count} line-order item(s)")
-                    } else if split {
-                        format!("Inserted {count} line break(s)")
-                    } else if join {
-                        format!("Joined {count} line break(s)")
-                    } else if remove_consecutive {
-                        format!("Removed {count} consecutive duplicate line(s)")
-                    } else if remove_empty || remove_blank {
-                        format!("Removed {count} empty line(s)")
-                    } else {
-                        format!("Trimmed whitespace on {count} line(s)")
-                    };
-                }
+                                    if let Some(clipboard) = clipboard {
+                                        ctx.copy_text(clipboard);
+                                        1
+                                    } else {
+                                        0
+                                    }
+                                } else if blank_above || blank_below {
+                                    let offset = if blank_below {
+                                        self.state.insert_blank_line_below(caret)
+                                    } else {
+                                        self.state.insert_blank_line_above(caret)
+                                    };
+                                    if let Some(offset) = offset {
+                                        let index = self.state.active_document().text[..offset]
+                                            .chars()
+                                            .count();
+                                        let mut state =
+                                            egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+                                        state.cursor.set_char_range(Some(
+                                            egui::text::CCursorRange::one(
+                                                egui::text::CCursor::new(index),
+                                            ),
+                                        ));
+                                        state.store(ctx, id);
+                                        1
+                                    } else {
+                                        0
+                                    }
+                                } else if transpose_line {
+                                    usize::from(self.state.transpose_line(caret))
+                                } else if sort_ignore_case || sort_descending_ignore_case {
+                                    self.state.sort_lines_ignoring_case(
+                                        &CursorSet {
+                                            positions: vec![(anchor, caret)],
+                                        },
+                                        sort_descending_ignore_case,
+                                    )
+                                } else if begin_end_select
+                                    || remove_line_comment
+                                    || add_line_comment
+                                    || toggle_line_comment
+                                    || stream_comment
+                                    || stream_uncomment
+                                    || proper_case
+                                    || proper_case_blend
+                                    || sentence_case_force
+                                    || sentence_case_blend
+                                    || trim_all
+                                    || eol_to_spaces
+                                    || tabs_to_spaces
+                                    || spaces_to_tabs
+                                    || leading_spaces_to_tabs
+                                {
+                                    let selection = if begin_end_select {
+                                        self.state.begin_or_end_select(caret)
+                                    } else if remove_line_comment {
+                                        self.state.remove_c_line_comments(anchor, caret)
+                                    } else if add_line_comment {
+                                        self.state.add_c_line_comments(anchor, caret)
+                                    } else if toggle_line_comment {
+                                        self.state.toggle_c_line_comments(anchor, caret)
+                                    } else if stream_uncomment {
+                                        self.state.remove_c_stream_comment(anchor, caret)
+                                    } else if stream_comment {
+                                        self.state.insert_c_stream_comment(anchor, caret)
+                                    } else if sentence_case_blend {
+                                        self.state.sentence_case_blend(anchor, caret)
+                                    } else if sentence_case_force {
+                                        self.state.sentence_case_force(anchor, caret)
+                                    } else if proper_case_blend {
+                                        self.state.proper_case_blend(anchor, caret)
+                                    } else if proper_case {
+                                        self.state.proper_case_force(anchor, caret)
+                                    } else if trim_all {
+                                        self.state.trim_all(anchor, caret)
+                                    } else if leading_spaces_to_tabs {
+                                        self.state.leading_spaces_to_tabs(anchor, caret, 4)
+                                    } else if spaces_to_tabs {
+                                        self.state.spaces_to_tabs(anchor, caret, 4)
+                                    } else if tabs_to_spaces {
+                                        self.state.tabs_to_spaces(anchor, caret, 4)
+                                    } else {
+                                        self.state.replace_eol_with_spaces(anchor, caret)
+                                    };
+                                    if let Some((anchor, caret)) = selection {
+                                        let text = &self.state.active_document().text;
+                                        let cursor = |offset| {
+                                            egui::text::CCursor::new(text[..offset].chars().count())
+                                        };
+                                        let mut state =
+                                            egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+                                        state.cursor.set_char_range(Some(
+                                            egui::text::CCursorRange::two(
+                                                cursor(anchor),
+                                                cursor(caret),
+                                            ),
+                                        ));
+                                        state.store(ctx, id);
+                                    }
+                                    usize::from(selection.is_some())
+                                } else if reverse {
+                                    self.state.reverse_line_order(anchor, caret)
+                                } else if split {
+                                    self.state.split_lines_at_column(anchor, caret, 80)
+                                } else if join {
+                                    self.state.join_selected_lines(anchor, caret)
+                                } else if remove_consecutive {
+                                    self.state.remove_consecutive_duplicate_lines(anchor, caret)
+                                } else if remove_blank {
+                                    self.state
+                                        .remove_whitespace_only_lines_in_selection(anchor, caret)
+                                } else if remove_empty {
+                                    self.state.remove_empty_lines_in_selection(anchor, caret)
+                                } else if trim_both {
+                                    self.state.trim_both_whitespace_in_selection(anchor, caret)
+                                } else if trim_trailing {
+                                    self.state
+                                        .trim_trailing_whitespace_in_selection(anchor, caret)
+                                } else {
+                                    self.state
+                                        .trim_leading_whitespace_in_selection(anchor, caret)
+                                };
+                                self.status = if let Some(result) = numeric_result {
+                                    match result {
+                                        Ok(count) => format!("Reordered {count} numeric line(s)"),
+                                        Err(error) => error.into(),
+                                    }
+                                } else if cut || copy {
+                                    match (count, cut) {
+                                        (0, _) => "No selection",
+                                        (_, true) => "Cut selection",
+                                        (_, false) => "Copied selection",
+                                    }
+                                    .into()
+                                } else if blank_above || blank_below {
+                                    format!("Inserted {count} blank line(s)")
+                                } else if transpose_line {
+                                    format!("Transposed {count} line pair(s)")
+                                } else if sort_ignore_case || sort_descending_ignore_case {
+                                    format!("Sorted {count} line(s) ignoring case")
+                                } else if spaces_to_tabs || leading_spaces_to_tabs {
+                                    "Converted spaces to tabs".into()
+                                } else if tabs_to_spaces {
+                                    "Converted tabs to spaces".into()
+                                } else if begin_end_select {
+                                    if count == 0 {
+                                        "Selection start marked"
+                                    } else {
+                                        "Selection completed"
+                                    }
+                                    .into()
+                                } else if remove_line_comment {
+                                    "Removed C-style line comments".into()
+                                } else if add_line_comment {
+                                    "Added C-style line comments".into()
+                                } else if toggle_line_comment {
+                                    "Toggled C-style line comments".into()
+                                } else if stream_uncomment {
+                                    "Removed C-style stream comment delimiters".into()
+                                } else if stream_comment {
+                                    "Inserted a C-style stream comment".into()
+                                } else if sentence_case_force || sentence_case_blend {
+                                    "Converted selection to sentence case".into()
+                                } else if proper_case || proper_case_blend {
+                                    "Converted selection to proper case".into()
+                                } else if trim_all {
+                                    "Trimmed line edges and joined lines".into()
+                                } else if eol_to_spaces {
+                                    "Converted line endings to spaces".into()
+                                } else if reverse {
+                                    format!("Reversed {count} line-order item(s)")
+                                } else if split {
+                                    format!("Inserted {count} line break(s)")
+                                } else if join {
+                                    format!("Joined {count} line break(s)")
+                                } else if remove_consecutive {
+                                    format!("Removed {count} consecutive duplicate line(s)")
+                                } else if remove_empty || remove_blank {
+                                    format!("Removed {count} empty line(s)")
+                                } else {
+                                    format!("Trimmed whitespace on {count} line(s)")
+                                };
+                            }
+                        });
+                });
                 if ui.button("Settings").clicked() {
                     self.show_settings = !self.show_settings;
                 }
                 if ui.button("Plugins").clicked() {
                     self.show_plugins = !self.show_plugins;
                 }
-                ui.label("Cursors:");
-                if ui.button("Select All Case-Sensitive Words").clicked() {
-                    let count = self
-                        .state
-                        .select_all_case_sensitive_words(&mut self.cursor_set);
-                    self.status = format!("Selected {count} whole-word occurrence(s)");
-                }
-                ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
-                ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));
-                if ui.button("Replace selections").clicked() {
-                    let mut ranges = Vec::new();
-                    for pair in self.cursor_ranges.split(',') {
-                        let mut it = pair
-                            .split(':')
-                            .filter_map(|v| v.trim().parse::<usize>().ok());
-                        if let (Some(a), Some(b)) = (it.next(), it.next()) {
-                            let text = &self.state.active_document().text;
-                            let start = text
+                ui.menu_button("Help", |ui| {
+                    ui.heading("Getting started");
+                    ui.label("Open a file or create a new tab, then type in the editor.");
+                    ui.label("Use Save to write the active tab to disk.");
+                    ui.separator();
+                    egui::Grid::new("quick-start-shortcuts").show(ui, |ui| {
+                        for (action, shortcut) in [
+                            ("New document", "Ctrl/⌘+N"),
+                            ("Open a file", "Ctrl/⌘+O"),
+                            ("Save", "Ctrl/⌘+S"),
+                            ("Find", "Ctrl/⌘+F"),
+                            ("Undo", "Ctrl/⌘+Z"),
+                        ] {
+                            ui.label(action);
+                            ui.monospace(shortcut);
+                            ui.end_row();
+                        }
+                    });
+                });
+                ui.menu_button("Cursors", |ui| {
+                    if ui.button("Select All Case-Sensitive Words").clicked() {
+                        let count = self
+                            .state
+                            .select_all_case_sensitive_words(&mut self.cursor_set);
+                        self.status = format!("Selected {count} whole-word occurrence(s)");
+                    }
+                    ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
+                    ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));
+                    if ui.button("Replace selections").clicked() {
+                        let mut ranges = Vec::new();
+                        for pair in self.cursor_ranges.split(',') {
+                            let mut it = pair
+                                .split(':')
+                                .filter_map(|v| v.trim().parse::<usize>().ok());
+                            if let (Some(a), Some(b)) = (it.next(), it.next()) {
+                                let text = &self.state.active_document().text;
+                                let start = text
+                                    .lines()
+                                    .take(a.saturating_sub(1))
+                                    .map(|x| x.len() + 1)
+                                    .sum();
+                                let end = text
+                                    .lines()
+                                    .take(b)
+                                    .map(|x| x.len() + 1)
+                                    .sum::<usize>()
+                                    .min(text.len());
+                                ranges.push((start, end));
+                            }
+                        }
+                        self.state
+                            .replace_selections(&mut ranges, &self.cursor_insert);
+                    }
+                    if ui.button("Insert").clicked() {
+                        let mut positions = Vec::new();
+                        for line in self
+                            .cursor_lines
+                            .split(',')
+                            .filter_map(|v| v.trim().parse::<usize>().ok())
+                        {
+                            let pos = self
+                                .state
+                                .active_document()
+                                .text
                                 .lines()
-                                .take(a.saturating_sub(1))
+                                .take(line.saturating_sub(1))
                                 .map(|x| x.len() + 1)
                                 .sum();
-                            let end = text
-                                .lines()
-                                .take(b)
-                                .map(|x| x.len() + 1)
-                                .sum::<usize>()
-                                .min(text.len());
-                            ranges.push((start, end));
+                            positions.push(pos);
                         }
+                        self.state
+                            .insert_at_cursors(&mut positions, &self.cursor_insert);
                     }
-                    self.state
-                        .replace_selections(&mut ranges, &self.cursor_insert);
-                }
-                if ui.button("Insert").clicked() {
-                    let mut positions = Vec::new();
-                    for line in self
-                        .cursor_lines
-                        .split(',')
-                        .filter_map(|v| v.trim().parse::<usize>().ok())
-                    {
-                        let pos = self
-                            .state
-                            .active_document()
-                            .text
-                            .lines()
-                            .take(line.saturating_sub(1))
-                            .map(|x| x.len() + 1)
-                            .sum();
-                        positions.push(pos);
-                    }
-                    self.state
-                        .insert_at_cursors(&mut positions, &self.cursor_insert);
-                }
+                });
             });
             ui.horizontal_wrapped(|ui| {
                 ui.label("Find:");
                 let find = ui.add(
                     egui::TextEdit::singleline(&mut self.search)
                         .id(egui::Id::new("find"))
-                        .desired_width(160.0),
+                        .desired_width(112.0),
                 );
                 ui.label("Replace:");
                 let replace =
-                    ui.add(egui::TextEdit::singleline(&mut self.replacement).desired_width(160.0));
+                    ui.add(egui::TextEdit::singleline(&mut self.replacement).desired_width(112.0));
                 ui.checkbox(&mut self.case_sensitive, "Case");
                 ui.checkbox(&mut self.whole_word, "Word");
                 let replace_all = ui.button("Replace all");
@@ -1450,7 +1513,7 @@ impl eframe::App for RNotepadApp {
         egui::CentralPanel::default().show(ctx, |ui| {
             let report_tabs = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
             let tab_transform = report_tabs.then(|| gui_test_coordinates(ctx)).flatten();
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for (i, doc) in self.state.documents.iter().enumerate() {
                     let label = if doc.dirty {
                         format!("{} *", doc.title)
@@ -1487,91 +1550,81 @@ impl eframe::App for RNotepadApp {
                 eprintln!("RNP_GUI_ACTIVE {}", self.state.active_document().title);
             }
             ui.horizontal(|ui| {
-                ui.label("Code folds:");
-                let ranges = self.state.foldable_line_ranges();
-                for (start, end) in ranges {
-                    let folded = self.folded_blocks.contains(&start);
-                    if ui
-                        .button(format!(
-                            "{} {}-{}",
-                            if folded { "▶" } else { "▼" },
-                            start + 1,
-                            end + 1
-                        ))
-                        .clicked()
-                    {
-                        if folded {
-                            self.folded_blocks.remove(&start);
-                        } else {
-                            self.folded_blocks.insert(start);
+                ui.menu_button("Code Folds", |ui| {
+                    let ranges = self.state.foldable_line_ranges();
+                    for (start, end) in ranges {
+                        let folded = self.folded_blocks.contains(&start);
+                        if ui
+                            .button(format!(
+                                "{} {}-{}",
+                                if folded { "▶" } else { "▼" },
+                                start + 1,
+                                end + 1
+                            ))
+                            .clicked()
+                        {
+                            if folded {
+                                self.folded_blocks.remove(&start);
+                            } else {
+                                self.folded_blocks.insert(start);
+                            }
                         }
                     }
-                }
-            });
-            ui.separator();
-            ui.horizontal(|ui| {
-                let label = if self.recording_macro {
-                    "■ Stop macro"
-                } else {
-                    "● Record macro"
-                };
-                if ui.button(label).clicked() {
-                    self.recording_macro = !self.recording_macro;
-                }
-                if ui.button("▶ Replay macro").clicked() {
-                    self.macro_recording
-                        .replay(&mut self.state, &mut self.cursor_set);
-                    self.status = format!(
-                        "Replayed {} macro action(s)",
+                });
+                ui.menu_button("Macro", |ui| {
+                    let label = if self.recording_macro {
+                        "■ Stop macro"
+                    } else {
+                        "● Record macro"
+                    };
+                    if ui.button(label).clicked() {
+                        self.recording_macro = !self.recording_macro;
+                    }
+                    if ui.button("▶ Replay macro").clicked() {
+                        self.macro_recording
+                            .replay(&mut self.state, &mut self.cursor_set);
+                        self.status = format!(
+                            "Replayed {} macro action(s)",
+                            self.macro_recording.actions().len()
+                        );
+                    }
+                    if ui.button("Clear macro").clicked() {
+                        self.macro_recording = EditorMacro::default();
+                    }
+                    if ui.button("Save macro").clicked() {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .set_file_name("macro.json")
+                            .save_file()
+                        {
+                            self.status = match self.macro_recording.save(path) {
+                                Ok(()) => "Macro saved".into(),
+                                Err(error) => error.to_string(),
+                            };
+                        }
+                    }
+                    if ui.button("Load macro").clicked() {
+                        if let Some(path) = rfd::FileDialog::new().pick_file() {
+                            self.status = match EditorMacro::load(path) {
+                                Ok(recording) => {
+                                    self.macro_recording = recording;
+                                    "Macro loaded".into()
+                                }
+                                Err(error) => error.to_string(),
+                            };
+                        }
+                    }
+                    ui.label(format!(
+                        "{} action(s)",
                         self.macro_recording.actions().len()
-                    );
-                }
-                if ui.button("Clear macro").clicked() {
-                    self.macro_recording = EditorMacro::default();
-                }
-                if ui.button("Save macro").clicked() {
-                    if let Some(path) = rfd::FileDialog::new()
-                        .set_file_name("macro.json")
-                        .save_file()
-                    {
-                        self.status = match self.macro_recording.save(path) {
-                            Ok(()) => "Macro saved".into(),
-                            Err(error) => error.to_string(),
-                        };
-                    }
-                }
-                if ui.button("Load macro").clicked() {
-                    if let Some(path) = rfd::FileDialog::new().pick_file() {
-                        self.status = match EditorMacro::load(path) {
-                            Ok(recording) => {
-                                self.macro_recording = recording;
-                                "Macro loaded".into()
-                            }
-                            Err(error) => error.to_string(),
-                        };
-                    }
-                }
-                ui.label(format!(
-                    "{} action(s)",
-                    self.macro_recording.actions().len()
-                ));
+                    ));
+                });
             });
             ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("◀ Page").clicked() {
-                    self.page = self.page.saturating_sub(1);
-                }
-                let max_page = self.state.line_count().saturating_sub(1) / 40;
-                ui.label(format!("Page {}/{}", self.page + 1, max_page + 1));
-                if ui.button("Page ▶").clicked() {
-                    self.page = (self.page + 1).min(max_page);
-                }
-            });
             let font_size = self.config.font_size;
-            let dark = self.config.theme == "dark";
             let language = Language::from_path(self.state.active_document().path.as_deref());
             let folded = self.folded_blocks.clone();
             let source_text = self.state.active_document().text.clone();
+            let mut visible_lines = Vec::new();
             let display_text = if folded.is_empty() {
                 source_text.clone()
             } else {
@@ -1589,6 +1642,7 @@ impl eframe::App for RNotepadApp {
                 for (index, line) in lines.iter().enumerate() {
                     if !hidden.contains(&index) {
                         result.push((*line).to_string());
+                        visible_lines.push(index + 1);
                     }
                 }
                 result.join("\n")
@@ -1644,64 +1698,105 @@ impl eframe::App for RNotepadApp {
                 }
             }
             let doc = self.state.active_document_mut();
-            let mut layouter = move |ui: &egui::Ui, text: &str, _wrap_width: f32| {
-                ui.fonts(|fonts| {
-                    fonts.layout_job(highlighter::layout_for(text, font_size, dark, language))
-                })
+            let word_wrap = self.config.word_wrap;
+            let mut layouter = move |ui: &egui::Ui, text: &str, wrap_width: f32| {
+                let mut job = highlighter::layout_for(text, font_size, dark, language);
+                if word_wrap {
+                    job.wrap.max_width = wrap_width;
+                }
+                ui.fonts(|fonts| fonts.layout_job(job))
             };
             let mut changed = false;
             let mut clicked_line = None;
             let extend_mouse = ctx.input(|i| i.modifiers.shift);
-            ui.horizontal_top(|ui| {
-                let count = doc.text.lines().count().max(1);
-                egui::ScrollArea::vertical()
-                    .id_salt("line-numbers")
-                    .show(ui, |ui| {
-                        for n in 1..=count {
-                            if ui.selectable_label(false, format!("{n:>5}")).clicked() {
-                                clicked_line = Some(n);
+            let editor_min_height = ui.available_height();
+            egui::ScrollArea::new([!word_wrap, true])
+                .id_salt("document-scroll")
+                .auto_shrink([false; 2])
+                .show(ui, |ui| {
+                    ui.horizontal_top(|ui| {
+                        let digits = doc.text.lines().count().max(1).ilog10() + 1;
+                        let gutter_width = (digits.max(3) as f32 * font_size * 0.7) + 16.0;
+                        let (_, gutter) = ui.allocate_space(egui::vec2(gutter_width, 0.0));
+                        let editor_width = ui.available_width().max(0.0);
+                        let mut rendered = display_text.clone();
+                        let output = egui::TextEdit::multiline(if folded.is_empty() {
+                            &mut doc.text
+                        } else {
+                            &mut rendered
+                        })
+                        .id(editor_id)
+                        .interactive(editable && folded.is_empty())
+                        .desired_rows(1)
+                        .desired_width(editor_width)
+                        .min_size(egui::vec2(0.0, editor_min_height))
+                        .hint_text("Start typing, or choose Open to edit an existing file.")
+                        .layouter(&mut layouter)
+                        .show(ui);
+                        let mut logical_line = 0;
+                        let mut starts_line = true;
+                        let clip = ui.clip_rect();
+                        let gutter_color = ui.visuals().text_color().gamma_multiply(0.75);
+                        for row in &output.galley.rows {
+                            let rect = row.rect.translate(output.galley_pos.to_vec2());
+                            if starts_line && rect.max.y >= clip.min.y && rect.min.y <= clip.max.y {
+                                let line = visible_lines
+                                    .get(logical_line)
+                                    .copied()
+                                    .unwrap_or(logical_line + 1);
+                                let bounds = egui::Rect::from_min_max(
+                                    egui::pos2(gutter.left(), rect.top()),
+                                    egui::pos2(gutter.right(), rect.bottom()),
+                                );
+                                let hit = ui.interact(
+                                    bounds,
+                                    editor_id.with(("line", line)),
+                                    egui::Sense::click(),
+                                );
+                                if hit.clicked() {
+                                    clicked_line = Some(line);
+                                }
+                                ui.painter().text(
+                                    egui::pos2(gutter.right() - 6.0, rect.center().y),
+                                    egui::Align2::RIGHT_CENTER,
+                                    line,
+                                    egui::FontId::monospace(font_size),
+                                    gutter_color,
+                                );
+                            }
+                            starts_line = row.ends_with_newline;
+                            logical_line += usize::from(starts_line);
+                        }
+                        if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
+                            if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                let point =
+                                    (output.response.rect.min + egui::vec2(20.0, 8.0) + offset)
+                                        * scale;
+                                eprintln!("RNP_GUI_EDITOR {:.0} {:.0}", point.x, point.y);
                             }
                         }
-                    });
-                let mut rendered = display_text.clone();
-                let output = egui::TextEdit::multiline(if folded.is_empty() {
-                    &mut doc.text
-                } else {
-                    &mut rendered
-                })
-                .id(editor_id)
-                .interactive(editable && folded.is_empty())
-                .desired_rows(40)
-                .layouter(&mut layouter)
-                .show(ui);
-                if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
-                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
-                        let point =
-                            (output.response.rect.min + egui::vec2(20.0, 8.0) + offset) * scale;
-                        eprintln!("RNP_GUI_EDITOR {:.0} {:.0}", point.x, point.y);
-                    }
-                }
-                changed = output.response.changed();
-                if let Some(range) = output.cursor_range.filter(|_| folded.is_empty()) {
-                    let byte = |index| {
-                        doc.text
-                            .char_indices()
-                            .nth(index)
-                            .map_or(doc.text.len(), |(offset, _)| offset)
-                    };
-                    let anchor = byte(range.secondary.ccursor.index);
-                    let caret = byte(range.primary.ccursor.index);
-                    let multi_click = output.response.clicked()
-                        && ctx.input(|i| i.modifiers.command || i.modifiers.ctrl);
-                    if multi_click {
-                        self.cursor_set.add_cursor(caret);
-                        self.status = format!("Added mouse cursor at byte {caret}");
-                    } else {
-                        self.cursor_set = CursorSet::default();
-                        self.cursor_set.add_selection(anchor, caret);
-                    }
-                }
-            });
+                        changed = output.response.changed();
+                        if let Some(range) = output.cursor_range.filter(|_| folded.is_empty()) {
+                            let byte = |index| {
+                                doc.text
+                                    .char_indices()
+                                    .nth(index)
+                                    .map_or(doc.text.len(), |(offset, _)| offset)
+                            };
+                            let anchor = byte(range.secondary.ccursor.index);
+                            let caret = byte(range.primary.ccursor.index);
+                            let multi_click = output.response.clicked()
+                                && ctx.input(|i| i.modifiers.command || i.modifiers.ctrl);
+                            if multi_click {
+                                self.cursor_set.add_cursor(caret);
+                                self.status = format!("Added mouse cursor at byte {caret}");
+                            } else {
+                                self.cursor_set = CursorSet::default();
+                                self.cursor_set.add_selection(anchor, caret);
+                            }
+                        }
+                    })
+                });
             if changed {
                 doc.dirty = true;
                 if cfg!(any(target_os = "windows", target_os = "macos"))
@@ -1713,9 +1808,9 @@ impl eframe::App for RNotepadApp {
             if let Some(line) = clicked_line {
                 let offset = doc
                     .text
-                    .lines()
+                    .split_inclusive('\n')
                     .take(line.saturating_sub(1))
-                    .map(|x| x.len() + 1)
+                    .map(str::len)
                     .sum();
                 if extend_mouse && !self.cursor_set.ranges().is_empty() {
                     self.cursor_set.extend_to(0, offset);
@@ -1749,7 +1844,7 @@ impl eframe::App for RNotepadApp {
 }
 pub fn run(path: Option<std::path::PathBuf>) -> eframe::Result {
     eframe::run_native(
-        "rnotepad++",
+        "Rnotepad ++",
         eframe::NativeOptions::default(),
         Box::new(|_context| {
             let app = RNotepadApp::with_path(path);
