@@ -99,6 +99,7 @@ def main():
                     (42043, "both", trim_selection),
                     (42055, "empty", (0, 0)),
                     (42055, "empty-selection", empty_selection),
+                    (42056, "blank", (0, 0)),
                 ]:
                     send(view, 2160, anchor, caret)  # SCI_SETSEL
                     send(frame, 0x0111, command)  # WM_COMMAND

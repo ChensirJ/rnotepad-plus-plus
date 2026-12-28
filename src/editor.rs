@@ -1152,6 +1152,18 @@ impl EditorState {
     }
 
     pub fn remove_empty_lines_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
+        self.remove_blank_lines(anchor, caret, false)
+    }
+
+    pub fn remove_whitespace_only_lines_in_selection(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> usize {
+        self.remove_blank_lines(anchor, caret, true)
+    }
+
+    fn remove_blank_lines(&mut self, anchor: usize, caret: usize, include_spaces: bool) -> usize {
         let text = &self.active_document().text;
         let start = anchor.min(caret).min(text.len());
         let end = anchor.max(caret).min(text.len());
@@ -1164,9 +1176,10 @@ impl EditorState {
         while let Some(line) = lines.next() {
             let crlf = line.ends_with('\r') && lines.peek() == Some(&"\n");
             let line_end = offset + line.len() + usize::from(crlf);
-            if (line == "\r" || line == "\n")
-                && (whole_document || (start <= offset && line_end <= end))
-            {
+            let body = line.trim_end_matches(['\r', '\n']);
+            let blank =
+                body.is_empty() || (include_spaces && body.trim_matches([' ', '\t']).is_empty());
+            if blank && (whole_document || (start <= offset && line_end <= end)) {
                 removed += 1;
             } else {
                 output.push_str(line);

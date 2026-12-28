@@ -648,7 +648,8 @@ impl eframe::App for RNotepadApp {
                 let trim_leading = ui.button("Trim Leading Space").clicked();
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
-                if trim_leading || trim_both || remove_empty {
+                let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
+                if trim_leading || trim_both || remove_empty || remove_blank {
                     let id = egui::Id::new(("document-editor", self.state.active));
                     let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
                         .and_then(|state| state.cursor.char_range())
@@ -665,7 +666,10 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let count = if remove_empty {
+                    let count = if remove_blank {
+                        self.state
+                            .remove_whitespace_only_lines_in_selection(anchor, caret)
+                    } else if remove_empty {
                         self.state.remove_empty_lines_in_selection(anchor, caret)
                     } else if trim_both {
                         self.state.trim_both_whitespace_in_selection(anchor, caret)
@@ -673,7 +677,7 @@ impl eframe::App for RNotepadApp {
                         self.state
                             .trim_leading_whitespace_in_selection(anchor, caret)
                     };
-                    self.status = if remove_empty {
+                    self.status = if remove_empty || remove_blank {
                         format!("Removed {count} empty line(s)")
                     } else {
                         format!("Trimmed whitespace on {count} line(s)")
