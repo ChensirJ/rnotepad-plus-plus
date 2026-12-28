@@ -333,6 +333,15 @@ def main():
                     (root / "multiselect-skip-ranges.txt").write_bytes(
                         "".join(f"{anchor} {caret}\n" for anchor, caret in skip_ranges).encode("ascii"))
                     (root / "multiselect-skip-buffer.bin").write_bytes(contents())
+                    for command in (42094, 42095, 42096, 42097):
+                        send(view, 2160, 0, len("αlpha".encode()))
+                        send(frame, 0x0111, command)
+                        ranges = sorted((send(view, 2579, i), send(view, 2577, i))
+                                        for i in range(send(view, 2570)))
+                        print(f"Notepad++ v8.8.8 {command}: ranges={ranges!r}", flush=True)
+                        (root / f"multiselect-next-{command}.txt").write_bytes(
+                            "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
+                    (root / "multiselect-next-buffer.bin").write_bytes(contents())
                     send(view, 2160, 0, 6)
                     send(view, 2573, 7, 13)  # SCI_ADDSELECTION(caret, anchor): reverse.
                     send(view, 2573, 38, 32)  # Third, forward selection.

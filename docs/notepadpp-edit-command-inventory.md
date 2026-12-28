@@ -92,10 +92,10 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42091 | `MULTISELECTALLMATCHCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42092 | `MULTISELECTALLWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42093 | `MULTISELECTALLMATCHCASEWHOLEWORD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42094 | `MULTISELECTNEXT` | Unverified |
-| 42095 | `MULTISELECTNEXTMATCHCASE` | Unverified |
-| 42096 | `MULTISELECTNEXTWHOLEWORD` | Unverified |
-| 42097 | `MULTISELECTNEXTMATCHCASEWHOLEWORD` | Unverified |
+| 42094 | `MULTISELECTNEXT` | Selection-range and unchanged-buffer fixture wired; Windows result pending |
+| 42095 | `MULTISELECTNEXTMATCHCASE` | Selection-range and unchanged-buffer fixture wired; Windows result pending |
+| 42096 | `MULTISELECTNEXTWHOLEWORD` | Selection-range and unchanged-buffer fixture wired; Windows result pending |
+| 42097 | `MULTISELECTNEXTMATCHCASEWHOLEWORD` | Selection-range and unchanged-buffer fixture wired; Windows result pending |
 | 42098 | `MULTISELECTUNDO` | Additional-selection reverse-order undo, unchanged-buffer and range fixture wired; Windows result pending |
 | 42099 | `MULTISELECTSSKIP` | Additional-selection skip and range fixture wired; Windows result pending |
 | 42100 | `SORTLINES_LOCALE_ASCENDING` | Unverified |

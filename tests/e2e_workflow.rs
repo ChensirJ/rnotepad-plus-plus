@@ -1242,6 +1242,43 @@ fn multiselect_undo_matches_notepadpp() {
 }
 
 #[test]
+fn multiselect_next_matches_notepadpp() {
+    let input = "αlpha ΑLPHA xαlpha αlpha_\r\n(αlpha)\n";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let oracle = std::env::var_os("RNP_WHOLE_WORD_ORACLE").map(std::path::PathBuf::from);
+    for (match_case, whole_word, command, expected) in [
+        (false, false, 42094, vec![(0, 6), (7, 13)]),
+        (true, false, 42095, vec![(0, 6), (15, 21)]),
+        (false, true, 42096, vec![(0, 6), (7, 13)]),
+        (true, true, 42097, vec![(0, 6), (32, 38)]),
+    ] {
+        let mut cursors = CursorSet {
+            positions: vec![(0, "αlpha".len())],
+        };
+        assert!(editor.select_next_matching_occurrence(&mut cursors, match_case, whole_word));
+        assert_eq!(cursors.ranges(), expected.as_slice(), "command {command}");
+        assert_eq!(editor.active_document().text, input);
+        assert!(!editor.active_document().dirty);
+        if let Some(root) = &oracle {
+            assert_eq!(
+                fs::read(root.join("multiselect-next-buffer.bin")).unwrap(),
+                input.as_bytes()
+            );
+            let ranges: String = expected.iter().map(|(a, c)| format!("{a} {c}\n")).collect();
+            assert_eq!(
+                fs::read_to_string(root.join(format!("multiselect-next-{command}.txt"))).unwrap(),
+                ranges
+            );
+            println!(
+                "Notepad++ v8.8.8 {command}: next occurrence ranges {:?} and complete buffer match",
+                cursors.ranges()
+            );
+        }
+    }
+}
+
+#[test]
 fn multiselect_skip_matches_notepadpp() {
     let mut cursors = CursorSet {
         positions: vec![(0, 6), (7, 13), (32, 38)],

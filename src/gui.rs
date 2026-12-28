@@ -1276,6 +1276,25 @@ impl eframe::App for RNotepadApp {
                             ui.close_menu();
                         }
                     }
+                    for (label, match_case, whole_word) in [
+                        ("Select Next Occurrence", false, false),
+                        ("Select Next Occurrence (Match Case)", true, false),
+                        ("Select Next Whole Word", false, true),
+                        ("Select Next Whole Word (Match Case)", true, true),
+                    ] {
+                        if ui.button(label).clicked() {
+                            let added = self.state.select_next_matching_occurrence(
+                                &mut self.cursor_set,
+                                match_case,
+                                whole_word,
+                            );
+                            self.status =
+                                format!("{} selection(s) remain", self.cursor_set.ranges().len());
+                            if added {
+                                ui.close_menu();
+                            }
+                        }
+                    }
                     ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
                     ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));
                     if ui.button("Replace selections").clicked() {

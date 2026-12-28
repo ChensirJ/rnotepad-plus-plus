@@ -2385,6 +2385,48 @@ impl EditorState {
         cursors.positions.len()
     }
 
+    pub fn select_next_matching_occurrence(
+        &self,
+        cursors: &mut CursorSet,
+        case_sensitive: bool,
+        whole_word: bool,
+    ) -> bool {
+        let text = &self.active_document().text;
+        let Some(&(anchor, caret)) = cursors.positions.first() else {
+            return false;
+        };
+        let (start, end) = (anchor.min(caret), anchor.max(caret));
+        let Some(query) = text.get(start..end).filter(|query| !query.is_empty()) else {
+            return false;
+        };
+        let char_count = query.chars().count();
+        let matches = self.find_all(query, case_sensitive, whole_word);
+        let ranges = |start: usize| {
+            let end = text[start..]
+                .char_indices()
+                .nth(char_count)
+                .map_or(text.len(), |(offset, _)| start + offset);
+            (start, end)
+        };
+        let next = matches
+            .iter()
+            .copied()
+            .filter(|&candidate| candidate >= end)
+            .chain(
+                matches
+                    .iter()
+                    .copied()
+                    .filter(|&candidate| candidate < start),
+            )
+            .map(ranges)
+            .next();
+        let Some(range) = next else {
+            return false;
+        };
+        cursors.add_selection(range.0, range.1);
+        true
+    }
+
     pub fn find_all(&self, query: &str, case_sensitive: bool, whole_word: bool) -> Vec<usize> {
         if query.is_empty() {
             return Vec::new();
