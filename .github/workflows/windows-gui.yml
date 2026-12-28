@@ -40,6 +40,10 @@ jobs:
         run: python3 .github/scripts/desktop-gui-save.py "$RNP_GUI_BINARY" undo-redo
         env:
           RNP_GUI_ARTIFACT_DIR: ${{ runner.temp }}/rnp-gui-artifacts
+      - name: Install PDF verification dependency
+        if: always()
+        shell: bash
+        run: python3 -m pip install --disable-pip-version-check pypdf
       - name: Native Print to PDF
         if: always()
         shell: bash
