@@ -38,17 +38,17 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42035 | `BLOCK_COMMENT_SET` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42036 | `BLOCK_UNCOMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42037 | `COLUMNMODETIP` | Unverified |
-| 42038 | `PASTE_AS_HTML` | Unverified |
-| 42039 | `PASTE_AS_RTF` | Unverified |
+| 42038 | `PASTE_AS_HTML` | Implemented; official-binary comparison pending |
+| 42039 | `PASTE_AS_RTF` | Implemented; official-binary comparison pending |
 | 42042 | `TRIMLINEHEAD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42043 | `TRIM_BOTH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42044 | `EOL2WS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42045 | `TRIMALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42046 | `TAB2SW` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42047 | `STREAM_UNCOMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42048 | `COPY_BINARY` | Unverified |
-| 42049 | `CUT_BINARY` | Unverified |
-| 42050 | `PASTE_BINARY` | Unverified |
+| 42048 | `COPY_BINARY` | Implemented; official-binary comparison pending |
+| 42049 | `CUT_BINARY` | Implemented; official-binary comparison pending |
+| 42050 | `PASTE_BINARY` | Implemented; official-binary comparison pending |
 | 42051 | `CHAR_PANEL` | Unverified |
 | 42052 | `CLIPBOARDHISTORY_PANEL` | Unverified |
 | 42053 | `SW2TAB_LEADING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -73,14 +73,14 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42072 | `RANDOMCASE` | Implemented; official-binary comparison pending |
 | 42073 | `OPENASFILE` | Unverified |
 | 42074 | `OPENINFOLDER` | Unverified |
-| 42075 | `SEARCHONINTERNET` | Unverified |
+| 42075 | `SEARCHONINTERNET` | Implemented; official-binary comparison pending |
 | 42076 | `CHANGESEARCHENGINE` | Unverified |
 | 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42078 | `SORTLINES_RANDOMLY` | Implemented; official-binary comparison pending |
 | 42079 | `REMOVE_ANY_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42081 | `SORTLINES_LEXICO_CASE_INSENS_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42082 | `COPY_LINK` | Unverified |
+| 42082 | `COPY_LINK` | Implemented; official-binary comparison pending |
 | 42083 | `SORTLINES_REVERSE_ORDER` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42084 | `INSERT_DATETIME_SHORT` | Implemented; official-binary comparison pending |
 | 42085 | `INSERT_DATETIME_LONG` | Implemented; official-binary comparison pending |
