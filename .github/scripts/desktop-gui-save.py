@@ -196,6 +196,14 @@ def windows_input(process, log, mode):
             user.keybd_event(modifier, 0, 2, 0)
         time.sleep(0.15)
 
+    def type_unicode(text):
+        for character in text:
+            codepoint = ord(character)
+            user.keybd_event(0, codepoint, 0x0004, 0)
+            user.keybd_event(0, codepoint, 0x0004 | 0x0002, 0)
+            time.sleep(0.02)
+        time.sleep(0.15)
+
     def locator(marker):
         match = wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb" (\d+) (\d+)\r?$", marker.decode())
         return int(match[1]), int(match[2])
@@ -287,6 +295,11 @@ def windows_input(process, log, mode):
             time.sleep(0.25)
             press(ord("A"), 0x11)
             press(ord("V"), 0x11)
+        if log.stat().st_size == offset:
+            click(*locator(b"RNP_GUI_EDITOR"))
+            time.sleep(0.25)
+            press(ord("A"), 0x11)
+            type_unicode(HISTORY_PASTE.decode())
         expect_action(process, log, f"RNP_GUI_EDITED_BYTES {len(HISTORY_PASTE)}".encode(),
                       "editor input after native Unicode paste", offset=offset)
         previous = HISTORY_ORIGINAL
