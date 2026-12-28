@@ -1117,7 +1117,13 @@ def main():
                 seeded = reseed_locale()
                 send(view, 2160, seeded.index(b"b\r\n"), seeded.index(b"item2"))
                 send(frame, 0x0111, 42100)
-                (root / "sort-locale-line-start-edited.bin").write_bytes(contents())
+                edited = contents()
+                if edited == seeded:
+                    raise AssertionError("Notepad++ 42100 line-start sort did not change the buffer")
+                (root / "sort-locale-line-start-edited.bin").write_bytes(edited)
+                send(view, 2176)
+                if contents() != seeded:
+                    raise AssertionError("Notepad++ 42100 line-start single undo did not restore seeded bytes")
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ locale-sort line-start cleanup did not restore the base document")
