@@ -1489,6 +1489,8 @@ def main():
                     user.GetDlgCtrlID.restype = c.c_int
                     user.GetWindowRect.argtypes = [w.HWND, c.POINTER(w.RECT)]
                     user.GetWindowRect.restype = w.BOOL
+                    user.GetParent.argtypes = [w.HWND]
+                    user.GetParent.restype = w.HWND
 
                     def titled_windows(title, clazz=None):
                         found = []
@@ -1517,6 +1519,7 @@ def main():
                         while time.monotonic() < deadline:
                             matches = titled_windows(title)
                             if matches:
+                                print(f"Notepad++ windows titled {title!r}: {matches!r}", flush=True)
                                 return matches[0]
                             time.sleep(0.1)
                         raise RuntimeError(f"Notepad++ window {title!r} did not appear")
@@ -1688,11 +1691,11 @@ def main():
                             value = c.create_unicode_buffer(256)
                             user.GetDlgItemTextW(dialog, control_id, value, len(value))
                             fields[control_id] = value.value
-                        print(f"Notepad++ 42034 dialog text-check={text_check} fields={fields!r}", flush=True)
+                        print(f"Notepad++ 42034 dialog={dialog} parent(2034)="
+                              f"{user.GetParent(user.GetDlgItem(dialog, 2034))} "
+                              f"text-check={text_check} fields={fields!r}", flush=True)
                         user.SendMessageW(user.GetDlgItem(dialog, 1), 0x00F5, 0, 0)  # BM_CLICK OK
                         time.sleep(0.1)
-                        print(f"Notepad++ 42034 dialog visible after OK: "
-                              f"{user.IsWindowVisible(dialog)}", flush=True)
 
                     reset_document(b"abcd\r\nefgh\r\nijkl")
                     send(view, 2160, 1, 1)
