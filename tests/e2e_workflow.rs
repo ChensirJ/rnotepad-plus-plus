@@ -1164,6 +1164,32 @@ fn remove_any_duplicate_lines_removes_nonadjacent_unicode_duplicate_and_undoes()
 }
 
 #[test]
+fn whole_word_multiselect_matches_notepadpp() {
+    let input = "αlpha ΑLPHA xαlpha αlpha_\r\n(αlpha)\n";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let mut cursors = CursorSet {
+        positions: vec![(0, "αlpha".len())],
+    };
+    assert_eq!(editor.select_all_case_sensitive_words(&mut cursors), 2);
+    let last = input.rfind("αlpha").unwrap();
+    assert_eq!(cursors.ranges(), &[(0, 6), (last, last + 6)]);
+    assert_eq!(editor.active_document().text, input);
+    assert!(!editor.active_document().dirty);
+    if let Some(root) = std::env::var_os("RNP_WHOLE_WORD_ORACLE").map(std::path::PathBuf::from) {
+        assert_eq!(
+            fs::read(root.join("whole-word-buffer.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("whole-word-ranges.txt")).unwrap(),
+            format!("0 6\n{last} {}\n", last + 6)
+        );
+        println!("Notepad++ v8.8.8 42093: case-sensitive whole-word ranges {:?} and complete buffer match", cursors.ranges());
+    }
+}
+
+#[test]
 fn select_all_occurrences_matches_case_sensitive_notepadpp_ranges() {
     let input = "\r\n  keep\r\n\tαlpha \t\r\n\tΑLPHA \t\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

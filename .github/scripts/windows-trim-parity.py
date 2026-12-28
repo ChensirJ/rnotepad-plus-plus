@@ -62,6 +62,7 @@ def main():
     mode.add_argument("--gui-notifications", type=Path, metavar="BINARY")
     mode.add_argument("--copy-all-names", action="store_true")
     mode.add_argument("--copy-all-paths", action="store_true")
+    mode.add_argument("--whole-word-multiselect", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -181,10 +182,12 @@ def main():
         document_dir = root if args.third_party else root / "Unicode α セクション"
         document_dir.mkdir(exist_ok=True)
         document = document_dir / "mixed-eol.txt"
+        if args.whole_word_multiselect:
+            fixture = "αlpha ΑLPHA xαlpha αlpha_\r\n(αlpha)\n".encode()
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
-        headers = {} if args.third_party or copy_tabs else {
+        headers = {} if args.third_party or copy_tabs or args.whole_word_multiselect else {
             "PluginInterface.h": "PowerEditor/src/MISC/PluginsManager/",
             "Notepad_plus_msgs.h": "PowerEditor/src/MISC/PluginsManager/",
             "Scintilla.h": "scintilla/include/",
@@ -198,7 +201,7 @@ def main():
         plugin_fixtures = [("append", "ParityAppend"), ("selection", "ParitySelection")]
         if args.notifications:
             plugin_fixtures = [("notifications", "ParityNotifications")]
-        for kind, stem in ([] if args.third_party or copy_tabs else plugin_fixtures):
+        for kind, stem in ([] if args.third_party or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
             plugins[kind] = plugin = plugin_dir / f"{stem}.dll"
@@ -281,6 +284,21 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.whole_word_multiselect:
+                    send(view, 2160, 0, len("αlpha".encode()))
+                    send(view, 2563, 1)  # SCI_SETMULTIPLESELECTION
+                    send(frame, 0x0111, 42093)  # IDM_EDIT_MULTISELECTALLMATCHCASEWHOLEWORD
+                    ranges = sorted((send(view, 2579, i), send(view, 2577, i))
+                                    for i in range(send(view, 2570)))
+                    print(f"Notepad++ v8.8.8 42093: ranges={ranges!r}, buffer={len(contents())} bytes", flush=True)
+                    (root / "whole-word-buffer.bin").write_bytes(contents())
+                    (root / "whole-word-ranges.txt").write_bytes(
+                        "".join(f"{anchor} {caret}\n" for anchor, caret in ranges).encode("ascii"))
+                    subprocess.run([
+                        "cargo", "test", "--test", "e2e_workflow", "whole_word_multiselect_matches_notepadpp",
+                        "--", "--exact", "--nocapture",
+                    ], env={**os.environ, "RNP_WHOLE_WORD_ORACLE": str(root)}, check=True, timeout=120)
+                    return
                 if copy_tabs:
                     command = 42088 if args.copy_all_paths else 42087
                     test = ("copy_all_paths_matches_tab_order_and_clipboard" if args.copy_all_paths

@@ -2325,6 +2325,31 @@ impl EditorState {
         doc.dirty = true;
     }
 
+    pub fn select_all_case_sensitive_words(&self, cursors: &mut CursorSet) -> usize {
+        let text = &self.active_document().text;
+        if cursors
+            .positions
+            .first()
+            .is_some_and(|(anchor, caret)| anchor == caret)
+        {
+            cursors.select_words(text);
+        }
+        let Some(query) = cursors
+            .positions
+            .first()
+            .and_then(|&(anchor, caret)| text.get(anchor.min(caret)..anchor.max(caret)))
+            .filter(|query| !query.is_empty())
+        else {
+            return 0;
+        };
+        cursors.positions = self
+            .find_all(query, true, true)
+            .into_iter()
+            .map(|start| (start, start + query.len()))
+            .collect();
+        cursors.positions.len()
+    }
+
     pub fn find_all(&self, query: &str, case_sensitive: bool, whole_word: bool) -> Vec<usize> {
         if query.is_empty() {
             return Vec::new();

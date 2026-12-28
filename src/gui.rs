@@ -1175,6 +1175,12 @@ impl eframe::App for RNotepadApp {
                     self.show_plugins = !self.show_plugins;
                 }
                 ui.label("Cursors:");
+                if ui.button("Select All Case-Sensitive Words").clicked() {
+                    let count = self
+                        .state
+                        .select_all_case_sensitive_words(&mut self.cursor_set);
+                    self.status = format!("Selected {count} whole-word occurrence(s)");
+                }
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_lines).hint_text("1,3"));
                 ui.add(egui::TextEdit::singleline(&mut self.cursor_insert).hint_text("text"));
                 if ui.button("Replace selections").clicked() {
