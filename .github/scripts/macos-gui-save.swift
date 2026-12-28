@@ -6,7 +6,10 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-guard let pid = pid_t(CommandLine.arguments[1]), CGPreflightPostEventAccess() else {
+guard CommandLine.arguments.count >= 3, let pid = pid_t(CommandLine.arguments[1]) else {
+    fail("Expected editor PID and test mode")
+}
+guard CGPreflightPostEventAccess() else {
     fail("macOS GUI input requires permission to post Quartz events")
 }
 
@@ -58,9 +61,26 @@ func key(_ code: CGKeyCode, flags: CGEventFlags = []) {
     }
 }
 
-click(180, 160)
-key(0, flags: .maskCommand)  // Cmd+A
-key(0)  // a
-key(11) // b
-key(8)  // c
-click(99, 40) // Save, below the native title bar
+let mode = CommandLine.arguments[2]
+if mode == "save" {
+    click(180, 160)
+    key(0, flags: .maskCommand)  // Cmd+A
+    key(0)  // a
+    key(11) // b
+    key(8)  // c
+    click(99, 40) // Save, below the native title bar
+} else {
+    let points = CommandLine.arguments.dropFirst(3).compactMap(Int.init)
+    guard points.count == 8, ["replace-save", "miss-replace", "miss-save"].contains(mode) else {
+        fail("Expected a replace mode and four window-relative control coordinates")
+    }
+    func clickControl(_ index: Int) {
+        click(CGFloat(points[index]), CGFloat(points[index + 1]))
+    }
+    clickControl(0) // Find
+    for code: CGKeyCode in [45, 14, 14, 2, 37, 14] { key(code) } // needle
+    clickControl(2) // Replace
+    for code: CGKeyCode in [35, 0, 17, 8, 4] { key(code) } // patch
+    clickControl(mode == "miss-replace" ? 2 : 4)
+    clickControl(mode == "miss-save" ? 0 : 6)
+}

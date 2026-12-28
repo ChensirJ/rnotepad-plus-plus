@@ -9,6 +9,18 @@ import tempfile
 import time
 
 
+def control_coordinates(process, log):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"Editor exited before reporting controls: {process.returncode}")
+        locators = re.findall(rb"^RNP_GUI_LOCATORS ((?:\d+ ){7}\d+)\r?$", log.read_bytes(), re.M)
+        if locators:
+            return list(map(int, locators[-1].split()))
+        time.sleep(0.1)
+    raise RuntimeError("Editor did not report Find, Replace, Replace all and Save coordinates")
+
+
 def windows_input(process, log, mode):
     from ctypes import wintypes
 
@@ -67,17 +79,7 @@ def windows_input(process, log, mode):
         time.sleep(0.2)
 
     if mode != "save":
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                raise RuntimeError(f"Editor exited before reporting controls: {process.returncode}")
-            locators = re.findall(rb"^RNP_GUI_LOCATORS ((?:\d+ ){7}\d+)\r?$", log.read_bytes(), re.M)
-            if locators:
-                coordinates = list(map(int, locators[-1].split()))
-                break
-            time.sleep(0.1)
-        else:
-            raise RuntimeError("Editor did not report Find, Replace, Replace all and Save coordinates")
+        coordinates = control_coordinates(process, log)
         find, replace, replace_all, save = (coordinates[i:i + 2] for i in range(0, 8, 2))
         click(*find, pixels=True)
         type_letters("needle")
@@ -104,8 +106,6 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
-    if mode != "save" and sys.platform != "win32":
-        parser.error("Replace all mouse automation requires Windows")
     original, expected = b"Original text\n", b"abc"
     if mode != "save":
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
@@ -126,8 +126,9 @@ def main():
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
                 elif sys.platform == "darwin":
+                    coordinates = control_coordinates(process, log) if mode != "save" else []
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
-                                    str(process.pid)], check=True, timeout=90)
+                                    str(process.pid), mode, *map(str, coordinates)], check=True, timeout=90)
                 else:
                     raise RuntimeError(f"Unsupported desktop: {sys.platform}")
                 actual = document.read_bytes()

@@ -176,11 +176,15 @@ jobs:
           python3 .github/scripts/desktop-gui-save.py "$binary"
         env:
           TARGET: ${{ matrix.target }}
-      - name: Windows GUI mouse Replace all and Save
-        if: runner.os == 'Windows'
+      - name: Windows and macOS GUI mouse Replace all and Save
+        if: runner.os != 'Linux'
         shell: bash
         run: |
-          driver=(python3 .github/scripts/desktop-gui-save.py "$RNP_WINDOWS_GUI_TEST_BINARY")
+          binary="target/${TARGET}/release/rnotepad-plus-plus"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            binary="$RNP_WINDOWS_GUI_TEST_BINARY"
+          fi
+          driver=(python3 .github/scripts/desktop-gui-save.py "$binary")
           "${driver[@]}" replace-save
           for mode in miss-replace miss-save; do
             if "${driver[@]}" "$mode"; then
@@ -194,6 +198,8 @@ jobs:
               fi
             fi
           done
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Performance smoke benchmark
         shell: bash
         run: |

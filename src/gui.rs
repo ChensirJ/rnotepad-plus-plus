@@ -773,16 +773,30 @@ impl eframe::App for RNotepadApp {
                 let replace_all = ui.button("Replace all");
                 if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
                     let scale = ctx.pixels_per_point();
-                    let pixels = |point: egui::Pos2| {
-                        format!("{:.0} {:.0}", point.x * scale, point.y * scale)
+                    let transform = if cfg!(target_os = "macos") {
+                        ctx.input(|input| {
+                            let viewport = input.viewport();
+                            Some((
+                                viewport.inner_rect?.min - viewport.outer_rect?.min,
+                                scale / viewport.native_pixels_per_point?,
+                            ))
+                        })
+                    } else {
+                        Some((egui::Vec2::ZERO, scale))
                     };
-                    eprintln!(
-                        "RNP_GUI_LOCATORS {} {} {} {}",
-                        pixels(find.rect.center()),
-                        pixels(replace.rect.center()),
-                        pixels(replace_all.rect.center()),
-                        pixels(save_center)
-                    );
+                    if let Some((offset, scale)) = transform {
+                        let coordinate = |point: egui::Pos2| {
+                            let point = (point + offset) * scale;
+                            format!("{:.0} {:.0}", point.x, point.y)
+                        };
+                        eprintln!(
+                            "RNP_GUI_LOCATORS {} {} {} {}",
+                            coordinate(find.rect.center()),
+                            coordinate(replace.rect.center()),
+                            coordinate(replace_all.rect.center()),
+                            coordinate(save_center)
+                        );
+                    }
                 }
                 if replace_all.clicked() {
                     let count = self.state.replace_all_matching(
