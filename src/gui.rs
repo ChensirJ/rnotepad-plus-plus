@@ -695,6 +695,7 @@ impl eframe::App for RNotepadApp {
                 let proper_case = ui.button("Proper Case (Force)").clicked();
                 let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
                 let sentence_case_force = ui.button("Sentence Case (Force)").clicked();
+                let sentence_case_blend = ui.button("Sentence Case (Blend)").clicked();
                 let remove_empty = ui.button("Remove Empty Lines").clicked();
                 let remove_blank = ui.button("Remove Empty Lines (Including Spaces)").clicked();
                 let remove_consecutive = ui.button("Remove Consecutive Duplicate Lines").clicked();
@@ -729,6 +730,7 @@ impl eframe::App for RNotepadApp {
                     || proper_case
                     || proper_case_blend
                     || sentence_case_force
+                    || sentence_case_blend
                     || remove_empty
                     || remove_blank
                     || remove_consecutive
@@ -851,13 +853,16 @@ impl eframe::App for RNotepadApp {
                     } else if proper_case
                         || proper_case_blend
                         || sentence_case_force
+                        || sentence_case_blend
                         || trim_all
                         || eol_to_spaces
                         || tabs_to_spaces
                         || spaces_to_tabs
                         || leading_spaces_to_tabs
                     {
-                        let selection = if sentence_case_force {
+                        let selection = if sentence_case_blend {
+                            self.state.sentence_case_blend(anchor, caret)
+                        } else if sentence_case_force {
                             self.state.sentence_case_force(anchor, caret)
                         } else if proper_case_blend {
                             self.state.proper_case_blend(anchor, caret)
@@ -932,7 +937,7 @@ impl eframe::App for RNotepadApp {
                         "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
-                    } else if sentence_case_force {
+                    } else if sentence_case_force || sentence_case_blend {
                         "Converted selection to sentence case".into()
                     } else if proper_case || proper_case_blend {
                         "Converted selection to proper case".into()

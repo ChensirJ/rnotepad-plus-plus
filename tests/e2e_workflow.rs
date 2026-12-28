@@ -35,6 +35,17 @@ fn sentence_case_force_compares_buffer_selection_undo_and_redo() {
     );
 }
 
+#[test]
+fn sentence_case_blend_compares_buffer_selection_undo_and_redo() {
+    assert_case_conversion(
+        42070,
+        "sentence-case-blend",
+        "hELLO. αLPHA and i aRE HERE.\r\n\r\nnEXT lINE",
+        "HELLO. ΑLPHA and I aRE HERE.\r\n\r\nNEXT lINE",
+        EditorState::sentence_case_blend,
+    );
+}
+
 fn assert_case_conversion(
     command: u32,
     stem: &str,

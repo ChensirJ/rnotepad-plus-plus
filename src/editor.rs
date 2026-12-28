@@ -892,6 +892,19 @@ impl EditorState {
     }
 
     pub fn sentence_case_force(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        self.sentence_case(anchor, caret, true)
+    }
+
+    pub fn sentence_case_blend(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        self.sentence_case(anchor, caret, false)
+    }
+
+    fn sentence_case(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        force: bool,
+    ) -> Option<(usize, usize)> {
         let (start, end) = (anchor.min(caret), anchor.max(caret));
         let selection = self.active_document().text.get(start..end)?;
         let mut output = String::with_capacity(selection.len());
@@ -902,7 +915,11 @@ impl EditorState {
         while let Some(ch) = chars.next() {
             let next = chars.peek().copied();
             let converted = if ch.is_alphabetic() {
-                let mut mapped = single_char_case(ch, new_sentence);
+                let mut mapped = if new_sentence || force {
+                    single_char_case(ch, new_sentence)
+                } else {
+                    ch
+                };
                 if mapped == 'i'
                     && (previous.is_whitespace() || matches!(previous, '(' | '"'))
                     && next.is_some_and(|next| next.is_whitespace() || next == '\'')

@@ -68,7 +68,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42067 | `PROPERCASE_FORCE` | Windows buffer, selection, undo and redo comparison wired; result pending |
 | 42068 | `PROPERCASE_BLEND` | Windows buffer, selection, undo and redo comparison wired; result pending |
 | 42069 | `SENTENCECASE_FORCE` | Windows buffer, selection, undo and redo comparison wired; result pending |
-| 42070 | `SENTENCECASE_BLEND` | Unverified |
+| 42070 | `SENTENCECASE_BLEND` | Windows buffer, selection, undo and redo comparison wired; result pending |
 | 42071 | `INVERTCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42072 | `RANDOMCASE` | Unverified |
 | 42073 | `OPENASFILE` | Unverified |

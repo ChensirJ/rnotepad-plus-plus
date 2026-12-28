@@ -606,6 +606,7 @@ def main():
                     (42067, "proper-case", "Seed parity proper case", "mIXed dON’T αLPHA"),
                     (42068, "proper-case-blend", "Seed parity proper case", "mIXed dON’T αLPHA"),
                     (42069, "sentence-case-force", "Seed parity sentence case", "hELLO. αLPHA and i aRE HERE.\r\n\r\nnEXT lINE"),
+                    (42070, "sentence-case-blend", "Seed parity sentence case", "hELLO. αLPHA and i aRE HERE.\r\n\r\nnEXT lINE"),
                 ]:
                     seed = find_command(user.GetMenu(frame), label)
                     if seed is None:
