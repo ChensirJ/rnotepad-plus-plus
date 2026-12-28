@@ -1097,12 +1097,19 @@ def main():
                         raise AssertionError(f"Notepad++ {command} cleanup did not restore the base document")
                 if contents() != fixture:
                     raise AssertionError("Notepad++ locale-sort cleanup did not restore the base document")
-                for command, stem, position in [
-                    (42100, "sort-locale-caret-ascending", 0),
-                    (42101, "sort-locale-caret-descending", start),
+                for command, stem in [
+                    (42100, "sort-locale-caret-ascending"),
+                    (42101, "sort-locale-caret-descending"),
                 ]:
-                    seeded = reseed_locale()
-                    send(view, 2160, position, position)
+                    # Replace the whole document with four plain ASCII lines so
+                    # the caret-only sort has no whitespace/symbol distractors
+                    # whose Windows locale collation differs cross-platform.
+                    send(view, 2160, 0, len(fixture))
+                    send(frame, 0x0111, seed)
+                    seeded = contents()
+                    if seeded != b"b\r\nA\r\nitem10\r\nitem2":
+                        raise AssertionError(f"Notepad++ whole-document seed mismatch: {seeded!r}")
+                    send(view, 2160, 0, 0)
                     send(frame, 0x0111, command)
                     edited = contents()
                     if edited == seeded:

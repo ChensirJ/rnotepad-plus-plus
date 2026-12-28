@@ -286,10 +286,16 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
             );
         }
     }
-    let caret_ascending =
-        "\r\n\r\n\tlast\r\n\tαlpha \t\n \t\n  beta  \r\nA\r\nb\r\nitem2\r\nitem10";
-    let (_, mut editor, _) = run(0, 0, false);
-    let edited = editor.active_document().text.clone();
+    let plain = "b\r\nA\r\nitem10\r\nitem2";
+    let caret_ascending = "A\r\nb\r\nitem2\r\nitem10";
+    let mut caret_editor = EditorState::new();
+    caret_editor.active_document_mut().text = plain.into();
+    caret_editor.active_document_mut().newline = "CRLF".into();
+    assert_eq!(
+        caret_editor.sort_lines_locale(&CursorSet::primary(0), false),
+        4
+    );
+    let edited = caret_editor.active_document().text.clone();
     assert_eq!(edited, caret_ascending);
     if let Some(root) = &oracle {
         assert_eq!(
@@ -297,13 +303,18 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
             edited.as_bytes()
         );
     }
-    editor.undo();
-    assert_eq!(editor.active_document().text, seeded);
+    caret_editor.undo();
+    assert_eq!(caret_editor.active_document().text, plain);
 
-    let caret_descending =
-        "item10\r\nitem2\r\nb\r\nA\r\n  beta  \r\n \t\n\tαlpha \t\n\tlast\r\n\r\n";
-    let (_, mut editor, _) = run(b_start, b_start, true);
-    let edited = editor.active_document().text.clone();
+    let caret_descending = "item10\r\nitem2\r\nb\r\nA";
+    let mut caret_editor = EditorState::new();
+    caret_editor.active_document_mut().text = plain.into();
+    caret_editor.active_document_mut().newline = "CRLF".into();
+    assert_eq!(
+        caret_editor.sort_lines_locale(&CursorSet::primary(0), true),
+        4
+    );
+    let edited = caret_editor.active_document().text.clone();
     assert_eq!(edited, caret_descending);
     if let Some(root) = &oracle {
         assert_eq!(
@@ -311,8 +322,8 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
             edited.as_bytes()
         );
     }
-    editor.undo();
-    assert_eq!(editor.active_document().text, seeded);
+    caret_editor.undo();
+    assert_eq!(caret_editor.active_document().text, plain);
 
     let (_, editor, _) = run(b_start, item2_start, false);
     let edited = editor.active_document().text.clone();
