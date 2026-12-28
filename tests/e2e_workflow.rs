@@ -2297,3 +2297,41 @@ fn user_read_only_toggles_active_document_and_all_documents() {
     assert_eq!(editor.set_all_user_read_only(false), 2);
     assert!(editor.documents.iter().all(|doc| !doc.read_only));
 }
+
+#[test]
+fn read_only_commands_match_notepadpp() {
+    let input = "read only fixture\r\nsecond line\n";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let oracle = std::env::var_os("RNP_READ_ONLY_ORACLE").map(std::path::PathBuf::from);
+    fn check(
+        editor: &EditorState,
+        oracle: &Option<std::path::PathBuf>,
+        input: &str,
+        stage: &str,
+        command: u32,
+        value: bool,
+    ) {
+        if let Some(root) = oracle {
+            let recorded =
+                fs::read_to_string(root.join(format!("read-only-{command}-{stage}.txt"))).unwrap();
+            assert_eq!(
+                recorded.trim(),
+                if value { "1" } else { "0" },
+                "stage {stage}"
+            );
+        }
+        assert_eq!(editor.active_document().text, input);
+    }
+    check(&editor, &oracle, input, "before", 42028, false);
+    assert!(editor.toggle_user_read_only());
+    check(&editor, &oracle, input, "after", 42028, true);
+    assert!(!editor.toggle_user_read_only());
+    check(&editor, &oracle, input, "restored", 42028, false);
+    check(&editor, &oracle, input, "before", 42102, false);
+    editor.set_all_user_read_only(true);
+    check(&editor, &oracle, input, "after", 42102, true);
+    check(&editor, &oracle, input, "before", 42103, true);
+    editor.set_all_user_read_only(false);
+    check(&editor, &oracle, input, "after", 42103, false);
+}

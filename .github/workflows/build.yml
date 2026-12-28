@@ -60,6 +60,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5
         run: python .github/scripts/windows-trim-parity.py --whole-word-multiselect
+      - name: Notepad++ v8.8.8 read-only command comparison
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 5
+        run: python .github/scripts/windows-trim-parity.py --read-only
       - name: Notepad++ v8.8.8 dual-host plugin notification comparison
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5

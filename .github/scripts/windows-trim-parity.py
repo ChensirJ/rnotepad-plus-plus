@@ -64,6 +64,7 @@ def main():
     mode.add_argument("--copy-all-paths", action="store_true")
     mode.add_argument("--whole-word-multiselect", action="store_true")
     mode.add_argument("--dual-view", action="store_true")
+    mode.add_argument("--read-only", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -185,6 +186,8 @@ def main():
         document = document_dir / "mixed-eol.txt"
         if args.whole_word_multiselect:
             fixture = "αlpha ΑLPHA xαlpha αlpha_\r\n(αlpha)\n".encode()
+        if args.read_only:
+            fixture = b"read only fixture\r\nsecond line\n"
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
@@ -307,6 +310,35 @@ def main():
                             "RNP_VIEW_DLL": str(plugins["views"]), "RNP_VIEW_ORACLE": str(root),
                             "RNP_VIEW_PRIMARY": str(primary), "RNP_VIEW_SECONDARY": str(document)},
                         check=True, timeout=120)
+                    return
+                if args.read_only:
+                    readonly_states = []
+                    def record(command, stage):
+                        value = send(view, 2150)  # SCI_GETREADONLY
+                        buffer = contents()
+                        if buffer != fixture:
+                            raise AssertionError(f"Notepad++ {command} changed the buffer at {stage}")
+                        readonly_states.append((command, stage, value))
+                        (root / f"read-only-{command}-{stage}.txt").write_text(f"{value}\n", encoding="ascii", newline="\n")
+                        print(f"Notepad++ v8.8.8 {command} {stage}: read_only={value}, buffer unchanged", flush=True)
+                    for command in (42028,):
+                        record(command, "before")
+                        send(frame, 0x0111, command)
+                        record(command, "after")
+                        send(frame, 0x0111, command)
+                        record(command, "restored")
+                    for command in (42102,):
+                        record(command, "before")
+                        send(frame, 0x0111, command)
+                        record(command, "after")
+                    for command in (42103,):
+                        record(command, "before")
+                        send(frame, 0x0111, command)
+                        record(command, "after")
+                    subprocess.run([
+                        "cargo", "test", "--test", "e2e_workflow",
+                        "read_only_commands_match_notepadpp", "--", "--exact", "--nocapture",
+                    ], env={**os.environ, "RNP_READ_ONLY_ORACLE": str(root)}, check=True, timeout=120)
                     return
                 if args.whole_word_multiselect:
                     send(view, 2563, 1)  # SCI_SETMULTIPLESELECTION
