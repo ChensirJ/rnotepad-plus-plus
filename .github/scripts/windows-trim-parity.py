@@ -198,12 +198,15 @@ def main():
     def send(window, message, wp=0, lp=0):
         result = pointer()
         c.set_last_error(0)
-        user.SendMessageTimeoutW(window, message, wp, lp, 2, 3000, c.byref(result))
+        delivered = user.SendMessageTimeoutW(window, message, wp, lp, 2, 3000,
+                                             c.byref(result))
         error = c.get_last_error()
-        # SendMessageTimeoutW also returns zero when the target returns zero;
-        # distinguish a real timeout/failure by the thread-local error code.
-        if error:
-            raise OSError(f"Message {message} failed: Windows error {error}")
+        # SendMessageTimeoutW returns zero both when the window procedure
+        # returns zero and on real failure; only a timeout is reported via
+        # GetLastError(ERROR_TIMEOUT = 1460). Other messages may legitimately
+        # return zero while Windows leaves a stale error value.
+        if not delivered and error == 1460:
+            raise OSError(f"Message {message} timed out: Windows error {error}")
         return result.value
 
 
