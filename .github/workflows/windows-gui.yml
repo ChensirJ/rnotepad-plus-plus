@@ -34,8 +34,15 @@ jobs:
           "RNP_GUI_BINARY=$testDir/rnotepad-plus-plus.exe" >> $env:GITHUB_ENV
           'GALLIUM_DRIVER=llvmpipe' >> $env:GITHUB_ENV
       - name: Native paste, undo and redo
+        id: native_paste
+        continue-on-error: true
         shell: bash
         run: python3 .github/scripts/desktop-gui-save.py "$RNP_GUI_BINARY" undo-redo
       - name: Native Print to PDF
+        if: always()
         shell: bash
         run: python3 .github/scripts/desktop-gui-save.py "$RNP_GUI_BINARY" print-pdf
+      - name: Fail if native paste failed
+        if: always() && steps.native_paste.outcome == 'failure'
+        shell: bash
+        run: exit 1
