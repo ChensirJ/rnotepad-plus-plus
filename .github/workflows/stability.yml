@@ -1,0 +1,29 @@
+name: Long-running editor stability
+on:
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  soak:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build soak binary
+        run: cargo build --locked --release --example stability_soak
+      - name: Check editor consistency for ten minutes
+        run: python3 .github/scripts/report-stability.py target/release/examples/stability_soak 600 stability/report.json
+      - name: Retain results per run and platform
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stability-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: stability/
+          retention-days: 90

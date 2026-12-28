@@ -1,0 +1,55 @@
+"""Run the soak binary and write a comparable JSON report for Linux or macOS."""
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+import tempfile
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("seconds", type=int)
+    parser.add_argument("report", type=Path)
+    args = parser.parse_args()
+    if args.seconds < 1:
+        parser.error("seconds must be positive")
+    system = platform.system()
+    if system == "Linux":
+        timer = ["/usr/bin/time", "-f", "peak_rss_kib=%M"]
+        peak_pattern, multiplier = r"^peak_rss_kib=(\d+)$", 1024
+    elif system == "Darwin":
+        timer = ["/usr/bin/time", "-l"]
+        peak_pattern, multiplier = r"^\s*(\d+)\s+maximum resident set size$", 1
+    else:
+        parser.error(f"peak RSS measurement is not configured for {system}")
+
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="rnp-soak-") as directory:
+        started = datetime.now(timezone.utc).isoformat()
+        run = subprocess.run(timer + [str(args.binary.resolve(strict=True)), str(args.seconds),
+                                     str(Path(directory) / "indexed.txt")],
+                             capture_output=True, text=True, timeout=args.seconds + 60)
+        args.report.with_suffix(".stderr.log").write_text(run.stderr, encoding="utf-8")
+        if run.returncode:
+            raise SystemExit(f"Soak failed ({run.returncode}):\n{run.stderr}")
+    peak = re.search(peak_pattern, run.stderr, re.MULTILINE)
+    if not peak or int(peak[1]) == 0:
+        raise SystemExit("Missing or zero peak RSS measurement")
+    result = json.loads(run.stdout)
+    result.update(
+        peak_rss_bytes=int(peak[1]) * multiplier,
+        started_utc=started,
+        platform=f"{system}/{platform.machine()}",
+        commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        rustc=subprocess.check_output(["rustc", "--version"], text=True).strip(),
+    )
+    args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
