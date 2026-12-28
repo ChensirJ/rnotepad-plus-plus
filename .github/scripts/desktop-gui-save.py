@@ -285,6 +285,10 @@ def windows_input(process, log, mode):
         points = list(map(int, history[1].split()))
         document = log.parent / "document.txt"
         set_windows_clipboard(HISTORY_PASTE.decode())
+        subprocess.run(
+            ["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value ([Console]::In.ReadToEnd())"],
+            input=HISTORY_PASTE.decode(), text=True, check=True,
+        )
         time.sleep(0.5)
         editor_point = locator(b"RNP_GUI_EDITOR")
         click(*editor_point)
