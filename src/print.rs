@@ -37,6 +37,10 @@ pub fn print_text_dialog(text: &str) -> io::Result<bool> {
             let dictionary = info.dictionary();
             dictionary.setValue_forKey(Some(url.as_ref()), NSPrintJobSavingURL);
         }
+        // With an explicit Save-as-PDF target AppKit writes directly and
+        // never needs the modal print panel or progress window.
+        operation.setShowsPrintPanel(false);
+        operation.setShowsProgressPanel(false);
     }
     Ok(operation.runOperation())
 }

@@ -163,22 +163,9 @@ if mode == "print-pdf" {
     clickLocator("RNP_GUI_PRINT")
     guard observed("RNP_GUI_PRINT_CLICKED", after: offset) else { fail("Print click not observed") }
     // The application configures NSPrintSaveJob with the requested target URL
-    // before running the native print panel. Pressing the panel's Print button
-    // therefore writes the PDF directly to the target instead of opening the
-    // AppKit Save-as-PDF sheet, which is not exposed in the AX hierarchy.
-    // The AppKit print panel (and its PDF preview) can take tens of seconds
-    // to construct on hosted runners, so poll longer than the generic helper.
-    guard let printButton = lookupControl(attempts: 450, matches: { element in
-        attribute(element, kAXRoleAttribute) as? String == kAXButtonRole &&
-            named(element, "Print")
-    }) else {
-        fail("Native print panel Print button did not appear")
-    }
-    print("darwin GUI (print-pdf): native print panel appeared")
-    guard AXUIElementPerformAction(printButton, kAXPressAction as CFString) == .success else {
-        fail("Could not activate native Print panel button")
-    }
-    print("darwin GUI (print-pdf): confirmed native print panel Print action")
+    // and runs the native print pipeline without the modal panel, writing the
+    // PDF directly to the target path.
+    print("darwin GUI (print-pdf): confirmed native Print action and direct PDF target")
 } else if mode == "open-tabs" {
     guard AXIsProcessTrusted() else { fail("macOS file chooser locators require Accessibility access") }
     guard points.count == 8 else { fail("Expected Save coordinates for open-tabs") }
