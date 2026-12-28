@@ -146,10 +146,7 @@ fn released_converter_plugin_dual_host() {
         expected_hex.as_slice(),
         "ASCII -> HEX output must match Notepad++ v8.8.8"
     );
-    let encoded = editor.active_document().text.clone();
-    let hex_end = encoded[start..]
-        .find("20")
-        .map_or(start + 4, |i| start + i + 2);
+    let hex_end = start + "keep".len() * 2;
     unsafe { run_command(&dll, "HEX -> ASCII", &mut editor, start..hex_end) }
         .expect("rnotepad++ must invoke HEX -> ASCII");
     assert_eq!(
