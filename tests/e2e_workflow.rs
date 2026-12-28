@@ -3,6 +3,47 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn scintilla_backspace_compares_edit_selection_and_single_undo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let start = input.find('α').unwrap();
+    let mut selection = CursorSet {
+        positions: vec![(start + 'α'.len_utf8(), start)],
+    };
+    assert_eq!(editor.backspace_at_cursors(&mut selection), 1);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        b"\r\n  keep\r\n\tlpha \t\n  beta  \r\n\r\n \t\n\tlast"
+    );
+    assert_eq!(selection.ranges(), &[(start, start)]);
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("scintilla-backspace-edited.bin")).unwrap(),
+            edited
+        );
+        assert_eq!(
+            fs::read(path.join("scintilla-backspace-range.txt")).unwrap(),
+            format!("{start} {start}\n").as_bytes()
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("scintilla-backspace-undone.bin")).unwrap(),
+            undone
+        );
+        println!(
+            "Notepad++ v8.8.8 SCI_DELETEBACK: edit, collapsed byte selection and single undo match"
+        );
+    }
+}
+
+#[test]
 fn descending_lexicographic_sort_compares_unicode_selection_and_single_undo() {
     let input = "  keep\r\nαlpha\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

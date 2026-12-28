@@ -212,6 +212,7 @@ def main():
                     (42007, "select-all", trim_selection),
                     (42006, "delete-selection", (fixture.index(b"beta") + 2, fixture.index(b"eep"))),
                     (42006, "undo-menu", (fixture.index(b"lpha"), fixture.index("αlpha".encode()))),
+                    (2326, "scintilla-backspace", (fixture.index(b"lpha"), fixture.index("αlpha".encode()))),
                     (42009, "unindent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
                     (42008, "indent", (fixture.index(b"lpha") + 4, fixture.index(b"lpha"))),
                     (42011, "transpose-line", (fixture.index(b"lpha"),) * 2),
@@ -238,7 +239,13 @@ def main():
                     if name == "split-lines":
                         send(view, 2361, 4)  # SCI_SETEDGECOLUMN: width is five glyphs
                         send(view, 2363, 1)  # SCI_SETEDGEMODE: EDGE_LINE
-                    send(frame, 0x0111, command)  # WM_COMMAND
+                    if name == "scintilla-backspace":
+                        send(view, command)  # SCI_DELETEBACK (Backspace)
+                        start = send(view, 2143)  # SCI_GETSELECTIONSTART
+                        end = send(view, 2145)  # SCI_GETSELECTIONEND
+                        (root / "scintilla-backspace-range.txt").write_bytes(f"{start} {end}\n".encode("ascii"))
+                    else:
+                        send(frame, 0x0111, command)  # WM_COMMAND
                     if name == "split-lines":
                         send(view, 2363, 0)  # Restore EDGE_NONE
                     if name == "transpose-line":

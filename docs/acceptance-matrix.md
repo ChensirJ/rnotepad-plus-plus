@@ -17,7 +17,8 @@ against the baseline. Include UTF-8, configured legacy encodings, LF/CRLF, and b
 | --- | --- | --- |
 | Passed | 21 of 102 menu IDs have passing fixtures recorded | [Per-command inventory](notepadpp-edit-command-inventory.md) links to the [binary evidence matrix](notepadpp-parity.md#versioned-edit-command-comparison). Separately, the actual Scintilla Transpose Line action passed in [Windows job 161442421188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207220305/job/161442421188); legacy ID 42011 is a no-op, not an additional passed menu ID. |
 | Pending verification | Remaining command fixtures and boundary cases | Use the status in the inventory for each ID. In-flight examples: [Reverse Line Order](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52208131038) and [lexicographic descending](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52208849160). |
-| Not implemented | Complete executable parity inventory | The current inventory is limited to `IDM_EDIT_*`. Shortcut-only, Scintilla-only and other menu namespaces need their own inventory and fixtures. |
+| Pending verification | Shortcut and direct Scintilla dispatch | [Shortcut/action inventory](notepadpp-shortcut-action-inventory.md) lists 96 Scintilla actions and 83 default non-edit accelerator bindings. `SCI_DELETEBACK` has a pending edit, selection and undo comparison. |
+| Not implemented | Remaining executable parity coverage | The inventories do not cover all unbound non-edit menus or other Scintilla APIs. Most listed shortcut and direct-message paths still need executable fixtures. |
 
 ## 2. Native plugin compatibility and ecosystem
 

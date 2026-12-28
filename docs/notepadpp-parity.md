@@ -8,6 +8,7 @@ row has a regression test or CI step named in the evidence column.
 Baseline: [Notepad++ v8.8.8](https://github.com/notepad-plus-plus/notepad-plus-plus/tree/v8.8.8).
 See the [per-command inventory](notepadpp-edit-command-inventory.md) for the
 full `IDM_EDIT_*` scope and commands without a binary comparison.
+See the [shortcut and Scintilla action inventory](notepadpp-shortcut-action-inventory.md) for separately tracked dispatch paths.
 The official Windows binary was exercised at commit `0296db8` in
 [run 52197550724, Windows job 161411541269](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197550724/job/161411541269).
 The byte-comparison step passed before the workflow was cancelled. These
@@ -19,6 +20,7 @@ results apply to the fixtures, not full command parity.
 | Copy | `EditorState::copy_selection`, top-panel button | Command 42002; reverse-select `αlp`. Compare Windows `CF_UNICODETEXT` from Notepad++ with the rnotepad++ clipboard payload as UTF-8, and verify both document buffers remain byte-identical to the original. | Unicode clipboard payload matches; buffer unchanged in [Windows job 161440172017](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206512548/job/161440172017) |
 | Paste | `EditorState::paste_selection`, document paste event | Command 42005; paste `αlp` from the Unicode clipboard over `beta` in a mixed-EOL document and compare edited and single-undo buffer bytes. | Edit and undo match in [Windows job 161440172017](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206512548/job/161440172017) |
 | Undo | `EditorState::undo`, top-panel Undo button | Delete a reverse-selected two-byte `α` from a mixed-EOL document. Compare the edited buffer and recovery after a single Notepad++ menu dispatch (`42003`). | Windows comparison pending |
+| Backspace (Scintilla) | `EditorState::backspace_at_cursors` | `SCI_DELETEBACK` (`2326`), the default Backspace action. Delete a reverse-selected UTF-8 `α`; compare the edited buffer, collapsed selection byte range and buffer after one undo. | Windows direct-message comparison pending |
 | Redo | `EditorState::redo` | Command 42004; delete a reverse Unicode selection spanning CRLF and LF, undo once, then redo once. Compare the full buffer at all three stages. | Edit, undo and redo match in [Windows job 161440172017](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206512548/job/161440172017) |
 | Split Lines | `EditorState::split_lines_at_column`, top-panel button (80 columns) | Command 42012; constrain wrapping with a fixed Scintilla edge and split the caret line in a mixed-EOL document. Compare the inserted CRLF and single-undo bytes. The Rust command uses character columns; viewport/font-dependent wrapping is not covered. | Windows comparison pending |
 | Reverse Line Order | `EditorState::reverse_line_order`, top-panel button | Command 42083; reverse a Unicode stream selection using the document's CRLF delimiter, leaving an embedded LF inside its item. Compare edited and single-undo buffer bytes. | Windows comparison pending |
