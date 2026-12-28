@@ -50,7 +50,8 @@ substitute for an OS input test.
 | Passed | Linux native file open, tab switching and per-tab Save | [Linux Xvfb job 161471471182](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52216267081/job/161471471182) found separate Zenity windows, confirmed the first location again while focused, then activated and saved both `first.txt` and `second.txt`. Each saved file matched its expected bytes and the other file was unchanged after each Save. The [earlier run](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52214770020/job/161466700953) timed out before any tab Save. |
 | Pending verification | Linux paste, undo and redo with Save | The independent `undo-redo` workflow step pastes Unicode via the X11 clipboard, clicks Undo and Redo, and requires byte-exact disk output after each Save. |
 | Pending verification | Windows native file open, tab switching and per-tab Save | [Windows job 161485123498](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52220523758/job/161485123498) is pending. The dedicated step clicks Open, checks the editor-owned native chooser, submits two paths with native input, then clicks both tabs and Save. Each Save must produce exact bytes in the active file while leaving its peer unchanged. |
-| Not implemented | Full native input suite | Add native flows for printing and plugin UI, and extend file-open and tab coverage to macOS and undo/redo coverage to Windows and macOS. |
+| Pending verification | Windows native paste, undo and redo with Save | The Windows driver pastes Unicode via the system clipboard and native keyboard input, clicks Undo and Redo, checks that disk bytes do not change before each Save, and compares the exact file bytes after all three Save clicks. |
+| Not implemented | Full native input suite | Add native flows for printing and plugin UI, and extend file-open, tab and undo/redo coverage to macOS. |
 
 ## 4. Performance and long-term stability
 

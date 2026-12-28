@@ -679,7 +679,7 @@ impl eframe::App for RNotepadApp {
                 if redo.clicked() {
                     self.state.redo();
                 }
-                if report_gui_test && cfg!(target_os = "linux") {
+                if report_gui_test && cfg!(any(target_os = "linux", target_os = "windows")) {
                     let scale = ctx.pixels_per_point();
                     let undo = undo.rect.center() * scale;
                     let redo = redo.rect.center() * scale;

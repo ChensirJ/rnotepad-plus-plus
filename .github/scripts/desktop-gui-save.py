@@ -9,6 +9,10 @@ import tempfile
 import time
 
 
+HISTORY_ORIGINAL = "Before α\r\nKeep café\r\n".encode()
+HISTORY_PASTE = "After β".encode()
+
+
 def wait_for_gui_log(process, log, pattern, description, *, offset=0):
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
@@ -113,13 +117,50 @@ def windows_input(process, log, mode):
             user.keybd_event(modifier, 0, 2, 0)
         time.sleep(0.15)
 
+    def set_clipboard(text):
+        subprocess.run([
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+            "Set-Clipboard -Value $env:RNP_GUI_CLIPBOARD",
+        ], env={**os.environ, "RNP_GUI_CLIPBOARD": text}, check=True, timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW)
+
+    def locator(marker):
+        match = wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb" (\d+) (\d+)\r?$", marker.decode())
+        return int(match[1]), int(match[2])
+
     coordinates = control_coordinates(process, log)
     find, replace, replace_all, save = (coordinates[i:i + 2] for i in range(0, 8, 2))
-    if mode == "open-tabs":
-        def locator(marker):
-            match = wait_for_gui_log(process, log, rb"^" + re.escape(marker) + rb" (\d+) (\d+)\r?$", marker.decode())
-            return int(match[1]), int(match[2])
+    if mode == "undo-redo":
+        history = wait_for_gui_log(process, log, rb"^RNP_GUI_HISTORY ((?:\d+ ){3}\d+)\r?$",
+                                   "Undo and Redo coordinates")
+        points = list(map(int, history[1].split()))
+        document = log.parent / "document.txt"
+        set_clipboard(HISTORY_PASTE.decode())
+        click(*locator(b"RNP_GUI_EDITOR"))
+        offset = log.stat().st_size
+        press(ord("A"), 0x11)
+        press(ord("V"), 0x11)
+        expect_action(process, log, f"RNP_GUI_EDITED_BYTES {len(HISTORY_PASTE)}".encode(),
+                      "editor input after native Unicode paste", offset=offset)
+        previous = HISTORY_ORIGINAL
+        for stage, target, expected in [("paste", None, HISTORY_PASTE),
+                                        ("undo", points[:2], HISTORY_ORIGINAL),
+                                        ("redo", points[2:], HISTORY_PASTE)]:
+            if target is not None:
+                click(*target)
+            if document.read_bytes() != previous:
+                raise AssertionError(f"Disk bytes changed before the {stage} Save click")
+            offset = log.stat().st_size
+            click(*save)
+            expect_action(process, log, b"RNP_GUI_SAVED", f"successful Save after {stage}", offset=offset)
+            actual = document.read_bytes()
+            if actual != expected:
+                raise AssertionError(f"After {stage} Save: expected {expected!r}, got {actual!r}")
+            previous = expected
+            print(f"win32 GUI (undo-redo): {stage} saved bytes match", flush=True)
+        return
 
+    if mode == "open-tabs":
         def wait_foreground(predicate, description):
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline and process.poll() is None:
@@ -142,11 +183,7 @@ def windows_input(process, log, mode):
             (log.parent / name).write_bytes(original)
         for name in files:
             path = log.parent / name
-            subprocess.run([
-                "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                "Set-Clipboard -Value $env:RNP_GUI_OPEN_PATH",
-            ], env={**os.environ, "RNP_GUI_OPEN_PATH": str(path)}, check=True, timeout=10,
-                creationflags=subprocess.CREATE_NO_WINDOW)
+            set_clipboard(str(path))
             offset = log.stat().st_size
             click(*locator(b"RNP_GUI_OPEN"))
             dialog = wait_foreground(is_file_dialog, f"native file chooser for {name}")
@@ -211,14 +248,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
-    if mode == "open-tabs" and sys.platform != "win32":
-        parser.error("open-tabs is only supported by this driver on Windows")
+    if mode in ("open-tabs", "undo-redo") and sys.platform != "win32":
+        parser.error(f"{mode} is only supported by this driver on Windows")
     original, expected = b"Original text\n", b"abc"
-    if mode != "save":
+    if mode == "undo-redo":
+        original = HISTORY_ORIGINAL
+    elif mode in ("replace-save", "miss-replace", "miss-save"):
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
     with tempfile.TemporaryDirectory(prefix="rnp-gui-") as directory:
@@ -238,7 +277,7 @@ def main():
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
-                    if mode == "open-tabs":
+                    if mode in ("open-tabs", "undo-redo"):
                         return 0
                 elif sys.platform == "darwin":
                     coordinates = control_coordinates(process, log)
