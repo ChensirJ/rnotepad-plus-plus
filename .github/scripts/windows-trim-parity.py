@@ -132,6 +132,7 @@ def main():
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [
+                    (42006, "delete-selection", (fixture.index(b"beta") + 2, fixture.index(b"eep"))),
                     (42016, "uppercase", (fixture.index(b"beta") + 4, fixture.index("αlpha".encode()))),
                     (42010, "duplicate", (fixture.index(b"lpha"),) * 2),
                     (42010, "duplicate-final", (len(fixture),) * 2),

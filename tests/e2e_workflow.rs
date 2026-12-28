@@ -27,6 +27,28 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
     editor.active_document_mut().newline = "CRLF".into();
+    let mut deletion = CursorSet {
+        positions: vec![(input.find("beta").unwrap() + 2, input.find("eep").unwrap())],
+    };
+    assert_eq!(editor.delete_at_cursors(&mut deletion), 1);
+    let deleted = editor.active_document().text.as_bytes();
+    assert_eq!(deleted, b"\r\n  kta  \r\n\r\n \t\n\tlast");
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("delete-selection-edited.bin")).unwrap(),
+            deleted
+        );
+    }
+    editor.undo();
+    let restored = editor.active_document().text.as_bytes();
+    assert_eq!(restored, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("delete-selection-undone.bin")).unwrap(),
+            restored
+        );
+        println!("Notepad++ v8.8.8 Delete selection: edit and single undo bytes match");
+    }
     let mut uppercase = CursorSet {
         positions: vec![(
             input.find("beta").unwrap() + 4,

@@ -11,7 +11,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42003 | `UNDO` | Unverified |
 | 42004 | `REDO` | Unverified |
 | 42005 | `PASTE` | Unverified |
-| 42006 | `DELETE` | Unverified |
+| 42006 | `DELETE` | Windows comparison wired; result pending |
 | 42007 | `SELECTALL` | Unverified |
 | 42008 | `INS_TAB` | Unverified |
 | 42009 | `RMV_TAB` | Unverified |

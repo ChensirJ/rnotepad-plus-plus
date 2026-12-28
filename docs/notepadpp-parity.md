@@ -15,6 +15,7 @@ results apply to the fixtures, not full command parity.
 
 | Notepad++ command | Rust implementation | Comparison scope | Status |
 |---|---|---|---|
+| Delete selection | `EditorState::delete_at_cursors` | Command 42006; reverse selection from inside `beta` to inside `keep`, deleting a Greek character and crossing both CRLF and LF. | Local regression passes; Windows edit and single-undo comparison pending |
 | Duplicate Current Line | `EditorState::duplicate_lines_at_cursors` | Command 42010; mixed EOL with CRLF document mode, targeting an LF-terminated line and the final unterminated line. | Edit and single-undo comparison step passed in [Windows job 161429829401](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52203286267/job/161429829401) |
 | Join Lines | `EditorState::join_selected_lines`, top-panel button | Command 42013, partial reverse selection spanning CRLF and LF. | Edit and single-undo comparison step passed in [Windows job 161427925067](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52202685065/job/161427925067) |
 | Uppercase | `EditorState::uppercase_selections` | Command 42016; reverse selection with Greek and ASCII characters spanning two lines. | Edit and single-undo comparison step passed in [Windows job 161430552744](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52203511826/job/161430552744) |
