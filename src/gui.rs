@@ -682,6 +682,8 @@ impl eframe::App for RNotepadApp {
                 let join = ui.button("Join Lines").clicked();
                 let reverse = ui.button("Reverse Line Order").clicked();
                 let sort_ignore_case = ui.button("Sort Ascending (Ignore Case)").clicked();
+                let sort_descending_ignore_case =
+                    ui.button("Sort Descending (Ignore Case)").clicked();
                 let split = ui.button("Split Lines (80 columns)").clicked();
                 let transpose_line = ui.button("Transpose Line").clicked();
                 let cut = ui.button("Cut").clicked();
@@ -695,6 +697,7 @@ impl eframe::App for RNotepadApp {
                     || join
                     || reverse
                     || sort_ignore_case
+                    || sort_descending_ignore_case
                     || split
                     || transpose_line
                     || cut
@@ -730,10 +733,13 @@ impl eframe::App for RNotepadApp {
                         }
                     } else if transpose_line {
                         usize::from(self.state.transpose_line(caret))
-                    } else if sort_ignore_case {
-                        self.state.sort_lines_ignoring_case(&CursorSet {
-                            positions: vec![(anchor, caret)],
-                        })
+                    } else if sort_ignore_case || sort_descending_ignore_case {
+                        self.state.sort_lines_ignoring_case(
+                            &CursorSet {
+                                positions: vec![(anchor, caret)],
+                            },
+                            sort_descending_ignore_case,
+                        )
                     } else if reverse {
                         self.state.reverse_line_order(anchor, caret)
                     } else if split {
@@ -765,7 +771,7 @@ impl eframe::App for RNotepadApp {
                         .into()
                     } else if transpose_line {
                         format!("Transposed {count} line pair(s)")
-                    } else if sort_ignore_case {
+                    } else if sort_ignore_case || sort_descending_ignore_case {
                         format!("Sorted {count} line(s) ignoring case")
                     } else if reverse {
                         format!("Reversed {count} line-order item(s)")

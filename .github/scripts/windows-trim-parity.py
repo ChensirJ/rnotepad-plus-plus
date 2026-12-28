@@ -419,7 +419,16 @@ def main():
                 (root / "sort-ignore-case-input.bin").write_bytes(seeded)
                 send(view, 2160, seeded.index(b"lpha"), seeded.index(b"eta"))
                 send(frame, 0x0111, 42080)  # IDM_EDIT_SORTLINES_LEXICO_CASE_INSENS_ASCENDING
-                (root / "sort-ignore-case-edited.bin").write_bytes(contents())
+                ascending = contents()
+                (root / "sort-ignore-case-edited.bin").write_bytes(ascending)
+                send(view, 2160, ascending.index(b"eta"), ascending.index(b"lpha"))
+                send(frame, 0x0111, 42081)  # IDM_EDIT_SORTLINES_LEXICO_CASE_INSENS_DESCENDING
+                (root / "sort-ignore-case-descending-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                undone = contents()
+                (root / "sort-ignore-case-descending-undone.bin").write_bytes(undone)
+                if undone != ascending:
+                    raise AssertionError("Notepad++ case-insensitive descending sort undo did not restore the ascending bytes")
                 send(view, 2176)
                 undone = contents()
                 (root / "sort-ignore-case-undone.bin").write_bytes(undone)

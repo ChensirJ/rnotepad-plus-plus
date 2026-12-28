@@ -3,6 +3,46 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn case_insensitive_descending_sort_reorders_mixed_case_greek_and_undoes() {
+    let input = "\r\nαlpha\r\nΒeta\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    let selection = CursorSet {
+        positions: vec![(input.find("eta").unwrap(), input.find("lpha").unwrap())],
+    };
+    assert_eq!(editor.sort_lines_ignoring_case(&selection, true), 2);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\nΒeta\r\nαlpha\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("sort-ignore-case-edited.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("sort-ignore-case-descending-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("sort-ignore-case-descending-undone.bin")).unwrap(),
+            undone
+        );
+        println!(
+            "Notepad++ v8.8.8 case-insensitive descending sort: edit and single undo bytes match"
+        );
+    }
+}
+
+#[test]
 fn case_insensitive_ascending_sort_reorders_mixed_case_greek_and_undoes() {
     let input = "\r\nΒeta\r\nαlpha\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
@@ -11,7 +51,7 @@ fn case_insensitive_ascending_sort_reorders_mixed_case_greek_and_undoes() {
     let selection = CursorSet {
         positions: vec![(input.find("lpha").unwrap(), input.find("eta").unwrap())],
     };
-    assert_eq!(editor.sort_lines_ignoring_case(&selection), 2);
+    assert_eq!(editor.sort_lines_ignoring_case(&selection, false), 2);
     let edited = editor.active_document().text.as_bytes();
     assert_eq!(
         edited,

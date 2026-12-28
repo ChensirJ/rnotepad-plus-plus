@@ -1288,8 +1288,8 @@ impl EditorState {
         self.sort_selected_lines(cursors, descending, false)
     }
 
-    pub fn sort_lines_ignoring_case(&mut self, cursors: &CursorSet) -> usize {
-        self.sort_selected_lines(cursors, false, true)
+    pub fn sort_lines_ignoring_case(&mut self, cursors: &CursorSet, descending: bool) -> usize {
+        self.sort_selected_lines(cursors, descending, true)
     }
 
     fn sort_selected_lines(
