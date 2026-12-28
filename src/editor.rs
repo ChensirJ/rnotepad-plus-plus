@@ -1505,6 +1505,7 @@ impl EditorState {
             key.parse::<i64>()
                 .map_err(|_| "Select lines containing signed 64-bit integers")
         })
+        .map(|(count, _)| count)
     }
 
     pub fn sort_decimal_dot_lines_ascending(
@@ -1527,6 +1528,24 @@ impl EditorState {
                 .filter(|number| number.is_finite())
                 .ok_or("Select lines containing finite numbers with a decimal point")
         })
+        .map(|(count, _)| count)
+    }
+
+    pub fn sort_decimal_comma_lines_ascending(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Result<(usize, (usize, usize)), &'static str> {
+        self.sort_numeric_lines(anchor, caret, false, |key| {
+            if !key.contains('.') {
+                if let Ok(value) = key.replace(',', ".").parse::<f64>() {
+                    if value.is_finite() {
+                        return Ok(value);
+                    }
+                }
+            }
+            Err("Select lines containing finite numbers with a decimal comma")
+        })
     }
 
     fn sort_numeric_lines<T: PartialOrd>(
@@ -1535,7 +1554,7 @@ impl EditorState {
         caret: usize,
         descending: bool,
         parse: impl Fn(&str) -> Result<T, &'static str>,
-    ) -> Result<usize, &'static str> {
+    ) -> Result<(usize, (usize, usize)), &'static str> {
         let doc = self.active_document();
         let text = &doc.text;
         let newline = match doc.newline.as_str() {
@@ -1564,6 +1583,11 @@ impl EditorState {
         };
         let selected = &text[start..end];
         let body = selected.strip_suffix(newline).unwrap_or(selected);
+        let selection = if anchor == caret {
+            (anchor, caret)
+        } else {
+            (start, start + body.len())
+        };
         let mut lines = Vec::new();
         for line in body.split(newline) {
             let key = line.trim();
@@ -1591,14 +1615,14 @@ impl EditorState {
             .join(newline)
             + &selected[body.len()..];
         if replacement == selected {
-            return Ok(0);
+            return Ok((0, selection));
         }
         let count = lines.len();
         self.save_undo();
         let doc = self.active_document_mut();
         doc.text.replace_range(start..end, &replacement);
         doc.dirty = true;
-        Ok(count)
+        Ok((count, selection))
     }
 
     pub fn sort_lines_at_cursors(&mut self, cursors: &CursorSet) -> usize {

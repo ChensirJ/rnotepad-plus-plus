@@ -3,6 +3,58 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn decimal_comma_sort_compares_buffer_selection_undo_and_redo() {
+    let prefix = "\r\n";
+    let suffix = "\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let unsorted = "10,5\r\n-2,5\r\n2,05\r\n-10,25\r\n0,125";
+    let sorted = "-10,25\r\n-2,5\r\n0,125\r\n2,05\r\n10,5";
+    let input = format!("{prefix}{unsorted}{suffix}");
+    let expected = format!("{prefix}{sorted}{suffix}");
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.clone();
+    editor.active_document_mut().newline = "CRLF".into();
+    let (count, (anchor, caret)) = editor
+        .sort_decimal_comma_lines_ascending(input.find("0,125").unwrap() + 2, prefix.len() + 1)
+        .unwrap();
+    assert_eq!(
+        (count, anchor, caret),
+        (5, prefix.len(), prefix.len() + sorted.len())
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("decimal-comma-input.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read_to_string(path.join("decimal-comma-selection.txt")).unwrap(),
+            format!("{anchor} {caret}\n")
+        );
+    }
+    for (stage, bytes) in [
+        ("edited", &expected),
+        ("undone", &input),
+        ("redone", &expected),
+    ] {
+        match stage {
+            "undone" => editor.undo(),
+            "redone" => editor.redo(),
+            _ => {}
+        }
+        assert_eq!(&editor.active_document().text, bytes);
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("decimal-comma-{stage}.bin"))).unwrap(),
+                bytes.as_bytes()
+            );
+        }
+    }
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 42063: buffer, expanded selection, undo and redo bytes match");
+    }
+}
+
+#[test]
 fn tabs_to_spaces_compares_expanded_selection_buffer_undo_and_redo() {
     assert_tab_conversion(
         "tabs-spaces",

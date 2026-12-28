@@ -561,6 +561,27 @@ def main():
                     send(view, 2176)
                     if contents() != fixture:
                         raise AssertionError(f"Notepad++ {command}: fixture cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity comma decimal sort")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the decimal-comma fixture command")
+                start = fixture.index(b"  keep")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, seed)
+                seeded = contents()
+                (root / "decimal-comma-input.bin").write_bytes(seeded)
+                send(view, 2160, seeded.index(b"0,125") + 2, start + 1)
+                send(frame, 0x0111, 42063)  # IDM_EDIT_SORTLINES_DECIMALCOMMA_ASCENDING
+                (root / "decimal-comma-edited.bin").write_bytes(contents())
+                (root / "decimal-comma-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "decimal-comma-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "decimal-comma-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42063 cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),

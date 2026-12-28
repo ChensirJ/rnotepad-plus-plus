@@ -705,6 +705,7 @@ impl eframe::App for RNotepadApp {
                 let sort_integer = ui.button("Sort Integers Ascending").clicked();
                 let sort_integer_descending = ui.button("Sort Integers Descending").clicked();
                 let sort_decimal_dot = ui.button("Sort Decimals Ascending (Dot)").clicked();
+                let sort_decimal_comma = ui.button("Sort Decimals Ascending (Comma)").clicked();
                 let sort_decimal_dot_descending =
                     ui.button("Sort Decimals Descending (Dot)").clicked();
                 let sort_descending_ignore_case =
@@ -731,6 +732,7 @@ impl eframe::App for RNotepadApp {
                     || sort_integer
                     || sort_integer_descending
                     || sort_decimal_dot
+                    || sort_decimal_comma
                     || sort_decimal_dot_descending
                     || sort_descending_ignore_case
                     || split
@@ -756,7 +758,28 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let numeric_result = if sort_decimal_dot || sort_decimal_dot_descending {
+                    let numeric_result = if sort_decimal_comma {
+                        Some(
+                            self.state
+                                .sort_decimal_comma_lines_ascending(anchor, caret)
+                                .map(|(count, (anchor, caret))| {
+                                    let text = &self.state.active_document().text;
+                                    let cursor = |offset| {
+                                        egui::text::CCursor::new(text[..offset].chars().count())
+                                    };
+                                    let mut state =
+                                        egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+                                    state.cursor.set_char_range(Some(
+                                        egui::text::CCursorRange::two(
+                                            cursor(anchor),
+                                            cursor(caret),
+                                        ),
+                                    ));
+                                    state.store(ctx, id);
+                                    count
+                                }),
+                        )
+                    } else if sort_decimal_dot || sort_decimal_dot_descending {
                         Some(self.state.sort_decimal_dot_lines(
                             anchor,
                             caret,
