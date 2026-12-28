@@ -1,6 +1,63 @@
 # rnotepad++ acceptance matrix
 
-This matrix tracks the Notepad++-style workflows currently covered by the Rust implementation.
+The release checklist below tracks the four project goals. **None is fully accepted.**
+`Passed` applies only to the named fixture, platform and revision. `Pending verification`
+means the path exists but passing evidence is missing (including skipped or queued CI).
+`Failed` means a specific observed check failed. `Not implemented` means a required feature,
+test, or reporting mechanism is missing. Source files and local tests describe implementation
+coverage; they do not by themselves prove official-binary or native GUI parity.
+
+## 1. Editor parity with Notepad++ v8.8.8
+
+Acceptance gate: enumerate menu, shortcut-only, and relevant Scintilla editor actions; for
+each applicable behavior compare document bytes, selection/caret, undo/redo, and file I/O
+against the baseline. Include UTF-8, configured legacy encodings, LF/CRLF, and boundary cases.
+
+| Status | Check | Evidence or gap |
+| --- | --- | --- |
+| Passed | 20 of 102 menu IDs have passing fixtures recorded | [Per-command inventory](notepadpp-edit-command-inventory.md) links to the [binary evidence matrix](notepadpp-parity.md#versioned-edit-command-comparison). Separately, the actual Scintilla Transpose Line action passed in [Windows job 161442421188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207220305/job/161442421188); legacy ID 42011 is a no-op, not an additional passed menu ID. |
+| Pending verification | Remaining command fixtures and boundary cases | Use the status in the inventory for each ID. In-flight examples: [Reverse Line Order](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52208131038) and [lexicographic descending](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52208849160). |
+| Not implemented | Complete executable parity inventory | The current inventory is limited to `IDM_EDIT_*`. Shortcut-only, Scintilla-only and other menu namespaces need their own inventory and fixtures. |
+
+## 2. Native plugin compatibility and ecosystem
+
+Acceptance gate: publish a versioned plugin and ABI support inventory, then prove install,
+load, command dispatch, document and view access, notifications, and unload/reload using
+unchanged representative plugins. Record OS/architecture and unsupported entries explicitly.
+
+| Status | Check | Evidence or gap |
+| --- | --- | --- |
+| Passed | Four Windows DLL fixtures | [Append](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197877871/job/161412658690), [selection read/replace](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52199656735/job/161418276689), [caret insertion](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201782326/job/161425028608), and [document reads](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207876901/job/161444532229) passed their respective binary assertions. |
+| Pending verification | Established third-party plugins | Current evidence uses purpose-built fixtures; no versioned third-party compatibility roster is recorded. |
+| Not implemented | Secondary Scintilla view and full notification dispatch | The [Windows bridge](../src/notepadpp_plugin.rs) supplies a null secondary view and implements only a subset of the host message/notification surface. |
+
+## 3. Native GUI automation
+
+Acceptance gate: on Linux, Windows, and macOS, exercise real mouse/keyboard interactions
+for the supported workflows, verify observable state or disk bytes, and include intentional
+missed-click controls for critical actions. A headless widget or editor-state test is not a
+substitute for an OS input test.
+
+| Status | Check | Evidence or gap |
+| --- | --- | --- |
+| Passed | Historical mouse Save fixtures | [Linux Xvfb](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52093878399) and [Windows](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201277397/job/161423398030) verified exact disk bytes in the named runs. These are not current-revision passes. |
+| Failed | Recent Save / Replace all positive fixtures | [Linux locator rerun](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206793753/job/161441068889): Replace all → Save left the original bytes on disk. [Windows Save](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207876901/job/161444532229) and [macOS Save](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205625185/job/161437338810) also left the file unchanged in those runs. |
+| Pending verification | Replace all → Save and both missed-click controls | [Linux](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206793753) stopped at the positive case; [Windows](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205625185) and [macOS](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205780051) have drivers, but no passing positive/negative set is recorded. |
+| Not implemented | Full native input suite | Add native flows for opening files and switching tabs, selection and undo/redo, dialogs, printing, and plugin UI. |
+
+## 4. Performance and long-term stability
+
+Acceptance gate: define workload and budgets per platform, retain comparable reports for
+each workload, run sustained tests on Linux, Windows and macOS, and compare multiple runs
+for latency, memory and consistency with failures visible in CI.
+
+| Status | Check | Evidence or gap |
+| --- | --- | --- |
+| Passed | Two Linux 600-second consistency samples | [First Linux run](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52202114761): 2,479,308 checks, replace p95 upper bound 2.10 ms, peak RSS 7,368,704 bytes. [Second Linux artifact](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206641295/artifacts/18014472715): 2,553,858 checks, replace p95 upper bound 2.10 ms, peak RSS 7,413,760 bytes. |
+| Pending verification | Windows report pair; macOS sustained runs | [Windows job](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206641295/job/161440574057): first sample step passed at review time; second sample and retained pair not yet verified. The [first macOS soak](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52202114761) was cancelled. |
+| Not implemented | Cross-platform trend/regression gate | [Scheduled workflow](../.github/workflows/stability.yml) records independent samples and retains them for 90 days; it does not enforce a sustained latency/memory trend budget or cover every workload. |
+
+## Implementation-level checks
 
 | Area | Workflow | Evidence | Status |
 | --- | --- | --- | --- |
@@ -10,9 +67,6 @@ This matrix tracks the Notepad++-style workflows currently covered by the Rust i
 | Editing | Uppercase, lowercase and toggle case selections | `src/editor.rs`, editor tests | Covered |
 | Search | Find next, find all, replace next and replace all | `src/gui.rs`, `src/editor.rs` | Covered |
 | Search E2E | Multi-match find and replace-all workflow | `tests/search_replace_workflow.rs` | Covered |
-| Search GUI (Linux) | Mouse-focus Find and Replace, click Replace all and Save, verify all three replacements and exact UTF-8/CRLF disk bytes | `.github/scripts/linux-gui-save.sh`; missing either button must fail byte comparison with exit 42 and leave the original unchanged | [Prior CI](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52205499633) stopped at the preceding Save smoke; locator-based rerun pending |
-| Search GUI (Windows) | Mouse-focus Find and Replace, click Replace all and Save, verify exact UTF-8/CRLF disk bytes | `.github/scripts/desktop-gui-save.py`; missing either button must fail byte comparison with exit 42 and leave the original unchanged | Windows CI result pending |
-| Search GUI (macOS) | Quartz mouse clicks for Find, Replace, Replace all and Save, verify exact UTF-8/CRLF disk bytes | `.github/scripts/macos-gui-save.swift` with the shared desktop byte assertions and both missed-click controls | macOS CI result pending |
 | Files | UTF-8, Windows-1252, LF/CRLF and binary detection | editor and encoding tests | Covered |
 | Large files | Sparse line index and sampled reads | `cargo bench --bench large_file` | Covered |
 | Configuration | Theme, font, tab width, word wrap and keymap persistence | `src/config.rs`, config test | Covered |
@@ -25,12 +79,9 @@ This matrix tracks the Notepad++-style workflows currently covered by the Rust i
 | Performance threshold | 20,000-line sparse index and 100,000-match bulk replace under one second | `tests/performance_workflow.rs`, cross-platform CI | Covered |
 | Plugins | Manifest validation, reload, command arguments and external command dispatch | `src/plugin.rs`, `tests/plugin_workflow.rs` | Covered |
 | Performance | Editing, highlighting and search/replace smoke benchmarks | `benches/`, CI workflow | Covered |
-| Long-running stability | Ten continuous minutes of sparse reads, replace, undo and redo | [Run 52202114761](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52202114761), Linux x86_64: 413,218 cycles and 2,479,308 consistency checks; replace p95 upper bound 2.10 ms, peak RSS 7,368,704 bytes. JSON artifacts are retained for 90 days. | First Linux sample passed; macOS job cancelled; multi-run trend pending |
-| Long-running stability (Windows) | Two independent 600-second runs of the same workload | `report.json` and `report-2.json` in the per-run artifact, both with latency, consistency checks and the Win32 peak working set in bytes | Windows measurements pending |
 | Performance evidence | 20,000-line / 768 KB sparse index | `344.125µs` index, `361.5µs` sampled read | Verified locally |
 | Performance evidence | 860 KB syntax highlighting | `17.274917ms` | Verified locally |
 | GUI parity | Bookmarks, rendered folding, JSON macro save/replay, HTML print export and session recovery | `src/gui.rs`, `src/editor.rs`, `src/macro.rs`, `src/print.rs`, `cargo test --features gui` | Covered |
-| Plugin ecosystem | Compatibility with established Notepad++ plugins | — | Planned |
 
 ## Reproducible gate
 
