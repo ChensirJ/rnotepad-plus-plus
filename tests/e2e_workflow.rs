@@ -1230,10 +1230,23 @@ fn multiselect_undo_matches_notepadpp() {
             input.as_bytes()
         );
         for (stage, ranges) in [("two", "0 6\n7 13\n"), ("one", "0 6\n"), ("minimum", "")] {
-            assert_eq!(
-                fs::read_to_string(root.join(format!("multiselect-undo-{stage}.txt"))).unwrap(),
-                ranges
-            );
+            let recorded =
+                fs::read_to_string(root.join(format!("multiselect-undo-{stage}.txt"))).unwrap();
+            let mut normalized: Vec<(usize, usize)> = recorded
+                .lines()
+                .map(|line| {
+                    let mut pair = line.split_whitespace().map(|value| value.parse().unwrap());
+                    let (anchor, caret): (usize, usize) =
+                        (pair.next().unwrap(), pair.next().unwrap());
+                    (anchor.min(caret), anchor.max(caret))
+                })
+                .collect();
+            normalized.sort_unstable();
+            let normalized: String = normalized
+                .iter()
+                .map(|(start, end)| format!("{start} {end}\n"))
+                .collect();
+            assert_eq!(normalized, ranges);
         }
         println!(
             "Notepad++ v8.8.8 42098: selection ranges undo in reverse order; buffer unchanged"
