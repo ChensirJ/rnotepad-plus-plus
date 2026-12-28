@@ -127,12 +127,26 @@ if mode == "print-pdf" {
         }
         return nil
     }
-    func waitForControl(_ description: String, matches: (AXUIElement) -> Bool) -> AXUIElement {
-        for _ in 0..<100 {
+    func lookupControl(attempts: Int, matches: (AXUIElement) -> Bool) -> AXUIElement? {
+        for _ in 0..<attempts {
             if let result = find(application, depth: 12, matches: matches) { return result }
             Thread.sleep(forTimeInterval: 0.1)
         }
-        fail("Native print control not found: \(description)")
+        return nil
+    }
+    func waitForControl(_ description: String, matches: (AXUIElement) -> Bool) -> AXUIElement {
+        if let control = lookupControl(attempts: 100, matches: matches) { return control }
+        var controls: [String] = []
+        _ = find(application, depth: 10) { element in
+            let role = attribute(element, kAXRoleAttribute) as? String ?? ""
+            if [kAXWindowRole, kAXSheetRole, kAXMenuItemRole, kAXButtonRole, kAXTextFieldRole].contains(role) {
+                let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute]
+                    .compactMap { attribute(element, $0) as? String }
+                controls.append("\(role): \(labels.joined(separator: " / "))")
+            }
+            return controls.count >= 50
+        }
+        fail("Native print control not found: \(description); visible controls: \(controls.joined(separator: "; "))")
     }
     func named(_ element: AXUIElement, _ title: String) -> Bool {
         [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].contains {
@@ -144,6 +158,11 @@ if mode == "print-pdf" {
             fail("Could not activate native control \(title)")
         }
     }
+    func isFilename(_ element: AXUIElement) -> Bool {
+        guard attribute(element, kAXRoleAttribute) as? String == kAXTextFieldRole else { return false }
+        let identifier = attribute(element, kAXIdentifierAttribute) as? String ?? ""
+        return named(element, "Save As:") || named(element, "Save As") || identifier == "saveNameField"
+    }
 
     let offset = logSize()
     clickLocator("RNP_GUI_PRINT")
@@ -153,19 +172,21 @@ if mode == "print-pdf" {
     activate(pdf, "PDF")
     // The PDF control on current AppKit can run its default Save as PDF action
     // directly or expose that action as a menu item, depending on system version.
-    let next = waitForControl("Save as PDF or Save As") { element in
-        named(element, "Save as PDF") ||
-            (attribute(element, kAXRoleAttribute) as? String == kAXTextFieldRole && named(element, "Save As:"))
+    if let next = lookupControl(attempts: 15, matches: { element in
+        named(element, "Save as PDF") || isFilename(element)
+    }) {
+        if !isFilename(next) { activate(next, "Save as PDF") }
+    } else {
+        key(125) // Select the first PDF menu item, Save as PDF.
+        key(36)
     }
-    if named(next, "Save as PDF") { activate(next, "Save as PDF") }
+    _ = waitForControl("Save As filename", matches: isFilename)
     key(5, flags: [.maskCommand, .maskShift])
     Thread.sleep(forTimeInterval: 0.3)
     paste(log.deletingLastPathComponent().path)
     key(36)
     Thread.sleep(forTimeInterval: 0.6)
-    let filename = waitForControl("Save As:") { element in
-        attribute(element, kAXRoleAttribute) as? String == kAXTextFieldRole && named(element, "Save As:")
-    }
+    let filename = waitForControl("Save As filename", matches: isFilename)
     guard AXUIElementSetAttributeValue(filename, kAXValueAttribute as CFString, "printed.pdf" as CFString) == .success else {
         fail("Could not set the PDF filename")
     }

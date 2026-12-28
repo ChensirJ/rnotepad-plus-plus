@@ -129,6 +129,7 @@ def windows_input(process, log, mode):
     user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 
     # AppActivate retries until the window exists; verify who owns foreground focus.
     with subprocess.Popen([
@@ -212,15 +213,45 @@ def windows_input(process, log, mode):
                 last = caption.value
                 if foreground != window and last == title:
                     print(f"win32 GUI (print-pdf): native dialog {title!r}", flush=True)
-                    return
+                    return foreground
                 time.sleep(0.1)
             raise RuntimeError(f"Native dialog {title!r} did not appear; foreground title: {last!r}")
 
         set_windows_clipboard(str(log.parent / "printed.pdf"))
         click(*locator(b"RNP_GUI_PRINT"))
         expect_action(process, log, b"RNP_GUI_PRINT_CLICKED", "Print click")
-        wait_dialog("Print")
-        press(0x0D)
+        dialog = wait_dialog("Print")
+        controls = []
+        callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        user.EnumChildWindows.argtypes = [wintypes.HWND, callback_type, wintypes.LPARAM]
+        user.IsWindowVisible.argtypes = [wintypes.HWND]
+        user.IsWindowEnabled.argtypes = [wintypes.HWND]
+
+        @callback_type
+        def collect(child, _):
+            if user.IsWindowVisible(child) and user.IsWindowEnabled(child):
+                caption, kind = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(64)
+                user.GetWindowTextW(child, caption, len(caption))
+                user.GetClassNameW(child, kind, len(kind))
+                if caption.value:
+                    controls.append((child, kind.value, caption.value))
+            return True
+
+        user.EnumChildWindows(dialog, collect, 0)
+        buttons = [child for child, kind, caption in controls
+                   if kind == "Button" and caption.replace("&", "").strip() == "Print"]
+        if len(buttons) != 1:
+            raise RuntimeError(f"Expected one enabled Print button; visible controls: {controls!r}")
+        bounds = wintypes.RECT()
+        if not user.GetWindowRect(buttons[0], ctypes.byref(bounds)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if user.GetForegroundWindow() != dialog:
+            raise RuntimeError("The Print dialog lost foreground focus")
+        if not user.SetCursorPos((bounds.left + bounds.right) // 2, (bounds.top + bounds.bottom) // 2):
+            raise ctypes.WinError(ctypes.get_last_error())
+        user.mouse_event(2, 0, 0, 0, 0)
+        time.sleep(0.05)
+        user.mouse_event(4, 0, 0, 0, 0)
         wait_dialog("Save Print Output As")
         press(ord("N"), 0x12)
         press(ord("A"), 0x11)
