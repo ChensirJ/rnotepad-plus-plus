@@ -1,0 +1,46 @@
+{
+  "consistency_checks": 5054766,
+  "cycles": 842461,
+  "edited_lines": 50000,
+  "elapsed_seconds": 600.00013175,
+  "index_open_ns": 1988209,
+  "indexed_lines": 250000,
+  "latency": {
+    "index_read": {
+      "max_ns": 28169833,
+      "p50_upper_ns": 16384,
+      "p95_upper_ns": 32768,
+      "p99_upper_ns": 32768,
+      "samples": 842461
+    },
+    "redo": {
+      "max_ns": 1327709,
+      "p50_upper_ns": 16384,
+      "p95_upper_ns": 16384,
+      "p99_upper_ns": 16384,
+      "samples": 842461
+    },
+    "replace_all": {
+      "max_ns": 74641666,
+      "p50_upper_ns": 1048576,
+      "p95_upper_ns": 1048576,
+      "p99_upper_ns": 1048576,
+      "samples": 842461
+    },
+    "undo": {
+      "max_ns": 1197167,
+      "p50_upper_ns": 16384,
+      "p95_upper_ns": 16384,
+      "p99_upper_ns": 16384,
+      "samples": 1684922
+    }
+  },
+  "requested_seconds": 600,
+  "schema": 1,
+  "peak_rss_bytes": 12025856,
+  "peak_memory_metric": "bsd_time_peak_rss",
+  "started_utc": "2026-12-28T03:34:17.546672+00:00",
+  "platform": "Darwin/arm64",
+  "commit": "98e532f990f697fc62be01e6c709308567be9001",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)"
+}
