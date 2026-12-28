@@ -1285,6 +1285,19 @@ impl EditorState {
         cursors: &CursorSet,
         descending: bool,
     ) -> usize {
+        self.sort_selected_lines(cursors, descending, false)
+    }
+
+    pub fn sort_lines_ignoring_case(&mut self, cursors: &CursorSet) -> usize {
+        self.sort_selected_lines(cursors, false, true)
+    }
+
+    fn sort_selected_lines(
+        &mut self,
+        cursors: &CursorSet,
+        descending: bool,
+        ignore_case: bool,
+    ) -> usize {
         let text = &self.active_document().text;
         let Some((first, last)) = cursors
             .positions
@@ -1312,7 +1325,11 @@ impl EditorState {
         if lines.len() < 2 {
             return lines.len();
         }
-        lines.sort_unstable_by_key(|line| line.trim_end_matches(['\r', '\n']));
+        if ignore_case {
+            lines.sort_by_cached_key(|line| line.trim_end_matches(['\r', '\n']).to_uppercase());
+        } else {
+            lines.sort_unstable_by_key(|line| line.trim_end_matches(['\r', '\n']));
+        }
         if descending {
             lines.reverse();
         }

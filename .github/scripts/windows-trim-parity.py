@@ -409,6 +409,25 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ ascending sort fixture cleanup did not restore the base document")
+                seed = find_command(user.GetMenu(frame), "Seed parity case sort")
+                if seed is None:
+                    raise RuntimeError("Notepad++ did not load the case-sort fixture command")
+                start = fixture.index(b"  keep")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, seed)
+                seeded = contents()
+                (root / "sort-ignore-case-input.bin").write_bytes(seeded)
+                send(view, 2160, seeded.index(b"lpha"), seeded.index(b"eta"))
+                send(frame, 0x0111, 42080)  # IDM_EDIT_SORTLINES_LEXICO_CASE_INSENS_ASCENDING
+                (root / "sort-ignore-case-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                undone = contents()
+                (root / "sort-ignore-case-undone.bin").write_bytes(undone)
+                if undone != seeded:
+                    raise AssertionError("Notepad++ case-insensitive sort undo did not restore seeded bytes")
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ case-sort fixture cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),

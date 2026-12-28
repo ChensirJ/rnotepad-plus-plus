@@ -78,7 +78,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42078 | `SORTLINES_RANDOMLY` | Unverified |
 | 42079 | `REMOVE_ANY_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | Unverified |
+| 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | Windows mixed-case Unicode sort and single-undo comparison wired; result pending |
 | 42081 | `SORTLINES_LEXICO_CASE_INSENS_DESCENDING` | Unverified |
 | 42082 | `COPY_LINK` | Unverified |
 | 42083 | `SORTLINES_REVERSE_ORDER` | Windows edit and single-undo comparison wired; result pending |

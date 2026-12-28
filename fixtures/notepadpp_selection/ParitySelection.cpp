@@ -37,13 +37,20 @@ static void reportDocumentLines() {
     SendMessageW(view, SCI_APPENDTEXT, report.size(), reinterpret_cast<LPARAM>(report.data()));
 }
 
+static void seedCaseSort() {
+    // UTF-8 Βeta and αlpha: case-sensitive order differs from folded order.
+    const char text[] = "\xCE\x92" "eta\r\n" "\xCE\xB1" "lpha";
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
+}
+
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
         {L"Wrap parity selection", wrapSelection},
         {L"Insert parity marker at caret", insertAtCaret},
         {L"Report parity document lines", reportDocumentLines},
+        {L"Seed parity case sort", seedCaseSort},
     };
-    *count = 3;
+    *count = 4;
     return commands;
 }
 void beNotified(SCNotification *) {}
