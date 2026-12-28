@@ -692,6 +692,7 @@ impl eframe::App for RNotepadApp {
                 let trim_trailing = ui.button("Trim Trailing Space").clicked();
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let trim_all = ui.button("Trim All").clicked();
+                let begin_end_select = ui.button("Begin/End Select").clicked();
                 let stream_comment = ui.button("Stream Comment (/* */)").clicked();
                 let toggle_line_comment = ui.button("Toggle Line Comment (//)").clicked();
                 let add_line_comment = ui.button("Add Line Comment (//)").clicked();
@@ -732,6 +733,7 @@ impl eframe::App for RNotepadApp {
                     || trim_trailing
                     || trim_both
                     || trim_all
+                    || begin_end_select
                     || stream_comment
                     || toggle_line_comment
                     || add_line_comment
@@ -860,7 +862,8 @@ impl eframe::App for RNotepadApp {
                             },
                             sort_descending_ignore_case,
                         )
-                    } else if remove_line_comment
+                    } else if begin_end_select
+                        || remove_line_comment
                         || add_line_comment
                         || toggle_line_comment
                         || stream_comment
@@ -875,7 +878,9 @@ impl eframe::App for RNotepadApp {
                         || spaces_to_tabs
                         || leading_spaces_to_tabs
                     {
-                        let selection = if remove_line_comment {
+                        let selection = if begin_end_select {
+                            self.state.begin_or_end_select(caret)
+                        } else if remove_line_comment {
                             self.state.remove_c_line_comments(anchor, caret)
                         } else if add_line_comment {
                             self.state.add_c_line_comments(anchor, caret)
@@ -917,7 +922,7 @@ impl eframe::App for RNotepadApp {
                                 )));
                             state.store(ctx, id);
                         }
-                        0
+                        usize::from(selection.is_some())
                     } else if reverse {
                         self.state.reverse_line_order(anchor, caret)
                     } else if split {
@@ -962,6 +967,13 @@ impl eframe::App for RNotepadApp {
                         "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
+                    } else if begin_end_select {
+                        if count == 0 {
+                            "Selection start marked"
+                        } else {
+                            "Selection completed"
+                        }
+                        .into()
                     } else if remove_line_comment {
                         "Removed C-style line comments".into()
                     } else if add_line_comment {

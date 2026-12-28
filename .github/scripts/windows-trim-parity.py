@@ -403,6 +403,16 @@ def main():
                 send(frame, 0x0111, 46016)  # IDM_LANG_TEXT
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42047 cleanup did not restore the base document")
+                mark = fixture.index(b"lpha") + 2
+                finish = fixture.index(b"keep") + 1
+                for direction, (anchor, caret) in [("reverse", (mark, finish)), ("forward", (finish, mark))]:
+                    for stage, position in [("begin", anchor), ("end", caret)]:
+                        send(view, 2160, position, position)  # Move the caret without editing.
+                        send(frame, 0x0111, 42020)  # IDM_EDIT_BEGINENDSELECT
+                        stem = f"begin-end-select-{direction}-{stage}"
+                        (root / f"{stem}.bin").write_bytes(contents())
+                        (root / f"{stem}.txt").write_text(
+                            f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [

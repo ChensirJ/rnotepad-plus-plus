@@ -327,6 +327,7 @@ pub struct EditorState {
     pub active: usize,
     undo: Vec<Vec<String>>,
     redo: Vec<Vec<String>>,
+    selection_mark: Option<(usize, usize)>,
 }
 impl EditorState {
     pub fn new() -> Self {
@@ -351,6 +352,7 @@ impl EditorState {
     }
     pub fn close_document(&mut self, index: usize) {
         if self.documents.len() > 1 {
+            self.selection_mark = None;
             self.documents.remove(index);
             self.active = self.active.min(self.documents.len() - 1);
         }
@@ -361,12 +363,14 @@ impl EditorState {
         Ok(())
     }
     pub fn save_undo(&mut self) {
+        self.selection_mark = None;
         self.undo
             .push(self.documents.iter().map(|d| d.text.clone()).collect());
         self.redo.clear();
     }
     pub fn undo(&mut self) {
         if let Some(snapshot) = self.undo.pop() {
+            self.selection_mark = None;
             self.redo
                 .push(self.documents.iter().map(|d| d.text.clone()).collect());
             for (d, text) in self.documents.iter_mut().zip(snapshot) {
@@ -377,6 +381,7 @@ impl EditorState {
     }
     pub fn redo(&mut self) {
         if let Some(snapshot) = self.redo.pop() {
+            self.selection_mark = None;
             self.undo
                 .push(self.documents.iter().map(|d| d.text.clone()).collect());
             for (d, text) in self.documents.iter_mut().zip(snapshot) {
@@ -777,6 +782,21 @@ impl EditorState {
             .map(|(start, _)| (start, start))
             .collect();
         count
+    }
+
+    /// The first invocation remembers the caret; the second selects from it to the current caret.
+    pub fn begin_or_end_select(&mut self, caret: usize) -> Option<(usize, usize)> {
+        let text = &self.documents.get(self.active)?.text;
+        if !text.is_char_boundary(caret) {
+            return None;
+        }
+        if let Some((document, anchor)) = self.selection_mark.take() {
+            if document == self.active && text.is_char_boundary(anchor) {
+                return Some((anchor, caret));
+            }
+        }
+        self.selection_mark = Some((self.active, caret));
+        None
     }
 
     pub fn toggle_line_comments(&mut self, cursors: &mut CursorSet) -> usize {

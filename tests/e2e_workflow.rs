@@ -3,6 +3,42 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn begin_end_select_compares_buffer_and_directional_byte_offsets() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let high = input.find("lpha").unwrap() + 2;
+    let low = input.find("keep").unwrap() + 1;
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    for (direction, anchor, caret) in [("reverse", high, low), ("forward", low, high)] {
+        for (stage, position, expected) in [
+            ("begin", anchor, None),
+            ("end", caret, Some((anchor, caret))),
+        ] {
+            let selection = editor.begin_or_end_select(position);
+            assert_eq!(selection, expected);
+            assert_eq!(editor.active_document().text.as_bytes(), input.as_bytes());
+            assert!(!editor.active_document().dirty);
+            if let Some(path) = &oracle {
+                let stem = format!("begin-end-select-{direction}-{stage}");
+                let (anchor, caret) = selection.unwrap_or((position, position));
+                assert_eq!(
+                    fs::read(path.join(format!("{stem}.bin"))).unwrap(),
+                    input.as_bytes()
+                );
+                assert_eq!(
+                    fs::read_to_string(path.join(format!("{stem}.txt"))).unwrap(),
+                    format!("{anchor} {caret}\n")
+                );
+            }
+        }
+    }
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 42020: forward and reverse anchor/caret bytes match; buffer unchanged");
+    }
+}
+
+#[test]
 fn add_line_comments_compares_double_comment_selection_undo_and_redo() {
     assert_line_comment_edit(
         42035,
