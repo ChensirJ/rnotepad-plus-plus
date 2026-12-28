@@ -262,6 +262,7 @@ pub mod editor;
 #[cfg(feature = "gui")]
 pub mod gui;
 
+pub mod auto_completion;
 pub mod config;
 pub mod gui_automation;
 #[cfg(feature = "gui")]

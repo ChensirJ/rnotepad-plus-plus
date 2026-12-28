@@ -973,7 +973,7 @@ impl eframe::App for RNotepadApp {
                         let (anchor, caret) = self.editor_selection(ctx);
                         let caret =
                             self.state
-                                .insert_datetime_at(anchor, caret, parts, "M/d/yyyy h:mm tt");
+                                .insert_datetime_now(anchor, caret, Some(false), None, parts);
                         self.set_editor_caret(ctx, caret);
                         self.status = "Inserted short date/time".into();
                         ui.close_menu();
@@ -981,12 +981,9 @@ impl eframe::App for RNotepadApp {
                     if ui.button("Insert Date/Time (Long)").clicked() {
                         let parts = DateTimeParts::now_local();
                         let (anchor, caret) = self.editor_selection(ctx);
-                        let caret = self.state.insert_datetime_at(
-                            anchor,
-                            caret,
-                            parts,
-                            "dddd, MMMM d, yyyy h:mm tt",
-                        );
+                        let caret =
+                            self.state
+                                .insert_datetime_now(anchor, caret, Some(true), None, parts);
                         self.set_editor_caret(ctx, caret);
                         self.status = "Inserted long date/time".into();
                         ui.close_menu();
@@ -994,11 +991,15 @@ impl eframe::App for RNotepadApp {
                     if ui.button("Insert Date/Time (Customized)").clicked() {
                         let parts = DateTimeParts::now_local();
                         let (anchor, caret) = self.editor_selection(ctx);
-                        let caret = self.state.insert_datetime_at(
+                        let caret = self.state.insert_datetime_now(
                             anchor,
                             caret,
+                            None,
+                            Some(
+                                &std::env::var("RNP_CUSTOM_DATETIME_FORMAT")
+                                    .unwrap_or_else(|_| "yyyy-MM-dd HH:mm:ss".into()),
+                            ),
                             parts,
-                            "yyyy-MM-dd HH:mm:ss",
                         );
                         self.set_editor_caret(ctx, caret);
                         self.status = "Inserted customized date/time".into();
@@ -1230,44 +1231,52 @@ impl eframe::App for RNotepadApp {
                                 } else if column_mode_tip {
                                     self.status = EditorState::column_mode_tip().to_string();
                                     1
-                                } else if autocomplete || autocomplete_file {
-                                    let candidates = self
-                                        .state
-                                        .autocomplete_candidates(caret, autocomplete_file);
-                                    if let Some(candidate) = candidates.first() {
-                                        if let Some(new_caret) =
-                                            self.state.accept_completion(caret, candidate)
-                                        {
-                                            self.set_editor_caret(ctx, new_caret);
+                                } else if autocomplete {
+                                    match self.state.api_completion_list(caret) {
+                                        Some(list) => {
+                                            let summary = list.items.len();
+                                            ctx.memory_mut(|memory| {
+                                                memory.data.insert_temp(
+                                                    egui::Id::new("rnp-completion"),
+                                                    list,
+                                                )
+                                            });
+                                            self.status =
+                                                format!("{summary} completion candidate(s)");
                                             1
-                                        } else {
-                                            0
                                         }
-                                    } else {
-                                        0
+                                        None => 0,
+                                    }
+                                } else if autocomplete_file {
+                                    match self.state.current_file_completion_list(caret) {
+                                        Some(list) => {
+                                            let summary = list.items.len();
+                                            ctx.memory_mut(|memory| {
+                                                memory.data.insert_temp(
+                                                    egui::Id::new("rnp-completion"),
+                                                    list,
+                                                )
+                                            });
+                                            self.status =
+                                                format!("{summary} current-file candidate(s)");
+                                            1
+                                        }
+                                        None => 0,
                                     }
                                 } else if autocomplete_path {
-                                    let directory = self
-                                        .state
-                                        .active_document()
-                                        .path
-                                        .as_deref()
-                                        .and_then(|path| path.parent())
-                                        .map(std::path::Path::to_path_buf)
-                                        .unwrap_or_else(|| std::path::PathBuf::from("."));
-                                    let candidates =
-                                        self.state.path_completion_candidates(caret, &directory);
-                                    if let Some(candidate) = candidates.first() {
-                                        if let Some(new_caret) =
-                                            self.state.accept_completion(caret, candidate)
-                                        {
-                                            self.set_editor_caret(ctx, new_caret);
+                                    match self.state.path_completion_list(caret) {
+                                        Some(list) => {
+                                            let summary = list.items.len();
+                                            ctx.memory_mut(|memory| {
+                                                memory.data.insert_temp(
+                                                    egui::Id::new("rnp-completion"),
+                                                    list,
+                                                )
+                                            });
+                                            self.status = format!("{summary} path candidate(s)");
                                             1
-                                        } else {
-                                            0
                                         }
-                                    } else {
-                                        0
+                                        None => 0,
                                     }
                                 } else if function_call_tip {
                                     if let Some(tip) = self.state.start_call_tip(caret) {

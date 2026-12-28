@@ -22,19 +22,20 @@ fn word_path_targets_and_search_engine_cycle() {
         Some(dir.join("missing.txt"))
     );
     assert!(EditorState::column_mode_tip().contains("column-select mode"));
-    assert_eq!(editor.search_engine, "");
-    assert_eq!(editor.cycle_search_engine(), "google");
+    assert_eq!(editor.search_engine, "google");
     assert_eq!(editor.cycle_search_engine(), "duckduckgo");
+    assert_eq!(editor.cycle_search_engine(), "stackoverflow");
     fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn char_panel_and_clipboard_history_keep_stable_entries() {
     let entries = EditorState::char_panel_entries();
-    assert!(entries.len() > 60_000);
-    assert!(entries.contains(&'α'));
-    assert!(entries.contains(&'セ'));
-    assert!(!entries.contains(&'\n'));
+    assert_eq!(entries.len(), 256);
+    assert_eq!(entries[65], 'A');
+    assert_eq!(entries[0xce as usize], 'Î');
+    assert!(!entries.contains(&'α'));
+    assert!(!entries.contains(&'セ'));
     let mut history = Vec::new();
     EditorState::push_clipboard_history(&mut history, "one", 2);
     EditorState::push_clipboard_history(&mut history, "two", 2);
@@ -44,6 +45,18 @@ fn char_panel_and_clipboard_history_keep_stable_entries() {
     assert_eq!(history, vec!["three".to_string(), "one".to_string()]);
     EditorState::push_clipboard_history(&mut history, "", 2);
     assert_eq!(history, vec!["three".to_string(), "one".to_string()]);
+    use rnotepad_plus_plus::editor::ClipboardHistoryEntry;
+    let mut typed = Vec::new();
+    EditorState::record_clipboard_history(&mut typed, ClipboardHistoryEntry::Text("α".into()));
+    EditorState::record_clipboard_history(
+        &mut typed,
+        ClipboardHistoryEntry::Binary(b"a\0b".to_vec()),
+    );
+    EditorState::record_clipboard_history(&mut typed, ClipboardHistoryEntry::Text("α".into()));
+    assert_eq!(typed.len(), 2);
+    assert_eq!(typed[0], ClipboardHistoryEntry::Text("α".into()));
+    assert_eq!(typed[1], ClipboardHistoryEntry::Binary(b"a\0b".to_vec()));
+    assert_eq!(typed[1].display(), "a\0b");
 }
 
 #[test]
@@ -499,8 +512,8 @@ fn column_editor_text_mode_inserts_or_pads_each_line_from_caret() {
     let input = "a\nbc\n\n";
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
-    assert_eq!(editor.insert_column_text(1, "Z"), 3);
-    assert_eq!(editor.active_document().text, "aZ\nbZc\n Z\n");
+    assert_eq!(editor.insert_column_text(1, "Z"), 4);
+    assert_eq!(editor.active_document().text, "aZ\nbZc\n Z\n Z");
     editor.undo();
     assert_eq!(editor.active_document().text, input);
 }
@@ -2923,4 +2936,501 @@ fn read_only_commands_match_notepadpp() {
     check(&editor, &oracle, input, "before", 42103, true);
     editor.set_all_user_read_only(false);
     check(&editor, &oracle, input, "after", 42103, false);
+}
+
+#[test]
+fn remaining_edit_commands_match_notepadpp() {
+    use rnotepad_plus_plus::editor::{
+        format_locale_datetime, ClipboardHistoryEntry, DateTimeParts,
+    };
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let fixture_bytes = fixture.as_bytes();
+    let start = fixture.find("  keep").unwrap();
+    let read_oracle = |name: &str| -> Option<Vec<u8>> {
+        oracle.as_ref().map(|root| {
+            fs::read(root.join(name)).unwrap_or_else(|err| panic!("missing oracle {name}: {err}"))
+        })
+    };
+    let assert_oracle = |name: &str, actual: &[u8]| {
+        if let Some(expected) = read_oracle(name) {
+            assert_eq!(actual, expected.as_slice(), "oracle mismatch for {name}");
+        }
+    };
+
+    // 42038/42039: paste raw HTML/RTF payload over "  ke".
+    for (format, payload, stem) in [
+        ("html", "pαlpha</p>", "paste-html"),
+        ("rtf", "rtf1 \\u945?lpha", "paste-rtf"),
+    ] {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = fixture.into();
+        assert!(editor
+            .paste_formatted(start, start + 4, format, payload)
+            .is_some());
+        let edited = editor.active_document().text.clone();
+        let mut expected = fixture.to_string();
+        expected.replace_range(start..start + 4, payload);
+        assert_eq!(edited, expected);
+        assert_oracle(&format!("{stem}-edited.bin"), edited.as_bytes());
+        editor.undo();
+        assert_eq!(editor.active_document().text.as_bytes(), fixture_bytes);
+        assert_oracle(&format!("{stem}-undone.bin"), fixture_bytes);
+    }
+
+    // 42048/42049: binary clipboard CF_TEXT + "Notepad++ Binary Length".
+    for (cuts, stem) in [(false, "copy-binary"), (true, "cut-binary")] {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = fixture.into();
+        let payload = if cuts {
+            editor.cut_selection_binary(start, start + 6).unwrap()
+        } else {
+            let payload = editor.copy_selection_binary(start, start + 6).unwrap();
+            assert_eq!(editor.active_document().text, fixture);
+            payload
+        };
+        assert_eq!(payload, b"  keep\0");
+        let expected_len = (payload.len() - 1) as u32;
+        assert_oracle(&format!("{stem}-cf-text.bin"), &payload);
+        assert_oracle(&format!("{stem}-cf-len.bin"), &expected_len.to_le_bytes());
+        let edited = editor.active_document().text.clone();
+        assert_oracle(&format!("{stem}-edited.bin"), edited.as_bytes());
+        if cuts {
+            assert_eq!(edited, fixture.replacen("  keep", "", 1));
+            editor.undo();
+            assert_eq!(editor.active_document().text, fixture);
+            assert_oracle(&format!("{stem}-undone.bin"), fixture_bytes);
+        } else {
+            assert_eq!(edited, fixture);
+        }
+    }
+    // 42050: paste binary using the recorded 6-byte length.
+    {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = fixture.into();
+        let payload = editor.copy_selection_binary(start, start + 6).unwrap();
+        let end = fixture.len();
+        assert_eq!(
+            editor.paste_selection_binary(end, end, &payload, Some(6)),
+            Some(end + 6)
+        );
+        let edited = editor.active_document().text.clone();
+        assert_eq!(edited.as_bytes(), [fixture_bytes, b"  keep"].concat());
+        assert_oracle("paste-binary-edited.bin", edited.as_bytes());
+        editor.undo();
+        assert_eq!(editor.active_document().text.as_bytes(), fixture_bytes);
+        assert_oracle("paste-binary-undone.bin", fixture_bytes);
+    }
+
+    // 42033: toggle the file-system read-only attribute (0 -> 1 -> 0).
+    {
+        let path = std::env::temp_dir().join(format!(
+            "rnp-remaining-readonly-{}.txt",
+            std::process::id()
+        ));
+        fs::write(&path, fixture_bytes).unwrap();
+        let mut editor = EditorState::new();
+        editor.open_document(&path).unwrap();
+        for (stage, expected, toggle) in [
+            ("before", false, false),
+            ("after", true, true),
+            ("restored", false, true),
+        ] {
+            if toggle {
+                assert_eq!(editor.toggle_system_read_only().unwrap(), Some(expected));
+            }
+            assert_eq!(editor.active_document().is_read_only(), expected);
+            assert_oracle(
+                &format!("system-readonly-{stage}.txt"),
+                format!("{}\n", usize::from(expected)).as_bytes(),
+            );
+        }
+        let _ = fs::remove_file(&path);
+        assert_oracle("system-readonly-buffer.bin", fixture_bytes);
+    }
+
+    // 42034: Column Editor text, numeric and replacement on column selections.
+    {
+        let input = "abcd\r\nefgh\r\nijkl";
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = input.into();
+        assert_eq!(editor.insert_column_text(1, "|"), 3);
+        let edited = editor.active_document().text.clone();
+        assert_eq!(edited, "a|bcd\r\ne|fgh\r\ni|jkl");
+        assert_oracle("column-editor-text-edited.bin", edited.as_bytes());
+        editor.undo();
+        assert_eq!(editor.active_document().text, input);
+        assert_oracle("column-editor-text-undone.bin", input.as_bytes());
+
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = input.into();
+        assert_eq!(editor.insert_column_numbers(1, 10, 1, 1, 10, false, 0), 3);
+        let edited = editor.active_document().text.clone();
+        assert_eq!(edited, "a10bcd\r\ne11fgh\r\ni12jkl");
+        assert_oracle("column-editor-number-edited.bin", edited.as_bytes());
+        editor.undo();
+        assert_oracle("column-editor-number-undone.bin", input.as_bytes());
+
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = input.into();
+        assert_eq!(editor.insert_column_numbers(1, 10, 1, 2, 16, true, 0), 3);
+        assert_eq!(
+            editor.active_document().text,
+            "aAbcd\r\neAfgh\r\niBjkl"
+        );
+        assert_oracle(
+            "column-editor-number-hex-edited.bin",
+            editor.active_document().text.as_bytes(),
+        );
+
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = input.into();
+        assert_eq!(editor.insert_column_numbers(1, 1, 1, 1, 2, false, 1), 3);
+        assert_eq!(
+            editor.active_document().text,
+            "a01bcd\r\ne10fgh\r\ni11jkl"
+        );
+        assert_oracle(
+            "column-editor-number-bin-edited.bin",
+            editor.active_document().text.as_bytes(),
+        );
+
+        let ranges = [(1, 3), (7, 9), (13, 15)];
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = input.into();
+        let (count, updated) = editor.replace_column_ranges_text(&ranges, "XY");
+        assert_eq!(count, 3);
+        assert_eq!(editor.active_document().text, "aXYd\r\neXYh\r\niXYl");
+        assert_eq!(updated, vec![(1, 3), (7, 9), (13, 15)]);
+        assert_oracle(
+            "column-editor-range-text-edited.bin",
+            editor.active_document().text.as_bytes(),
+        );
+        editor.undo();
+        assert_oracle("column-editor-range-text-undone.bin", input.as_bytes());
+
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = input.into();
+        let (count, updated) =
+            editor.replace_column_ranges_numbers(&ranges, 5, 2, 1, 10, false, 0);
+        assert_eq!(count, 3);
+        assert_eq!(editor.active_document().text, "a5d\r\ne7h\r\ni9l");
+        assert_eq!(updated, vec![(1, 2), (6, 7), (11, 12)]);
+        assert_oracle(
+            "column-editor-range-number-edited.bin",
+            editor.active_document().text.as_bytes(),
+        );
+    }
+
+    // 42072: RANDOMCASE preserves length and non-letter characters. The
+    // sequence itself depends on the process rand() seed, so compare structure.
+    {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = fixture.into();
+        for stem in ["randomcase-edited.bin", "randomcase-all-edited.bin"] {
+            if let Some(recorded) = read_oracle(stem) {
+                assert_eq!(recorded.len(), fixture_bytes.len(), "{stem}");
+                for (before, after) in fixture.bytes().zip(recorded.iter().copied()) {
+                    if before.is_ascii_alphabetic() {
+                        assert!(after.is_ascii_alphabetic());
+                        assert_eq!(before.to_ascii_lowercase(), after.to_ascii_lowercase());
+                    } else {
+                        assert_eq!(before, after);
+                    }
+                }
+            }
+        }
+        assert!(editor.random_case_selection(start, start + 6, 9));
+        let converted = editor.active_document().text.clone();
+        assert_eq!(converted.len(), fixture.len());
+        for (before, after) in fixture.chars().zip(converted.chars()) {
+            if before.is_alphabetic() {
+                assert_eq!(
+                    before.to_lowercase().to_string(),
+                    after.to_lowercase().to_string()
+                );
+            } else {
+                assert_eq!(before, after);
+            }
+        }
+    }
+
+    // 42078: random line order is a permutation of the selected lines.
+    {
+        let input = "one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix\r\nseven\r\neight";
+        if let Some(recorded) = read_oracle("sort-random-edited.bin") {
+            assert_eq!(
+                read_oracle("sort-random-input.bin").unwrap(),
+                input.as_bytes()
+            );
+            let mut expected: Vec<&[u8]> = recorded.split(|byte| *byte == b'\n').collect();
+            let mut actual: Vec<&[u8]> = input.as_bytes().split(|byte| *byte == b'\n').collect();
+            expected.sort_unstable();
+            actual.sort_unstable();
+            assert_eq!(expected, actual);
+            assert_eq!(
+                read_oracle("sort-random-undone.bin").unwrap(),
+                input.as_bytes()
+            );
+        }
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = input.into();
+        let mut cursors = CursorSet {
+            positions: vec![(0, input.len())],
+        };
+        assert_eq!(editor.sort_lines_randomly(&cursors, 42, false), 8);
+        let edited = editor.active_document().text.clone();
+        let mut lines: Vec<&str> = edited.split("\r\n").collect();
+        let mut original: Vec<&str> = input.split("\r\n").collect();
+        lines.sort_unstable();
+        original.sort_unstable();
+        assert_eq!(lines, original);
+        editor.undo();
+        assert_eq!(editor.active_document().text, input);
+        cursors.positions = vec![(1, 3)];
+        assert_eq!(editor.sort_lines_randomly(&cursors, 42, false), 0);
+    }
+
+    // 42084/42085/42086: date/time insertion formats and single undo.
+    {
+        let parts = DateTimeParts {
+            year: 2026,
+            month: 12,
+            day: 28,
+            hour: 21,
+            minute: 5,
+            second: 7,
+            weekday: 1,
+        };
+        let custom = rnotepad_plus_plus::editor::format_datetime(
+            rnotepad_plus_plus::editor::DEFAULT_CUSTOM_DATETIME_FORMAT,
+            parts,
+        );
+        assert_eq!(custom, "2026-12-28 21:05:07");
+        let short_format = format_locale_datetime(parts, false);
+        assert!(short_format.contains("9:05 PM"), "{short_format:?}");
+        assert!(short_format.contains("28") && short_format.contains("2026"), "{short_format:?}");
+        let long_format = format_locale_datetime(parts, true);
+        assert!(long_format.contains("9:05 PM"), "{long_format:?}");
+        assert!(long_format.contains("Monday") && long_format.contains("December"), "{long_format:?}");
+        for (long, format, stem) in [
+            (Some(false), None, "datetime-short"),
+            (Some(true), None, "datetime-long"),
+            (None, Some("yyyy-MM-dd HH:mm:ss"), "datetime-custom"),
+        ] {
+            let mut editor = EditorState::new();
+            editor.active_document_mut().text = fixture.into();
+            let end = fixture.len();
+            let caret = editor.insert_datetime_now(end, end, long, format, parts);
+            let edited = editor.active_document().text.clone();
+            let inserted = &edited[end..];
+            assert_eq!(editor.active_document().text.as_bytes()[..end], *fixture_bytes);
+            assert_eq!(caret, edited.len());
+            assert!(!inserted.is_empty());
+            if let Some(recorded) = read_oracle(&format!("{stem}-inserted.bin")) {
+                let recorded = String::from_utf8(recorded).unwrap();
+                assert_eq!(recorded.len(), inserted.len(), "{stem}: {recorded:?}");
+                if format.is_some() {
+                    assert_eq!(recorded, inserted);
+                } else {
+                    assert!(recorded.contains(':'));
+                    assert!(recorded.chars().any(|ch| ch.is_ascii_digit()));
+                    if long == Some(true) {
+                        assert!(recorded.contains("Monday"), "{recorded:?}");
+                    } else {
+                        assert!(recorded.contains('/'), "{recorded:?}");
+                    }
+                }
+            }
+            if let Some(recorded) = read_oracle(&format!("{stem}-edited.bin")) {
+                assert!(recorded.starts_with(fixture_bytes));
+                assert!(recorded.len() > fixture_bytes.len());
+            }
+            editor.undo();
+            assert_eq!(editor.active_document().text.as_bytes(), fixture_bytes);
+            assert_oracle(&format!("{stem}-undone.bin"), fixture_bytes);
+        }
+    }
+
+    // 42026/42027: RTL/LTR state toggles without buffer edits.
+    {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = fixture.into();
+        for (rtl, expected_style, stage) in [
+            (true, b"4194304\n".as_slice(), "rtl-set"),
+            (true, b"4194304\n".as_slice(), "rtl-repeat"),
+            (false, b"0\n".as_slice(), "ltr-reset"),
+            (false, b"0\n".as_slice(), "ltr-repeat"),
+        ] {
+            assert_eq!(editor.set_rtl(rtl), rtl);
+            assert_oracle(&format!("{stage}-style.txt"), expected_style);
+        }
+        assert_oracle("rtl-buffer.bin", fixture_bytes);
+        assert_eq!(editor.active_document().text, fixture);
+    }
+
+    // 42037: Column Mode Tip text.
+    {
+        let tip = EditorState::column_mode_tip();
+        if let Some(recorded) = read_oracle("column-tip-text.txt") {
+            let recorded = String::from_utf8(recorded).unwrap();
+            // The dialog has a static text control containing the tip lines.
+            assert!(recorded.contains("There are 3 ways to switch to column-select mode:"));
+            assert!(recorded.contains("Begin/End Select in Column Mode"));
+            let normalized = recorded.replace("\r\n", "\n");
+            assert!(normalized.contains(tip.lines().next().unwrap()));
+        }
+        assert_oracle("column-tip-buffer.bin", fixture_bytes);
+    }
+
+    // 42051/42052: panels open and close without editing the document.
+    {
+        assert_oracle("char-panel-buffer.bin", fixture_bytes);
+        assert_oracle("clipboard-history-buffer.bin", fixture_bytes);
+        let panel = EditorState::char_panel_entries();
+        assert_eq!(panel.len(), 256);
+        let mut history = Vec::new();
+        EditorState::record_clipboard_history(
+            &mut history,
+            ClipboardHistoryEntry::Text("  keep\r\n".into()),
+        );
+        assert_eq!(history.len(), 1);
+    }
+
+    // 42075/42076: default search engine is Google; Change Search Engine opens
+    // the Preferences Search Engine page without modifying the buffer.
+    {
+        let editor = EditorState::new();
+        assert_eq!(editor.search_engine, "google");
+        assert_oracle("change-search-engine-open.txt", b"open\n");
+        assert_oracle("change-search-engine-buffer.bin", fixture_bytes);
+        let word = "alpha beta";
+        assert_eq!(
+            EditorState::search_url("google", None, word),
+            "https://www.google.com/search?q=alpha%20beta"
+        );
+    }
+
+    // 42073/42074/42075 with a pathless selection do not modify the buffer.
+    for stem in ["open-as-file", "open-in-folder", "search-internet"] {
+        assert_oracle(&format!("{stem}-buffer.bin"), fixture_bytes);
+    }
+
+    // 42082: Copy Link only acts on URL indicators, never on plain words.
+    {
+        assert_oracle("copy-link-no-indicator.txt", b"0\n");
+        let link_doc = "see https://example.com/a?b=1, and (http://x.test/p).";
+        if let Some(clipboard) = read_oracle("copy-link-clipboard.bin") {
+            assert_eq!(clipboard, b"https://example.com/a?b=1");
+            assert_eq!(
+                read_oracle("copy-link-buffer.bin").unwrap(),
+                link_doc.as_bytes()
+            );
+            let selection = read_oracle("copy-link-selection.txt").unwrap();
+            let selection = String::from_utf8(selection).unwrap();
+            let url_start = link_doc.find("https://").unwrap();
+            let url_caret = url_start + "https://exa".len();
+            assert_eq!(selection, format!("{url_caret} {url_caret}\n"));
+        }
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = link_doc.into();
+        let caret = link_doc.find("example").unwrap();
+        assert_eq!(
+            editor.copy_link(caret).map(|(url, _)| url),
+            Some("https://example.com/a?b=1".to_string())
+        );
+        assert_eq!(editor.active_document().text, link_doc);
+    }
+
+    // 50000/50001/50006: completion lists against the official v8.8.8 cpp.xml.
+    if let Some(root) = &oracle {
+        let xml = fs::read_to_string(root.join("autoCompletion/cpp.xml")).ok();
+        if let Some(xml) = xml {
+            let config = rnotepad_plus_plus::auto_completion::AutocompleteConfig::parse(&xml)
+                .expect("cpp.xml parses");
+            assert_eq!(config.keywords.len(), 1253);
+            let (_, items) = config.api_completion_list();
+            let strc: Vec<&str> = items
+                .iter()
+                .filter(|item| item.name.starts_with("strc"))
+                .map(|item| item.name.as_str())
+                .collect();
+            assert_eq!(strc, vec!["strcat", "strchr", "strcmp", "strcmpi", "strcoll", "strcpy", "strcspn"]);
+            let index = config.first_match(&items, "strc").unwrap();
+            assert_eq!(items[index].name, "strcat");
+        }
+    }
+    {
+        let word_doc = "alpha alphabet alpine\r\nalph";
+        let mut editor = EditorState::new();
+        editor.set_language(rnotepad_plus_plus::language::Language::Cpp);
+        editor.active_document_mut().text = word_doc.into();
+        let caret = word_doc.len();
+        let list = editor.current_file_completion_list(caret).unwrap();
+        assert_eq!(list.items, vec!["alpha", "alphabet"]);
+        assert_eq!(list.selected_index, Some(0));
+        if let Some(recorded) = read_oracle("autocomplete-file-active.txt") {
+            let recorded = String::from_utf8(recorded).unwrap();
+            assert_eq!(recorded.trim(), "1 0 alpha");
+        }
+    }
+    {
+        let mut editor = EditorState::new();
+        // Notepad++ path completion requires a drive-letter fragment; a Unix
+        // absolute path must not open the popup.
+        editor.active_document_mut().text = "open /tmp/mix".into();
+        assert!(editor.path_completion_list(12).is_none());
+        #[cfg(windows)]
+        {
+            let dir = std::env::temp_dir().join(format!(
+                "rnp-remaining-complete-{}-{}",
+                std::process::id(),
+                line!()
+            ));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(dir.join("sub")).unwrap();
+            fs::write(dir.join("mixed-eol.txt"), b"").unwrap();
+            let input = format!("open {}\\mix", dir.display());
+            let mut editor = EditorState::new();
+            editor.active_document_mut().text = input.clone();
+            let caret = input.len();
+            let list = editor.path_completion_list(caret).unwrap();
+            assert_eq!(list.items.len(), 1);
+            assert!(list.items[0].ends_with("mixed-eol.txt"));
+            assert!(!list.items[0].starts_with("open "));
+            let prefix_len = list.entered_length;
+            assert_eq!(prefix_len, input.len() - "open ".len());
+            fs::remove_dir_all(dir).unwrap();
+        }
+        if let Some(recorded) = read_oracle("autocomplete-path-active.txt") {
+            let recorded = String::from_utf8(recorded).unwrap();
+            assert!(recorded.starts_with("1 0 "), "{recorded:?}");
+            assert!(recorded.contains("mixed-eol.txt"), "{recorded:?}");
+        }
+    }
+
+    // 50002/50010/50011: XML function calltips and overload cycling.
+    {
+        let xml = r#"<?xml version="1.0"?><NotepadPlus><AutoComplete language="T">
+<Environment ignoreCase="no" startFunc="(" stopFunc=")" paramSeparator="," terminal=";" />
+<KeyWord name="fopen" func="yes"><Overload retVal="FILE *"><Param name="const char * file" /><Param name="const char * mode" /></Overload></KeyWord>
+<KeyWord name="chr" func="yes"><Overload retVal="CHAR"><Param name="NUMBER b" /></Overload><Overload retVal="CHAR"><Param name="NUMBER b USING NCHAR_CS" /></Overload></KeyWord>
+</AutoComplete></NotepadPlus>"#;
+        let config = rnotepad_plus_plus::auto_completion::AutocompleteConfig::parse(xml).unwrap();
+        let context = config.function_context_at("fopen(", 6).unwrap();
+        let tip = context.call_tip();
+        assert_eq!(tip.text, "FILE * fopen (const char * file, const char * mode)");
+        assert_eq!(tip.highlight, Some((14, 31)));
+        assert_eq!(tip.pos_start, 6);
+        assert_oracle("calltip-active.txt", b"1 6\n");
+        let mut overloaded = config.function_context_at("chr(", 4).unwrap();
+        let first = overloaded.call_tip();
+        assert_eq!(first.text, "\u{1}1 of 2\u{2}CHAR chr (NUMBER b)");
+        let second = overloaded.next();
+        assert_eq!(second.text, "\u{1}2 of 2\u{2}CHAR chr (NUMBER b USING NCHAR_CS)");
+        assert_eq!(second.highlight, Some((18, 41)));
+        let back = overloaded.previous();
+        assert_eq!(back.text, first.text);
+        assert_oracle("calltip-overload-active.txt", b"1 4\n");
+    }
 }

@@ -1,3 +1,5 @@
+use crate::auto_completion::{AutocompleteConfig, CallTip, CompletionList, FunctionCallContext};
+use crate::language::Language;
 use encoding_rs::WINDOWS_1252;
 use std::fs;
 use std::io;
@@ -50,6 +52,9 @@ pub struct Document {
     pub rtl: bool,
     pub encoding: String,
     pub newline: String,
+    /// Explicit language override (NPPM_SETCURRENTLANGTYPE); `None` derives
+    /// the language from the file extension.
+    pub language: Option<Language>,
 }
 impl Document {
     pub fn new(title: impl Into<String>) -> Self {
@@ -63,6 +68,7 @@ impl Document {
             rtl: false,
             encoding: "UTF-8".into(),
             newline: "LF".into(),
+            language: None,
         }
     }
 
@@ -140,6 +146,7 @@ impl Document {
             system_read_only,
             rtl: false,
             encoding: encoding.into(),
+            language: None,
         })
     }
     pub fn save(&mut self) -> io::Result<()> {
@@ -453,6 +460,139 @@ pub fn format_datetime(format: &str, parts: DateTimeParts) -> String {
     output
 }
 
+/// Format the `IDM_EDIT_INSERT_DATETIME_SHORT` / `_LONG` timestamp the way
+/// Notepad++ calls `GetDateFormatEx` + `GetTimeFormatEx` with
+/// `TIME_NOSECONDS` (default order time + space + date).
+pub fn format_locale_datetime(parts: DateTimeParts, long: bool) -> String {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetDateFormatEx(
+                locale: *const u16,
+                flags: u32,
+                date: *const SystemTime,
+                format: *const u16,
+                output: *mut u16,
+                cch: i32,
+                calendar: *const u16,
+            ) -> i32;
+            fn GetTimeFormatEx(
+                locale: *const u16,
+                flags: u32,
+                time: *const SystemTime,
+                format: *const u16,
+                output: *mut u16,
+                cch: i32,
+            ) -> i32;
+        }
+        #[repr(C)]
+        struct SystemTime {
+            year: u16,
+            month: u16,
+            day_of_week: u16,
+            day: u16,
+            hour: u16,
+            minute: u16,
+            second: u16,
+            milliseconds: u16,
+        }
+        let system = SystemTime {
+            year: parts.year as u16,
+            month: parts.month as u16,
+            day_of_week: (parts.weekday + 1) as u16,
+            day: parts.day as u16,
+            hour: parts.hour as u16,
+            minute: parts.minute as u16,
+            second: parts.second as u16,
+            milliseconds: 0,
+        };
+        let date_flag = if long { 0 } else { 0 };
+        let result = unsafe {
+            let mut date = [0u16; 128];
+            let mut time = [0u16; 128];
+            let date_ok = GetDateFormatEx(
+                std::ptr::null(),
+                date_flag,
+                &system,
+                std::ptr::null(),
+                date.as_mut_ptr(),
+                date.len() as i32,
+                std::ptr::null(),
+            );
+            let time_ok = GetTimeFormatEx(
+                std::ptr::null(),
+                8, // TIME_NOSECONDS
+                &system,
+                std::ptr::null(),
+                time.as_mut_ptr(),
+                time.len() as i32,
+            );
+            if date_ok > 0 && time_ok > 0 {
+                let text = |buf: &[u16]| {
+                    let len = buf.iter().position(|&unit| unit == 0).unwrap_or(0);
+                    String::from_utf16_lossy(&buf[..len])
+                };
+                let date = text(&date);
+                let time = text(&time);
+                Some(format!("{time} {date}"))
+            } else {
+                None
+            }
+        };
+        if let Some(value) = result {
+            return value;
+        }
+        let _ = long;
+    }
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    const WEEKDAYS: [&str; 7] = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+    ];
+    let hour12 = match parts.hour % 12 {
+        0 => 12,
+        value => value,
+    };
+    let time = format!(
+        "{hour12}:{:02} {}",
+        parts.minute,
+        if parts.hour < 12 { "AM" } else { "PM" }
+    );
+    let date = if long {
+        format!(
+            "{}, {} {}",
+            WEEKDAYS[parts.weekday.min(6) as usize],
+            MONTHS[(parts.month.max(1) - 1).min(11) as usize],
+            parts.day
+        )
+    } else {
+        format!("{}/{}/{}", parts.month, parts.day, parts.year)
+    };
+    format!("{time} {date}")
+}
+
+/// Default customizable format from Notepad++ `Parameters.h`.
+pub const DEFAULT_CUSTOM_DATETIME_FORMAT: &str = "yyyy-MM-dd HH:mm:ss";
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CursorSet {
     pub positions: Vec<(usize, usize)>,
@@ -655,6 +795,45 @@ impl CursorSet {
     }
 }
 
+/// Clipboard-history payload tracked by Notepad++ command 42052.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClipboardHistoryEntry {
+    Text(String),
+    Binary(Vec<u8>),
+}
+
+impl ClipboardHistoryEntry {
+    pub fn is_empty(&self) -> bool {
+        match self {
+            Self::Text(text) => text.is_empty(),
+            Self::Binary(bytes) => bytes.is_empty(),
+        }
+    }
+
+    pub fn display(&self) -> String {
+        match self {
+            Self::Text(text) => text.chars().take(64).collect(),
+            Self::Binary(bytes) => {
+                let text = String::from_utf8_lossy(bytes);
+                let mut output: String = text.chars().take(64).collect();
+                if bytes.len() > 64 {
+                    let chars: Vec<char> = output.chars().collect();
+                    let mut truncated = String::new();
+                    for (index, ch) in chars.iter().enumerate() {
+                        if chars.len() >= 64 && index >= chars.len().saturating_sub(3) {
+                            truncated.push_str("...");
+                            break;
+                        }
+                        truncated.push(*ch);
+                    }
+                    output = truncated;
+                }
+                output
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct EditorState {
     pub documents: Vec<Document>,
@@ -665,6 +844,7 @@ pub struct EditorState {
     column_mark: Option<(usize, usize)>,
     call_tips: Vec<String>,
     call_tip_index: usize,
+    call_tip_context: Option<FunctionCallContext>,
     pub search_engine: String,
     pub search_engine_custom: String,
 }
@@ -672,6 +852,7 @@ impl EditorState {
     pub fn new() -> Self {
         Self {
             documents: vec![Document::new("Untitled")],
+            search_engine: "google".into(),
             ..Default::default()
         }
     }
@@ -680,6 +861,18 @@ impl EditorState {
     }
     pub fn active_document_mut(&mut self) -> &mut Document {
         &mut self.documents[self.active]
+    }
+    /// Document language, honoring an explicit NPPM_SETCURRENTLANGTYPE value.
+    pub fn active_language(&self) -> Language {
+        let doc = self.active_document();
+        doc.language
+            .unwrap_or_else(|| Language::from_path(doc.path.as_deref()))
+    }
+    pub fn set_language(&mut self, language: Language) {
+        self.active_document_mut().language = Some(language);
+    }
+    pub fn autocomplete_config(&self) -> Option<AutocompleteConfig> {
+        AutocompleteConfig::load(self.active_language())
     }
     /// Format visible document names in tab order for the Unicode clipboard.
     pub fn all_file_names_for_clipboard(&self) -> String {
@@ -775,6 +968,32 @@ impl EditorState {
         start + text.len()
     }
 
+    /// Insert the short/long ISO-locale date/time (42084/42085) or the
+    /// customized format (42086) at the selection in one undo step. Short and
+    /// long use `format_locale_datetime` (GetDateFormatEx/GetTimeFormatEx
+    /// with TIME_NOSECONDS and default time + date order).
+    pub fn insert_datetime_now(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        long: Option<bool>,
+        custom_format: Option<&str>,
+        parts: DateTimeParts,
+    ) -> usize {
+        let text = match (long, custom_format) {
+            (Some(long), _) => format_locale_datetime(parts, long),
+            (None, Some(format)) => format_datetime(format, parts),
+            (None, None) => format_datetime(DEFAULT_CUSTOM_DATETIME_FORMAT, parts),
+        };
+        let start = anchor.min(caret).min(self.active_document().text.len());
+        let end = anchor.max(caret).min(self.active_document().text.len());
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(start..end, &text);
+        doc.dirty = true;
+        start + text.len()
+    }
+
     /// Toggle right-to-left text direction on the active document (42026) or
     /// set left-to-right explicitly (42027). Returns whether RTL is active.
     pub fn set_rtl(&mut self, rtl: bool) -> bool {
@@ -785,7 +1004,8 @@ impl EditorState {
 
     /// Column Editor numeric mode (42034): insert numbers starting at
     /// `initial`, stepping by `increase`, repeated `repeat` times per line,
-    /// from the caret line to document end. `radix` is 2, 8, 10, or 16;
+    /// from the caret line through the last line (`endLine`, including the
+    /// empty trailing line after a final newline). `radix` is 2, 8, 10, or 16;
     /// `uppercase` applies only to hexadecimal digits; `leading` is 0 None,
     /// 1 zeros, or 2 spaces.
     #[allow(clippy::too_many_arguments)]
@@ -805,20 +1025,20 @@ impl EditorState {
         let repeat = repeat.max(1);
         let snapshot = self.active_document().text.clone();
         let caret = caret.min(snapshot.len());
-        let lines_snapshot = snapshot.clone();
-        let caret_line = lines_snapshot[..caret].matches('\n').count();
-        let line_start = lines_snapshot[..caret].rfind('\n').map_or(0, |i| i + 1);
-        let column = caret - line_start;
-        let mut lines: Vec<String> = lines_snapshot
-            .split_inclusive('\n')
-            .map(str::to_owned)
+        let line_starts: Vec<usize> = std::iter::once(0)
+            .chain(snapshot.match_indices('\n').map(|(index, _)| index + 1))
             .collect();
-        if lines.is_empty() {
+        let caret_line = snapshot[..caret].matches('\n').count();
+        let line_start = line_starts.get(caret_line).copied().unwrap_or(snapshot.len());
+        let column = caret.saturating_sub(line_start);
+        let last_line = line_starts.len() - 1;
+        if caret_line > last_line {
             return 0;
         }
-        let count = lines.len() - caret_line;
+        let count = last_line - caret_line + 1;
         let mut numbers = Vec::with_capacity(count);
-        let mut current = initial;
+        let mut current = initial as i128;
+        let step = increase as i128;
         while numbers.len() < count {
             for _ in 0..repeat {
                 numbers.push(current);
@@ -826,9 +1046,9 @@ impl EditorState {
                     break;
                 }
             }
-            current = current.wrapping_add(increase);
+            current = current.wrapping_add(step);
         }
-        let format_number = |value: i64| -> String {
+        let format_number = |value: i128| -> String {
             let digits = match radix {
                 16 if uppercase => format!("{:X}", value.unsigned_abs()),
                 16 => format!("{:x}", value.unsigned_abs()),
@@ -847,16 +1067,25 @@ impl EditorState {
             .map(|value| format_number(*value).len())
             .max()
             .unwrap_or(1);
-        let mut inserted = 0;
-        for (index, line) in lines.iter_mut().enumerate().skip(caret_line) {
-            let (body, ending) = match line.strip_suffix("\r\n") {
-                Some(body) => (body, "\r\n"),
-                None => match line.strip_suffix('\n') {
-                    Some(body) => (body, "\n"),
-                    None => (line.as_str(), ""),
-                },
+        let mut replacements = Vec::with_capacity(count);
+        for (offset, value) in numbers.iter().enumerate() {
+            let line = caret_line + offset;
+            let line_begin = line_starts[line];
+            let line_end = if line == last_line {
+                snapshot.len()
+            } else {
+                line_starts[line + 1]
             };
-            let text = format_number(numbers[index - caret_line]);
+            let mut body_end = line_end;
+            while body_end > line_begin
+                && matches!(snapshot.as_bytes()[body_end - 1], b'\n' | b'\r')
+            {
+                body_end -= 1;
+            }
+            let body = &snapshot[line_begin..body_end];
+            let text = format_number(*value);
+            // Upstream variedFormatNumber2String right-pads "none" leading
+            // entries with spaces to the widest number width.
             let padded = match leading {
                 1 => format!(
                     "{}{}",
@@ -870,28 +1099,94 @@ impl EditorState {
                 ),
                 _ => text,
             };
-            let mut body = body.to_owned();
+            let mut updated = body.to_owned();
             let width = body.chars().count();
             if width < column {
-                body.push_str(&" ".repeat(column - width));
-                body.push_str(&padded);
+                updated.push_str(&" ".repeat(column - width));
+                updated.push_str(&padded);
             } else {
-                let byte = body
+                let byte = updated
                     .char_indices()
                     .nth(column)
-                    .map_or(body.len(), |(offset, _)| offset);
-                body.insert_str(byte, &padded);
+                    .map_or(updated.len(), |(offset, _)| offset);
+                updated.insert_str(byte, &padded);
             }
-            *line = format!("{body}{ending}");
-            inserted += 1;
+            replacements.push((line_begin, body_end, updated));
         }
-        if inserted == 0 {
+        if replacements.is_empty() {
             return 0;
         }
-        let new_text = lines.concat();
+        let mut new_text = snapshot.clone();
+        for (begin, end, value) in replacements.iter().rev() {
+            new_text.replace_range(*begin..*end, value);
+        }
         if new_text == snapshot {
             return 0;
         }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text = new_text;
+        doc.dirty = true;
+        count
+    }
+
+    /// Column Editor text mode (42034): insert `text` at the caret column on
+    /// every line from the caret line through the last line (`endLine` includes
+    /// the empty trailing line after a final newline). Lines shorter than the
+    /// column are padded with spaces first, matching Notepad++'s
+    /// `ColumnEditorDlg` text-mode branch.
+    pub fn insert_column_text(&mut self, caret: usize, text: &str) -> usize {
+        let snapshot = self.active_document().text.clone();
+        let caret = caret.min(snapshot.len());
+        let line_starts: Vec<usize> = std::iter::once(0)
+            .chain(snapshot.match_indices('\n').map(|(index, _)| index + 1))
+            .collect();
+        let caret_line = snapshot[..caret].matches('\n').count();
+        let line_start = line_starts.get(caret_line).copied().unwrap_or(snapshot.len());
+        let column = caret.saturating_sub(line_start);
+        let last_line = line_starts.len() - 1;
+        let mut replacements: Vec<(usize, usize, String)> = Vec::new();
+        for line in caret_line..=last_line {
+            let line_begin = line_starts[line];
+            if line_begin > snapshot.len() {
+                break;
+            }
+            let mut line_end = if line == last_line {
+                snapshot.len()
+            } else {
+                line_starts[line + 1]
+            };
+            while line_end > line_begin
+                && matches!(snapshot.as_bytes()[line_end - 1], b'\n' | b'\r')
+            {
+                line_end -= 1;
+            }
+            let body = &snapshot[line_begin..line_end];
+            let width = body.chars().count();
+            let mut updated = body.to_owned();
+            if width < column {
+                updated.push_str(&" ".repeat(column - width));
+                updated.push_str(text);
+            } else {
+                let byte = updated
+                    .char_indices()
+                    .nth(column)
+                    .map_or(updated.len(), |(offset, _)| offset);
+                updated.insert_str(byte, text);
+            }
+            replacements.push((line_begin, line_end, updated));
+        }
+        if replacements.is_empty() {
+            return 0;
+        }
+        let mut new_text = snapshot.clone();
+        for (begin, end, value) in replacements.iter().rev() {
+            new_text.replace_range(*begin..*end, value);
+        }
+        if new_text == snapshot {
+            return 0;
+        }
+        let inserted = replacements.len();
         self.save_undo();
         let doc = self.active_document_mut();
         doc.text = new_text;
@@ -899,56 +1194,118 @@ impl EditorState {
         inserted
     }
 
-    /// Column Editor text mode (42034): insert `text` at the caret column on
-    /// every line from the caret line through the end of the document. Lines
-    /// shorter than the column are padded with spaces first, matching
-    /// Notepad++ `ColumnEditorDlg` text insertion.
-    pub fn insert_column_text(&mut self, caret: usize, text: &str) -> usize {
-        let snapshot = self.active_document().text.clone();
-        let caret = caret.min(snapshot.len());
-        let mut lines: Vec<String> = snapshot.split_inclusive('\n').map(str::to_owned).collect();
-        if lines.is_empty() {
-            return 0;
-        }
-        let caret_line = snapshot[..caret].matches('\n').count();
-        let line_start = snapshot[..caret].rfind('\n').map_or(0, |i| i + 1);
-        let column = caret - line_start;
-        let mut inserted = 0;
-        for line in lines.iter_mut().skip(caret_line) {
-            let (body, ending) = match line.strip_suffix("\r\n") {
-                Some(body) => (body, "\r\n"),
-                None => match line.strip_suffix('\n') {
-                    Some(body) => (body, "\n"),
-                    None => (line.as_str(), ""),
-                },
-            };
-            let mut body = body.to_owned();
-            let width = body.chars().count();
-            if width < column {
-                body.push_str(&" ".repeat(column - width));
-                body.push_str(text);
-            } else {
-                let byte = body
-                    .char_indices()
-                    .nth(column)
-                    .map_or(body.len(), |(offset, _)| offset);
-                body.insert_str(byte, text);
-            }
-            *line = format!("{body}{ending}");
-            inserted += 1;
-        }
-        if inserted == 0 {
-            return 0;
-        }
-        let new_text = lines.concat();
-        if new_text == snapshot {
-            return 0;
+    /// Column Editor for a rectangular/multiple selection (42034): replace
+    /// each selected range in ascending position order with `text`.
+    /// Returns the number of replaced ranges and their updated spans.
+    pub fn replace_column_ranges_text(
+        &mut self,
+        ranges: &[(usize, usize)],
+        text: &str,
+    ) -> (usize, Vec<(usize, usize)>) {
+        let mut ordered = ranges.to_vec();
+        ordered.sort_unstable_by_key(|(start, _)| *start);
+        ordered.retain(|(start, end)| start <= end && *end <= self.active_document().text.len());
+        if ordered.is_empty() {
+            return (0, Vec::new());
         }
         self.save_undo();
+        let mut shift: isize = 0;
+        let mut updated = Vec::with_capacity(ordered.len());
         let doc = self.active_document_mut();
-        doc.text = new_text;
+        for (start, end) in ordered {
+            let a = (start as isize + shift).max(0) as usize;
+            let b = (end as isize + shift).max(a as isize) as usize;
+            doc.text.replace_range(a..b, text);
+            shift += text.len() as isize - (b - a) as isize;
+            updated.push((a, a + text.len()));
+        }
         doc.dirty = true;
-        inserted
+        (updated.len(), updated)
+    }
+
+    /// Column Editor numeric mode for a rectangular/multiple selection:
+    /// replace each selected range with its generated, padded number.
+    #[allow(clippy::too_many_arguments)]
+    pub fn replace_column_ranges_numbers(
+        &mut self,
+        ranges: &[(usize, usize)],
+        initial: i64,
+        increase: i64,
+        repeat: usize,
+        radix: u32,
+        uppercase: bool,
+        leading: u8,
+    ) -> (usize, Vec<(usize, usize)>) {
+        if !matches!(radix, 2 | 8 | 10 | 16) {
+            return (0, Vec::new());
+        }
+        let repeat = repeat.max(1);
+        let mut ordered = ranges.to_vec();
+        ordered.sort_unstable_by_key(|(start, _)| *start);
+        ordered.retain(|(start, end)| start <= end && *end <= self.active_document().text.len());
+        if ordered.is_empty() {
+            return (0, Vec::new());
+        }
+        let count = ordered.len();
+        let mut numbers = Vec::with_capacity(count);
+        let mut current = initial as i128;
+        while numbers.len() < count {
+            for _ in 0..repeat {
+                numbers.push(current);
+                if numbers.len() >= count {
+                    break;
+                }
+            }
+            current = current.wrapping_add(increase as i128);
+        }
+        let format_number = |value: i128| -> String {
+            let digits = match radix {
+                16 if uppercase => format!("{:X}", value.unsigned_abs()),
+                16 => format!("{:x}", value.unsigned_abs()),
+                8 => format!("{:o}", value.unsigned_abs()),
+                2 => format!("{:b}", value.unsigned_abs()),
+                _ => format!("{}", value.unsigned_abs()),
+            };
+            if value < 0 {
+                format!("-{digits}")
+            } else {
+                digits
+            }
+        };
+        let min_width = numbers
+            .iter()
+            .map(|value| format_number(*value).len())
+            .max()
+            .unwrap_or(1);
+        self.save_undo();
+        let mut shift: isize = 0;
+        let mut updated = Vec::with_capacity(count);
+        let doc = self.active_document_mut();
+        for ((start, end), value) in ordered.into_iter().zip(numbers) {
+            let a = (start as isize + shift).max(0) as usize;
+            let b = (end as isize + shift).max(a as isize) as usize;
+            let text = format_number(value);
+            // Upstream variedFormatNumber2String right-pads "none" leading
+            // entries with spaces to the widest number width.
+            let padded = match leading {
+                1 => format!(
+                    "{}{}",
+                    "0".repeat(min_width.saturating_sub(text.len())),
+                    text
+                ),
+                2 => format!(
+                    "{}{}",
+                    " ".repeat(min_width.saturating_sub(text.len())),
+                    text
+                ),
+                _ => text,
+            };
+            doc.text.replace_range(a..b, &padded);
+            shift += padded.len() as isize - (b - a) as isize;
+            updated.push((a, a + padded.len()));
+        }
+        doc.dirty = true;
+        (count, updated)
     }
 
     pub fn save_undo(&mut self) {
@@ -1249,14 +1606,72 @@ impl EditorState {
         &self.search_engine
     }
 
-    /// Return character-panel entries for all Unicode scalar values, used by
-    /// command 42051 `CHAR_PANEL`. Notepad++ exposes the full BMP by category;
-    /// this returns printable non-control characters.
+    /// Return the 256 character-panel entries (values 0..255 of the active
+    /// codepage) used by command 42051 `CHAR_PANEL`. Notepad++ builds a
+    /// 256-row list for the document codepage, not the full Unicode BMP; the
+    /// default Windows-1252 table is used here.
     pub fn char_panel_entries() -> Vec<char> {
-        (0u32..=0xFFFF)
-            .filter_map(char::from_u32)
-            .filter(|ch| !ch.is_control())
+        (0u16..=255)
+            .map(|value| {
+                let byte = [value as u8];
+                WINDOWS_1252
+                    .decode_without_bom_handling(&byte)
+                    .0
+                    .chars()
+                    .next()
+                    .unwrap_or(char::REPLACEMENT_CHARACTER)
+            })
             .collect()
+    }
+
+    /// Insert a character-panel entry (42051 double-click/Enter) replacing
+    /// the selection in one undo step.
+    pub fn insert_char_panel_entry(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        value: char,
+    ) -> Option<usize> {
+        self.replace_selections(&mut [(anchor, caret)], &value.to_string());
+        Some(anchor.min(caret) + value.len_utf8())
+    }
+
+    /// Apply a clipboard-history entry (42052 double-click) as one undo step.
+    /// Binary entries use their recorded byte length; text entries insert the
+    /// UTF-8 text.
+    pub fn paste_clipboard_history_entry(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        entry: &ClipboardHistoryEntry,
+    ) -> Option<usize> {
+        match entry {
+            ClipboardHistoryEntry::Text(text) => {
+                if text.is_empty() {
+                    return None;
+                }
+                self.paste_selection(anchor, caret, text)
+            }
+            ClipboardHistoryEntry::Binary(bytes) => {
+                self.paste_selection_binary(anchor, caret, bytes, Some(bytes.len()))
+            }
+        }
+    }
+
+    /// Record Notepad++ clipboard-history data: `CF_UNICODETEXT` text or the
+    /// internal binary format (`CF_TEXT` + `CF_NPPTEXTLEN`). Newest-first,
+    /// unique by exact data; existing entries move to the front.
+    pub fn record_clipboard_history(history: &mut Vec<ClipboardHistoryEntry>, entry: ClipboardHistoryEntry) {
+        if entry.is_empty() {
+            return;
+        }
+        if let Some(position) = history.iter().position(|existing| existing == &entry) {
+            if position == 0 {
+                return;
+            }
+            history.remove(position);
+        }
+        history.insert(0, entry);
     }
 
     /// Record a clipboard entry into the in-memory clipboard history (command
@@ -1295,25 +1710,56 @@ impl EditorState {
 
     /// Completion candidates for the word prefix at `caret` (commands 50000
     /// word list / 50001 current-file words). Candidates are unique, sorted,
-    /// and exclude the exact prefix; at least one character is required like
-    /// Notepad++'s `AutoCompletion` behavior.
+    /// and exclude the exact full word; at least one character is required
+    /// like Notepad++'s `AutoCompletion` behavior. The full-word exclusion
+    /// compares case-insensitively for non-Plain documents.
     pub fn autocomplete_candidates(&self, caret: usize, current_file_only: bool) -> Vec<String> {
+        let text = &self.active_document().text;
+        let caret = caret.min(text.len());
         let (start, prefix) = self.word_prefix_at(caret);
-        let _ = start;
         if prefix.is_empty() {
             return Vec::new();
         }
+        let plain = self.active_language() == Language::Plain;
+        if prefix.chars().all(|ch| ch.is_ascii_digit()) {
+            return Vec::new();
+        }
+        let end = {
+            let mut end = caret;
+            while end < text.len() {
+                let Some(ch) = text[end..].chars().next() else {
+                    break;
+                };
+                if ch.is_alphanumeric() || ch == '_' || ch == '-' {
+                    end += ch.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            end
+        };
+        let full_word = &text[start..end];
         let mut words = std::collections::BTreeSet::new();
-        let text = &self.active_document().text;
         for word in text.split(|ch: char| !(ch.is_alphanumeric() || ch == '_' || ch == '-')) {
-            if word.len() > prefix.len() && word.starts_with(prefix) {
+            if word.is_empty() || word == full_word {
+                continue;
+            }
+            let matched = if plain {
+                word.starts_with(prefix)
+            } else {
+                word.to_ascii_lowercase()
+                    .starts_with(&prefix.to_ascii_lowercase())
+            };
+            if matched {
                 words.insert(word.to_string());
             }
         }
         if !current_file_only {
-            for keyword in ["function", "return", "struct", "const", "class", "public"] {
-                if keyword.len() > prefix.len() && keyword.starts_with(prefix) {
-                    words.insert(keyword.to_string());
+            if let Some(config) = self.autocomplete_config() {
+                for item in config.sorted_keywords() {
+                    if item.name != full_word && config.match_prefix(&item.name, prefix) {
+                        words.insert(item.name);
+                    }
                 }
             }
         }
@@ -1347,6 +1793,149 @@ impl EditorState {
             .collect();
         names.sort();
         names
+    }
+
+    /// Build the Notepad++ `IDM_EDIT_AUTOCOMPLETE` (`autocFunc`) list from the
+    /// active language's `autoCompletion/<lang>.xml`. The list is unfiltered
+    /// and sorted per the XML `ignoreCase` setting, like `_keyWords`.
+    pub fn api_completion_list(&self, caret: usize) -> Option<CompletionList> {
+        let config = self.autocomplete_config()?;
+        let text = &self.active_document().text;
+        let caret = caret.min(text.len());
+        let prefix = self.word_prefix_at(caret).1;
+        if prefix.is_empty() {
+            return None;
+        }
+        let max_len = config.max_keyword_len();
+        let prefix_len = prefix.chars().count();
+        if prefix_len >= max_len {
+            return None;
+        }
+        let (list_text, items) = config.api_completion_list();
+        let names: Vec<String> = items.into_iter().map(|item| item.name).collect();
+        let mut completion = CompletionList::from_items(
+            names,
+            prefix,
+            caret,
+            prefix_len,
+            ' ',
+            config.ignore_case,
+        );
+        if completion.selected_index.is_none() {
+            return None;
+        }
+        completion.list_text = list_text;
+        completion.type_separator = '\u{1e}';
+        Some(completion)
+    }
+
+    /// Build the `IDM_EDIT_AUTOCOMPLETE_CURRENTFILE` (`autocWord`) list from
+    /// the active document. Matching is case-insensitive unless the document
+    /// is Plain Text, the current full word is excluded and all-digit prefixes
+    /// are skipped when `ignoreNumbers` is set.
+    pub fn current_file_completion_list(&self, caret: usize) -> Option<CompletionList> {
+        let text = &self.active_document().text;
+        let caret = caret.min(text.len());
+        let (start, prefix) = self.word_prefix_at(caret);
+        if prefix.is_empty() {
+            return None;
+        }
+        let plain = self.active_language() == Language::Plain;
+        let ignore_case = self
+            .autocomplete_config()
+            .map(|config| config.ignore_case)
+            .unwrap_or(true);
+        if prefix.chars().all(|ch| ch.is_ascii_digit()) {
+            return None;
+        }
+        let end = {
+            let mut end = caret;
+            while end < text.len() {
+                let ch = text[end..].chars().next()?;
+                if ch.is_alphanumeric() || ch == '_' || ch == '-' {
+                    end += ch.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            end
+        };
+        let full_word = &text[start..end];
+        let mut words: Vec<String> = Vec::new();
+        let bytes = text.as_bytes();
+        let mut index = 0;
+        while index < bytes.len() {
+            let ch = text[index..].chars().next()?;
+            if ch.is_alphanumeric() || ch == '_' || ch == '-' {
+                let word_start = index;
+                index += ch.len_utf8();
+                while index < bytes.len() {
+                    let next = text[index..].chars().next()?;
+                    if next.is_alphanumeric() || next == '_' || next == '-' {
+                        index += next.len_utf8();
+                    } else {
+                        break;
+                    }
+                }
+                let word = &text[word_start..index];
+                let matched = if plain || !ignore_case {
+                    word.starts_with(prefix)
+                } else {
+                    word.to_ascii_lowercase()
+                        .starts_with(&prefix.to_ascii_lowercase())
+                };
+                if matched && word != full_word && !words.iter().any(|entry| entry == word) {
+                    words.push(word.to_string());
+                }
+            } else {
+                index += ch.len_utf8();
+            }
+        }
+        if words.is_empty() {
+            return None;
+        }
+        if ignore_case {
+            words.sort_by_key(|word| word.to_ascii_uppercase());
+        } else {
+            words.sort();
+        }
+        let mut completion = CompletionList::from_items(
+            words,
+            prefix,
+            caret,
+            prefix.chars().count(),
+            ' ',
+            ignore_case,
+        );
+        if completion.selected_index.is_none() {
+            return None;
+        }
+        completion.case_insensitive_behaviour = completion.ignore_case;
+        Some(completion)
+    }
+
+    /// Build the `IDM_EDIT_AUTOCOMPLETE_PATH` list. Returns `None` when the
+    /// path fragment is not a drive-letter path or the directory cannot be
+    /// enumerated.
+    pub fn path_completion_list(&self, caret: usize) -> Option<CompletionList> {
+        let text = &self.active_document().text;
+        let (raw_len, entries) = crate::auto_completion::path_completion(text, caret);
+        if raw_len == 0 || entries.is_empty() {
+            return None;
+        }
+        let mut list = CompletionList::from_items(entries, "", caret, raw_len, '\n', true);
+        list.selected_index = Some(0);
+        list.selected_text = list.items.first().cloned();
+        Some(list)
+    }
+
+    /// Parse the caret line into an XML-function call context (50002).
+    pub fn api_function_context(&self, caret: usize) -> Option<FunctionCallContext> {
+        let config = self.autocomplete_config()?;
+        let text = &self.active_document().text;
+        let caret = caret.min(text.len());
+        let line_start = text[..caret].rfind('\n').map_or(0, |index| index + 1);
+        config.function_context_at(&text[line_start..caret], caret)
     }
 
     /// Replace the identifier prefix at `caret` with `candidate` in one undo
@@ -1404,14 +1993,46 @@ impl EditorState {
     }
 
     /// Start or restart the function call tip selection at `caret` (50002).
+    /// Prefers the active language's `autoCompletion/<lang>.xml` function
+    /// overloads (as Notepad++ does); falls back to document declarations.
     pub fn start_call_tip(&mut self, caret: usize) -> Option<String> {
+        if let Some(context) = self.api_function_context(caret) {
+            let tip = context.call_tip();
+            self.call_tip_context = Some(context);
+            self.call_tips = vec![tip.text.clone()];
+            self.call_tip_index = 0;
+            return Some(tip.text);
+        }
+        self.call_tip_context = None;
         self.call_tips = self.function_call_tips(caret);
         self.call_tip_index = 0;
         self.call_tips.first().cloned()
     }
 
+    /// Full active Scintilla calltip payload for the XML-based function tip.
+    pub fn active_call_tip(&self) -> Option<CallTip> {
+        self.call_tip_context.as_ref().map(|context| context.call_tip())
+    }
+
+    /// Adjust the active overload selection using `SCI_CALLTIPSETHLT`-style
+    /// payloads from 50010/50011. Returns the new tip text.
+    pub fn cycle_function_call_tip(&mut self, next: bool) -> Option<String> {
+        let context = self.call_tip_context.as_mut()?;
+        let tip = if next {
+            context.next()
+        } else {
+            context.previous()
+        };
+        self.call_tips = vec![tip.text.clone()];
+        Some(tip.text)
+    }
+
     /// Move to the previous/next call tip (50010/50011), wrapping around.
+    /// Uses the XML overload list when a function context is active.
     pub fn cycle_call_tip(&mut self, next: bool) -> Option<String> {
+        if self.call_tip_context.is_some() {
+            return self.cycle_function_call_tip(next);
+        }
         if self.call_tips.is_empty() {
             return None;
         }
@@ -1425,64 +2046,217 @@ impl EditorState {
     }
 
     /// Return the byte range of the URL under or immediately before `caret`
-    /// (command 42082 `COPY_LINK`). Recognizes common URI schemes and stops at
-    /// whitespace or characters that cannot appear in a bare URL.
+    /// (command 42082 `COPY_LINK`). Ports Notepad++ `isUrl` / `scanToUrlStart`
+    /// / `scanToUrlEnd` including the default custom URI schemes and trailing
+    /// punctuation trimming for enclosed URLs.
     pub fn url_at(&self, caret: usize) -> Option<(usize, usize)> {
         let text = &self.active_document().text;
         let mut caret = caret.min(text.len());
         while caret > 0 && !text.is_char_boundary(caret) {
             caret -= 1;
         }
-        let is_url_char = |ch: char| {
-            !ch.is_whitespace()
-                && !matches!(
-                    ch,
-                    '<' | '>' | '"' | '\'' | '(' | ')' | '[' | ']' | '{' | '}'
-                )
+        const DEFAULT_SCHEMES: &str = "svn:// cvs:// git:// imap:// irc:// irc6:// ircs:// ldap:// ldaps:// news: telnet:// gopher:// ssh:// sftp:// smb:// skype: snmp:// spotify: steam:// sms: slack:// chrome:// bitcoin:";
+        let schemes = format!("ftp:// http:// https:// mailto: file:// {DEFAULT_SCHEMES} ");
+        let scheme_list: Vec<&str> = schemes.split_whitespace().collect();
+        let starts = |ch: char| ch.is_ascii_alphabetic();
+        let delimiter = |ch: char| !(ch.is_ascii_digit() || ch.is_ascii_alphabetic() || ch == '_');
+        let is_url_text = |ch: char| -> bool {
+            if ch as u32 <= 0x20 {
+                return false;
+            }
+            !matches!(ch, '"' | '#' | '<' | '>' | '{' | '}' | '?' | '\u{7f}')
         };
-        let mut start = caret;
-        while start > 0 {
-            let Some((index, ch)) = text[..start].char_indices().next_back() else {
-                break;
-            };
-            if !is_url_char(ch) {
+        let is_query_delimiter = |ch: char| matches!(ch, '&' | '+' | '=' | ';');
+        let chars: Vec<char> = text.chars().collect();
+        let mut index_of = vec![0usize; chars.len() + 1];
+        let mut byte = 0;
+        for (index, ch) in chars.iter().enumerate() {
+            index_of[index] = byte;
+            byte += ch.len_utf8();
+        }
+        index_of[chars.len()] = text.len();
+        let caret_char = text[..caret].chars().count();
+        let len = chars.len();
+
+        let candidate_at = |start: usize| -> Option<(usize, usize)> {
+            let mut p = start;
+            let mut p0 = start;
+            let mut in_scheme = false;
+            let mut found: Option<(usize, usize)> = None;
+            while p < len {
+                if !in_scheme {
+                    if starts(chars[p]) && (p == 0 || delimiter(chars[p - 1])) {
+                        p0 = p;
+                        in_scheme = true;
+                    }
+                } else if chars[p] == ':' {
+                    let remaining = len - p0;
+                    let candidate: String = chars[p0..len].iter().collect();
+                    let matched = scheme_list.iter().any(|scheme| {
+                        scheme.len() <= remaining
+                            && candidate
+                                .get(..scheme.len())
+                                .map(|prefix| prefix.eq_ignore_ascii_case(scheme))
+                                .unwrap_or(false)
+                    });
+                    if matched {
+                        found = Some((p - p0 + 1, p0));
+                        break;
+                    }
+                    if !starts(chars[p]) {
+                        in_scheme = false;
+                    }
+                } else if !starts(chars[p]) {
+                    in_scheme = false;
+                }
+                p += 1;
+            }
+            let (scheme_len, scheme_start) = found?;
+            if scheme_start != start {
+                return None;
+            }
+            let mut p = start + scheme_len;
+            let mut quote = '\0';
+            let mut state = 0u8;
+            let mut url_end = len;
+            while p < len {
+                let ch = chars[p];
+                match state {
+                    0 => {
+                        if ch == '?' {
+                            state = 1;
+                        } else if ch == '#' {
+                            state = 5;
+                        } else if !is_url_text(ch) {
+                            url_end = p;
+                            break;
+                        }
+                    }
+                    1 => {
+                        if ch == '#' {
+                            state = 5;
+                        } else if is_query_delimiter(ch) {
+                            state = 2;
+                        } else if !is_url_text(ch) {
+                            url_end = p;
+                            break;
+                        }
+                    }
+                    2 => {
+                        if matches!(ch, '\'' | '"' | '`') {
+                            quote = ch;
+                            state = 3;
+                        } else if ch == '(' {
+                            quote = ')';
+                            state = 3;
+                        } else if ch == '[' {
+                            quote = ']';
+                            state = 3;
+                        } else if ch == '{' {
+                            quote = '}';
+                            state = 3;
+                        } else if is_url_text(ch) {
+                            state = 1;
+                        } else {
+                            url_end = p;
+                            break;
+                        }
+                    }
+                    3 => {
+                        if ch < ' ' {
+                            url_end = p;
+                            break;
+                        }
+                        if ch == quote {
+                            state = 4;
+                        }
+                    }
+                    4 => {
+                        if is_query_delimiter(ch) {
+                            state = 2;
+                        } else {
+                            url_end = p;
+                            break;
+                        }
+                    }
+                    _ => {
+                        if ch != '?' && !is_url_text(ch) {
+                            url_end = p;
+                            break;
+                        }
+                    }
+                }
+                p += 1;
+            }
+            if url_end <= start + scheme_len {
+                return None;
+            }
+            if caret_char < start || caret_char > url_end {
+                return None;
+            }
+            let mut end_char = url_end;
+            let enclosed =
+                (start > 0 && chars[start - 1] == '\'' && chars[end_char - 1] == '\'')
+                    || (start > 0 && chars[start - 1] == '`' && chars[end_char - 1] == '`');
+            if enclosed {
+                end_char -= 1;
+            }
+            loop {
+                if end_char <= 1 {
+                    break;
+                }
+                let last = chars[end_char - 1];
+                if ".,:;?!#".contains(last) {
+                    end_char -= 1;
+                    continue;
+                }
+                let pair = match last {
+                    ')' => Some('('),
+                    ']' => Some('['),
+                    _ => None,
+                };
+                if let Some(opening) = pair {
+                    let mut count = 0i32;
+                    let mut balanced = true;
+                    for j in (start..end_char - 1).rev() {
+                        if chars[j] == last {
+                            count += 1;
+                        }
+                        if chars[j] == opening {
+                            if count > 0 {
+                                count -= 1;
+                            } else {
+                                balanced = false;
+                                break;
+                            }
+                        }
+                    }
+                    if count == 0 && balanced {
+                        end_char -= 1;
+                        continue;
+                    }
+                }
                 break;
             }
-            start = index;
-        }
-        let mut end = caret;
-        while end < text.len() {
-            let Some(ch) = text[end..].chars().next() else {
-                break;
-            };
-            if !is_url_char(ch) {
-                break;
+            let candidate: String = chars[start..end_char].iter().collect();
+            if candidate.len() <= scheme_len {
+                return None;
             }
-            end += ch.len_utf8();
-        }
-        // Trim trailing punctuation that is commonly sentence punctuation.
-        while end > start {
-            let Some(ch) = text[..end].chars().next_back() else {
-                break;
-            };
-            if matches!(ch, '.' | ',' | ';' | ':' | '!' | '?') {
-                end -= ch.len_utf8();
-            } else {
-                break;
+            let host_part = &candidate[scheme_len..];
+            if host_part.is_empty() || host_part.chars().all(|ch| ch == '/') {
+                return None;
             }
+            Some((index_of[start], index_of[end_char]))
+        };
+
+        let mut start = 0usize;
+        while start <= caret_char && start < len {
+            if let Some((start_byte, end_byte)) = candidate_at(start) {
+                return Some((start_byte, end_byte));
+            }
+            start += 1;
         }
-        let candidate = &text[start..end];
-        let schemes = [
-            "http://", "https://", "ftp://", "ftps://", "file://", "mailto:", "www.",
-        ];
-        if schemes
-            .iter()
-            .any(|scheme| candidate.to_ascii_lowercase().starts_with(scheme))
-        {
-            Some((start, end))
-        } else {
-            None
-        }
+        None
     }
 
     /// Copy the URL at the caret (42082). Returns the copied URL and its byte
@@ -3164,10 +3938,16 @@ impl EditorState {
         if bottom_line <= top_line {
             return 0;
         }
-        let mut lines: Vec<String> = text[start..end]
-            .split_inclusive('\n')
-            .map(str::to_owned)
-            .collect();
+        // Split with the document EOL string (Notepad++ `sortLines`) so a
+        // line lacking a trailing EOL does not merge with the next line when
+        // shuffled out of the last position. The final line keeps its missing
+        // EOL in the replacement range.
+        let doc_eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
+        let mut lines: Vec<String> = text[start..end].split(doc_eol).map(str::to_owned).collect();
+        let trailing_eol = lines.last().map_or(false, |line| line.is_empty());
+        if trailing_eol {
+            lines.pop();
+        }
         if lines.len() < 2 {
             return 0;
         }
@@ -3184,7 +3964,10 @@ impl EditorState {
             let swap = (next() as usize) % (index + 1);
             lines.swap(index, swap);
         }
-        let sorted = lines.concat();
+        let mut sorted = lines.join(doc_eol);
+        if trailing_eol {
+            sorted.push_str(doc_eol);
+        }
         if sorted == text[start..end] {
             return count;
         }

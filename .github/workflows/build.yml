@@ -72,6 +72,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5
         run: python .github/scripts/windows-trim-parity.py --read-only
+      - name: Notepad++ v8.8.8 remaining edit command comparison
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 8
+        run: python .github/scripts/windows-trim-parity.py --remaining-commands
       - name: Notepad++ v8.8.8 dual-host plugin notification comparison
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5

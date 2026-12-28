@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
 import time
 import zipfile
 
@@ -67,12 +68,14 @@ def main():
     mode.add_argument("--read-only", action="store_true")
     mode.add_argument("--converter-plugin", action="store_true")
     mode.add_argument("--mime-plugin", action="store_true")
+    mode.add_argument("--remaining-commands", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
     user = c.WinDLL("user32", use_last_error=True)
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user.OpenClipboard.argtypes = [w.HWND]
+    user.IsClipboardFormatAvailable.argtypes = [w.UINT]
     user.GetClipboardData.argtypes = [w.UINT]
     user.GetClipboardData.restype = w.HANDLE
     kernel.GlobalLock.argtypes = [w.HANDLE]
@@ -136,6 +139,57 @@ def main():
                 raise c.WinError(c.get_last_error())
             try:
                 return c.wstring_at(address).encode("utf-8")
+            finally:
+                kernel.GlobalUnlock(handle)
+        finally:
+            user.CloseClipboard()
+
+    user.RegisterClipboardFormatW.argtypes = [w.LPCWSTR]
+    user.RegisterClipboardFormatW.restype = w.UINT
+    kernel.GlobalSize.argtypes = [w.HANDLE]
+    kernel.GlobalSize.restype = c.c_size_t
+
+    def set_clipboard_format(format_name, data, empty=False):
+        """Set a raw Win32 clipboard format, optionally emptying the clipboard first."""
+        fmt = user.RegisterClipboardFormatW(format_name)
+        for _ in range(20):
+            if user.OpenClipboard(None):
+                break
+            time.sleep(0.05)
+        else:
+            raise c.WinError(c.get_last_error())
+        try:
+            if empty and not user.EmptyClipboard():
+                raise c.WinError(c.get_last_error())
+            handle = kernel.GlobalAlloc(0x0002, len(data))
+            if not handle:
+                raise c.WinError(c.get_last_error())
+            address = kernel.GlobalLock(handle)
+            c.memmove(address, data, len(data))
+            kernel.GlobalUnlock(handle)
+            if not user.SetClipboardData(fmt, handle):
+                raise c.WinError(c.get_last_error())
+        finally:
+            user.CloseClipboard()
+
+    def clipboard_format(format_name):
+        fmt = 1 if format_name == "CF_TEXT" else user.RegisterClipboardFormatW(format_name)
+        for _ in range(20):
+            if user.OpenClipboard(None):
+                break
+            time.sleep(0.05)
+        else:
+            raise c.WinError(c.get_last_error())
+        try:
+            if not user.IsClipboardFormatAvailable(fmt):
+                return None
+            handle = user.GetClipboardData(fmt)
+            if not handle or not (address := kernel.GlobalLock(handle)):
+                return None
+            try:
+                size = kernel.GlobalSize(handle)
+                raw = c.string_at(address, size)
+                return raw
             finally:
                 kernel.GlobalUnlock(handle)
         finally:
@@ -219,6 +273,24 @@ def main():
         if args.read_only:
             fixture = b"read only fixture\r\nsecond line\n"
         document.write_bytes(fixture)
+        if args.remaining_commands:
+            # Disable DirectWrite so RTL/LTR (WS_EX_LAYOUTRTL) actually applies
+            # in the official binary; the default config enables DirectWrite,
+            # where Notepad++ refuses RTL with a "Cannot run RTL" box.
+            config = root / "config.xml"
+            xml = config.read_text(encoding="utf-8")
+            if 'name="MISC"' in xml:
+                start = xml.index('<GUIConfig name="MISC"')
+                end = xml.index(">", start)
+                tag = xml[start:end]
+                if 'writeTechnologyEngine=' not in tag:
+                    tag += ' writeTechnologyEngine="0"'
+                xml = xml[:start] + tag + xml[end:]
+            else:
+                xml = xml.replace(
+                    "</NppGUI>",
+                    '    <GUIConfig name="MISC" writeTechnologyEngine="0" />\n    </NppGUI>')
+            config.write_text(xml, encoding="utf-8")
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
         headers = {} if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else {
@@ -1333,6 +1405,516 @@ def main():
                 send(view, 2176)  # Undo the seed replacement.
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42089 cleanup did not restore the base document")
+                if args.remaining_commands:
+                    start = fixture.index(b"  keep")
+
+                    user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+                    user.GetDlgItem.argtypes = [w.HWND, c.c_int]
+                    user.GetDlgItem.restype = w.HWND
+                    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+                    user.SendMessageW.restype = w.LPARAM
+                    user.SetDlgItemTextW.argtypes = [w.HWND, c.c_int, w.LPCWSTR]
+                    user.SetDlgItemTextW.restype = w.BOOL
+                    user.GetDlgItemTextW.argtypes = [w.HWND, c.c_int, w.LPWSTR, c.c_int]
+                    user.GetDlgItemTextW.restype = w.UINT
+                    user.IsWindowVisible.argtypes = [w.HWND]
+                    user.GetWindowLongPtrW.argtypes = [w.HWND, c.c_int]
+                    user.GetWindowLongPtrW.restype = c.c_ssize_t
+                    user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+                    user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+                    user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+                    user.GetDlgCtrlID.argtypes = [w.HWND]
+                    user.GetDlgCtrlID.restype = c.c_int
+                    user.GetWindowRect.argtypes = [w.HWND, c.POINTER(w.RECT)]
+                    user.GetWindowRect.restype = w.BOOL
+
+                    def titled_windows(title, clazz=None):
+                        found = []
+                        @callback
+                        def visit(window, _):
+                            owner = w.DWORD()
+                            user.GetWindowThreadProcessId(window, c.byref(owner))
+                            if owner.value != process.pid:
+                                return True
+                            text = c.create_unicode_buffer(256)
+                            user.GetWindowTextW(window, text, len(text))
+                            if text.value != title:
+                                return True
+                            if clazz is not None:
+                                kind = c.create_unicode_buffer(128)
+                                user.GetClassNameW(window, kind, len(kind))
+                                if kind.value != clazz:
+                                    return True
+                            found.append(window)
+                            return True
+                        user.EnumWindows(visit, 0)
+                        return found
+
+                    def wait_window(title, timeout=10):
+                        deadline = time.monotonic() + timeout
+                        while time.monotonic() < deadline:
+                            matches = titled_windows(title)
+                            if matches:
+                                return matches[0]
+                            time.sleep(0.1)
+                        raise RuntimeError(f"Notepad++ window {title!r} did not appear")
+
+                    def reset_document(data):
+                        send(view, 2181, 0, c.c_char_p(data))  # SCI_SETTEXT
+                        send(view, 2171)  # SCI_EMPTYUNDOBUFFER
+                        if contents() != data:
+                            raise AssertionError(f"SCI_SETTEXT reset mismatch: {contents()!r}")
+
+                    def capture_edit(stem, command, selection=None, undo=True):
+                        if selection is not None:
+                            send(view, 2160, selection[0], selection[1])
+                        if command is not None:
+                            send(frame, 0x0111, command)
+                        edited = contents()
+                        (root / f"{stem}-edited.bin").write_bytes(edited)
+                        if undo:
+                            send(view, 2176)
+                            undone = contents()
+                            (root / f"{stem}-undone.bin").write_bytes(undone)
+                            if undone != fixture:
+                                raise AssertionError(
+                                    f"Notepad++ {command} single undo did not restore fixture: {undone!r}")
+                        return edited
+
+                    # --- 42038/42039 paste raw HTML / RTF clipboard formats ---
+                    payloads = [
+                        (42038, "HTML Format", b"p\xce\xb1lpha</p>", "paste-html"),
+                        (42039, "Rich Text Format", b"rtf1 \\u945?lpha", "paste-rtf"),
+                    ]
+                    for command, fmt_name, payload, stem in payloads:
+                        reset_document(fixture)
+                        set_clipboard_format(fmt_name, payload + b"\0", empty=True)
+                        edited = capture_edit(stem, command, (start, start + 4))
+                        print(f"Notepad++ v8.8.8 {command}: replaced {edited[start:start+len(payload)]!r}", flush=True)
+
+                    # --- 42048/42049 copy/cut binary with CF_TEXT and CF_NPPTEXTLEN ---
+                    for command, stem, cuts in [
+                        (42048, "copy-binary", False),
+                        (42049, "cut-binary", True),
+                    ]:
+                        reset_document(fixture)
+                        set_clipboard_text("seed")
+                        send(view, 2160, start, start + 6)
+                        send(frame, 0x0111, command)
+                        raw_text = clipboard_format("CF_TEXT")
+                        raw_len = clipboard_format("Notepad++ Binary Length")
+                        if not raw_text or not raw_len:
+                            raise AssertionError(f"Notepad++ {command} missing CF_TEXT/CF_NPPTEXTLEN")
+                        (root / f"{stem}-cf-text.bin").write_bytes(raw_text)
+                        (root / f"{stem}-cf-len.bin").write_bytes(raw_len)
+                        (root / f"{stem}-edited.bin").write_bytes(contents())
+                        if cuts:
+                            send(view, 2176)
+                            undone = contents()
+                            (root / f"{stem}-undone.bin").write_bytes(undone)
+                            if undone != fixture:
+                                raise AssertionError(f"Notepad++ {command} undo did not restore fixture")
+                        elif contents() != fixture:
+                            raise AssertionError(f"Notepad++ {command} changed the buffer")
+                        print(
+                            f"Notepad++ v8.8.8 {command}: CF_TEXT={raw_text!r} "
+                            f"CF_NPPTEXTLEN={len(raw_len)} bytes={int.from_bytes(raw_len[:4], 'little')}",
+                            flush=True)
+
+                    # --- 42050 paste binary from 42048 clipboard ---
+                    reset_document(fixture)
+                    send(view, 2160, start, start + 6)
+                    send(frame, 0x0111, 42048)
+                    raw_text = clipboard_format("CF_TEXT")
+                    raw_len = clipboard_format("Notepad++ Binary Length")
+                    length = int.from_bytes(raw_len[:4], "little") if raw_len else 0
+                    if length <= 0 or not raw_text:
+                        raise AssertionError("CF_NPPTEXTLEN/CF_TEXT missing for 42050")
+                    (root / "paste-binary-clipboard.bin").write_bytes(raw_text[:length])
+                    send(view, 2160, len(fixture), len(fixture))
+                    send(frame, 0x0111, 42050)
+                    edited = contents()
+                    (root / "paste-binary-edited.bin").write_bytes(edited)
+                    send(view, 2176)
+                    undone = contents()
+                    (root / "paste-binary-undone.bin").write_bytes(undone)
+                    if undone != fixture:
+                        raise AssertionError("Notepad++ 42050 undo did not restore fixture")
+                    print(f"Notepad++ v8.8.8 42050: pasted CF_NPPTEXTLEN={length} bytes", flush=True)
+
+                    # --- 42033 toggle filesystem read-only attribute ---
+                    reset_document(fixture)
+                    kernel.GetFileAttributesW.argtypes = [w.LPCWSTR]
+                    kernel.GetFileAttributesW.restype = w.DWORD
+                    kernel.SetFileAttributesW.argtypes = [w.LPCWSTR, w.DWORD]
+                    kernel.SetFileAttributesW.restype = w.BOOL
+                    attrs = kernel.GetFileAttributesW(str(document))
+                    kernel.SetFileAttributesW(str(document), attrs & ~0x1)
+                    states = []
+                    for stage in ("before", "after", "restored"):
+                        readonly = bool(kernel.GetFileAttributesW(str(document)) & 0x1)
+                        states.append(int(readonly))
+                        (root / f"system-readonly-{stage}.txt").write_text(
+                            f"{int(readonly)}\n", encoding="ascii", newline="\n")
+                        if stage != "restored":
+                            send(frame, 0x0111, 42033)
+                    (root / "system-readonly-buffer.bin").write_bytes(contents())
+                    if states != [0, 1, 0]:
+                        raise AssertionError(f"Notepad++ 42033 unexpected readonly states: {states}")
+                    print(f"Notepad++ v8.8.8 42033: readonly states={states}", flush=True)
+
+                    # --- 42034 Column Editor text and numeric dialog ---
+                    def run_column_dialog(text_value=None, initial=None, increase=None,
+                                          repeat=None, text_mode=False, leading=None,
+                                          hex_case=None, radix=None):
+                        send(frame, 0x0111, 42034)
+                        dialog = wait_window("Column / Multi-Selection Editor")
+                        def click(control_id):
+                            control = user.GetDlgItem(dialog, control_id)
+                            if not control:
+                                raise RuntimeError(f"Column Editor control {control_id} missing")
+                            user.SendMessageW(control, 0x00F5, 0, 0)  # BM_CLICK
+                        if text_mode:
+                            click(2023)  # IDC_COL_TEXT_RADIO
+                            user.SetDlgItemTextW(dialog, 2034, text_value)  # IDC_COL_TEXT_EDIT
+                        else:
+                            click(2033)  # IDC_COL_NUM_RADIO
+                            if radix is not None:
+                                click({10: 2024, 16: 2026, 8: 2025, 2: 2027}[radix])
+                            if hex_case is not None:
+                                combo = user.GetDlgItem(dialog, 2040)
+                                user.SendMessageW(combo, 0x014E, hex_case, 0)  # CB_SETCURSEL
+                            if initial is not None:
+                                user.SetDlgItemTextW(dialog, 2021, initial)
+                            if increase is not None:
+                                user.SetDlgItemTextW(dialog, 2022, increase)
+                            if repeat is not None:
+                                user.SetDlgItemTextW(dialog, 2037, repeat)
+                            if leading is not None:
+                                combo = user.GetDlgItem(dialog, 2039)
+                                user.SendMessageW(combo, 0x014E, leading, 0)  # CB_SETCURSEL
+                        user.SendMessageW(dialog, 0x0111, 1, 0)  # WM_COMMAND IDOK
+                        time.sleep(0.1)
+
+                    reset_document(b"abcd\r\nefgh\r\nijkl")
+                    send(view, 2160, 1, 1)
+                    run_column_dialog(text_value="|", text_mode=True)
+                    edited = contents()
+                    (root / "column-editor-text-edited.bin").write_bytes(edited)
+                    send(view, 2176)
+                    undone = contents()
+                    (root / "column-editor-text-undone.bin").write_bytes(undone)
+                    if undone != b"abcd\r\nefgh\r\nijkl":
+                        raise AssertionError("Notepad++ 42034 text undo did not restore input")
+                    print(f"Notepad++ v8.8.8 42034 text: {edited!r}", flush=True)
+
+                    reset_document(b"abcd\r\nefgh\r\nijkl")
+                    send(view, 2160, 1, 1)
+                    run_column_dialog(initial="10", increase="1", repeat="1", radix=10,
+                                      leading=0)
+                    edited = contents()
+                    (root / "column-editor-number-edited.bin").write_bytes(edited)
+                    send(view, 2176)
+                    undone = contents()
+                    (root / "column-editor-number-undone.bin").write_bytes(undone)
+                    if undone != b"abcd\r\nefgh\r\nijkl":
+                        raise AssertionError("Notepad++ 42034 number undo did not restore input")
+                    print(f"Notepad++ v8.8.8 42034 number 10+1: {edited!r}", flush=True)
+
+                    reset_document(b"abcd\r\nefgh\r\nijkl")
+                    send(view, 2160, 1, 1)
+                    run_column_dialog(initial="10", increase="1", repeat="2", radix=16,
+                                      hex_case=1, leading=0)
+                    edited = contents()
+                    (root / "column-editor-number-hex-edited.bin").write_bytes(edited)
+                    print(f"Notepad++ v8.8.8 42034 number hex repeat: {edited!r}", flush=True)
+
+                    reset_document(b"abcd\r\nefgh\r\nijkl")
+                    send(view, 2160, 1, 1)
+                    run_column_dialog(initial="1", increase="1", repeat="1", radix=2,
+                                      leading=1)
+                    edited = contents()
+                    (root / "column-editor-number-bin-edited.bin").write_bytes(edited)
+                    print(f"Notepad++ v8.8.8 42034 number bin zeros: {edited!r}", flush=True)
+
+                    # Rectangular selection through Begin/End Select in Column Mode:
+                    # the rectangle is "bcd"/"fgh"/"jkl" (anchor 1 -> caret 15);
+                    # replace each range with column text and numbers.
+                    for stem, text_value, numeric in [
+                        ("column-editor-range-text", "XY", None),
+                        ("column-editor-range-number", None, ("5", "2", "1")),
+                    ]:
+                        reset_document(b"abcd\r\nefgh\r\nijkl")
+                        send(view, 2160, 1, 1)
+                        send(frame, 0x0111, 42089)
+                        send(view, 2160, 15, 15)  # line 2, column 3
+                        send(frame, 0x0111, 42089)
+                        if numeric is None:
+                            run_column_dialog(text_value=text_value, text_mode=True)
+                        else:
+                            run_column_dialog(initial=numeric[0], increase=numeric[1],
+                                              repeat=numeric[2], radix=10, leading=0)
+                        edited = contents()
+                        (root / f"{stem}-edited.bin").write_bytes(edited)
+                        send(view, 2176)
+                        (root / f"{stem}-undone.bin").write_bytes(contents())
+                        print(f"Notepad++ v8.8.8 42034 range {stem}: {edited!r}", flush=True)
+
+                    # --- 42072 RANDOMCASE ---
+                    reset_document(fixture)
+                    send(view, 2160, start, start + len(b"  keep"))
+                    send(frame, 0x0111, 42072)
+                    random_edited = contents()
+                    (root / "randomcase-edited.bin").write_bytes(random_edited)
+                    send(view, 2160, start, start + len(b"  keep"))
+                    send(frame, 0x0111, 42072)
+                    random_all = contents()
+                    (root / "randomcase-all-edited.bin").write_bytes(random_all)
+                    print(f"Notepad++ v8.8.8 42072: randomcase -> {random_edited[start:start+6]!r}", flush=True)
+
+                    # --- 42078 SORTLINES_RANDOMLY ---
+                    sort_random_input = b"one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix\r\nseven\r\neight"
+                    reset_document(sort_random_input)
+                    send(view, 2160, 0, len(sort_random_input))
+                    send(frame, 0x0111, 42078)
+                    random_sorted = contents()
+                    if sorted(random_sorted.split(b"\r\n")) != sorted(sort_random_input.split(b"\r\n")):
+                        raise AssertionError(f"Notepad++ 42078 not a permutation: {random_sorted!r}")
+                    if random_sorted == sort_random_input or len(random_sorted) != len(sort_random_input):
+                        raise AssertionError(f"Notepad++ 42078 unexpected output: {random_sorted!r}")
+                    (root / "sort-random-input.bin").write_bytes(sort_random_input)
+                    (root / "sort-random-edited.bin").write_bytes(random_sorted)
+                    send(view, 2176)
+                    (root / "sort-random-undone.bin").write_bytes(contents())
+                    if contents() != sort_random_input:
+                        raise AssertionError("Notepad++ 42078 undo did not restore fixture")
+                    print("Notepad++ v8.8.8 42078: random sort output captured", flush=True)
+
+                    # --- 42084/42085/42086 insert datetime ---
+                    for command, stem in [
+                        (42084, "datetime-short"),
+                        (42085, "datetime-long"),
+                        (42086, "datetime-custom"),
+                    ]:
+                        reset_document(fixture)
+                        send(view, 2160, len(fixture), len(fixture))
+                        send(frame, 0x0111, command)
+                        edited = contents()
+                        inserted = edited[len(fixture):]
+                        if not inserted or edited[:len(fixture)] != fixture:
+                            raise AssertionError(f"Notepad++ {command} did not append timestamp")
+                        (root / f"{stem}-inserted.bin").write_bytes(inserted)
+                        (root / f"{stem}-edited.bin").write_bytes(edited)
+                        send(view, 2176)
+                        (root / f"{stem}-undone.bin").write_bytes(contents())
+                        if contents() != fixture:
+                            raise AssertionError(f"Notepad++ {command} undo did not restore fixture")
+                        print(f"Notepad++ v8.8.8 {command}: inserted {inserted!r}", flush=True)
+
+                    # --- 50000/50001 autocomplete, 50006 path, 50002/50010/50011 calltip ---
+                    # NPPM_SETCURRENTLANGTYPE = NPPMSG + 6 = 2030; L_CPP = 3.
+                    send(frame, 2030, 0, 3)
+                    def current_completion(stem):
+                        time.sleep(0.3)
+                        active = send(view, 2102)  # SCI_AUTOCACTIVE
+                        current = send(view, 2445)  # SCI_AUTOCGETCURRENT
+                        current_text = c.create_string_buffer(256)
+                        ptr = c.cast(current_text, c.c_void_p).value
+                        send(view, 2610, 0, ptr or 0)  # SCI_AUTOCGETCURRENTTEXT
+                        (root / f"{stem}-active.txt").write_text(
+                            f"{active} {current} {current_text.value.decode('utf-8', 'replace')}\n",
+                            encoding="utf-8", newline="\n")
+                        send(view, 2101)
+                        print(f"Notepad++ v8.8.8 {stem}: active={active} current={current} "
+                              f"text={current_text.value!r}", flush=True)
+
+                    word_doc = b"alpha alphabet alpine\r\nalph"
+                    reset_document(word_doc)
+                    send(view, 2160, len(word_doc), len(word_doc))
+                    for command, stem in [(50000, "autocomplete-all"), (50001, "autocomplete-file")]:
+                        send(frame, 0x0111, command)
+                        current_completion(stem)
+
+                    # API completion for "strc" must match cpp.xml keywords.
+                    reset_document(b"strc")
+                    send(view, 2160, 4, 4)
+                    send(frame, 0x0111, 50000)
+                    current_completion("autocomplete-strc")
+
+                    # Path completion requires a drive-letter path; use the oracle root.
+                    path_text = ("open " + str(root / "Unicode α セクション\\mix")).encode("utf-8")
+                    reset_document(path_text)
+                    send(view, 2160, len(path_text), len(path_text))
+                    send(frame, 0x0111, 50006)
+                    current_completion("autocomplete-path")
+
+                    # Function calltip from cpp.xml for fopen( (single overload).
+                    reset_document(b"fopen(")
+                    send(view, 2160, 6, 6)
+                    send(frame, 0x0111, 50002)
+                    time.sleep(0.5)
+                    active = send(view, 2202)
+                    posstart = send(view, 2203)
+                    (root / "calltip-active.txt").write_text(
+                        f"{active} {posstart}\n", encoding="ascii", newline="\n")
+                    print(f"Notepad++ v8.8.8 50002 fopen: active={active} pos={posstart}", flush=True)
+
+                    # SQL has overloads for CHR in sql.xml; switch to L_SQL = 17.
+                    send(frame, 2030, 0, 17)
+                    reset_document(b"chr(")
+                    send(view, 2160, 4, 4)
+                    send(frame, 0x0111, 50002)
+                    time.sleep(0.5)
+                    active = send(view, 2202)
+                    posstart = send(view, 2203)
+                    (root / "calltip-overload-active.txt").write_text(
+                        f"{active} {posstart}\n", encoding="ascii", newline="\n")
+                    for command, stem in [(50010, "calltip-prev"), (50011, "calltip-next")]:
+                        send(frame, 0x0111, command)
+                        time.sleep(0.2)
+                        (root / f"{stem}-active.txt").write_text(
+                            f"{send(view, 2202)}\n", encoding="ascii", newline="\n")
+                    send(view, 2201)
+                    send(frame, 2030, 0, 3)
+                    print(f"Notepad++ v8.8.8 SQL CHR calltip: active={active} pos={posstart}", flush=True)
+
+                    # RTL/LTR: disable DirectWrite through the portable config
+                    # (RTL is refused while DirectWrite is active), then verify
+                    # WS_EX_LAYOUTRTL toggles and the buffer stays unchanged.
+                    rtl_styles = []
+                    for command, stem in [(42026, "rtl-set"), (42026, "rtl-repeat"),
+                                          (42027, "ltr-reset"), (42027, "ltr-repeat")]:
+                        user.PostMessageW(frame, 0x0111, command, 0)
+                        time.sleep(0.2)
+                        for window in titled_windows("Cannot run RTL", "#32770"):
+                            user.PostMessageW(window, 0x0010, 0, 0)
+                        ex_style = user.GetWindowLongPtrW(view, -20)
+                        rtl_styles.append(0x00400000 if (ex_style & 0x00400000) else 0)
+                        (root / f"{stem}-style.txt").write_text(
+                            f"{rtl_styles[-1]}\n", encoding="ascii", newline="\n")
+                        user.PostMessageW(frame, 0x0111, 42027, 0) if False else None
+                    (root / "rtl-buffer.bin").write_bytes(contents())
+                    if contents() != fixture:
+                        raise AssertionError("Notepad++ 42026/42027 changed the buffer")
+                    print(f"Notepad++ v8.8.8 42026/42027: WS_EX_LAYOUTRTL states={rtl_styles}", flush=True)
+
+                    # Column Mode Tip dialog text (modal message box) on a
+                    # dedicated thread so EnumWindows can see and dismiss it.
+                    reset_document(fixture)
+                    tip_result = {}
+                    def show_column_tip():
+                        result = pointer()
+                        user.SendMessageTimeoutW(frame, 0x0111, 42037, 0, 2, 5000,
+                                                 c.byref(result))
+                        tip_result["done"] = result.value
+                    worker = threading.Thread(target=show_column_tip, daemon=True)
+                    worker.start()
+                    tip = wait_window("Column Mode Tip")
+                    def static_texts(parent):
+                        values = []
+                        @callback
+                        def visit(child, _):
+                            kind = c.create_unicode_buffer(128)
+                            user.GetClassNameW(child, kind, len(kind))
+                            if kind.value == "Static":
+                                value = c.create_unicode_buffer(2048)
+                                user.GetWindowTextW(child, value, len(value))
+                                values.append(value.value)
+                            return True
+                        user.EnumChildWindows(parent, visit, 0)
+                        return values
+                    texts = static_texts(tip)
+                    (root / "column-tip-text.txt").write_text("\n".join(texts), encoding="utf-8", newline="\n")
+                    user.PostMessageW(tip, 0x0010, 0, 0)
+                    worker.join(timeout=5)
+                    (root / "column-tip-buffer.bin").write_bytes(contents())
+                    print(f"Notepad++ v8.8.8 42037: tip statics={texts!r}", flush=True)
+
+                    # Character panel and clipboard history panels open without buffer change.
+                    reset_document(fixture)
+                    for command, stem, title in [
+                        (42051, "char-panel", "ASCII Codes Insertion Panel"),
+                        (42052, "clipboard-history", "Clipboard History"),
+                    ]:
+                        send(frame, 0x0111, command)
+                        time.sleep(0.5)
+                        sized = []
+                        for panel in titled_windows(title):
+                            rect = w.RECT()
+                            user.GetWindowRect(panel, c.byref(rect))
+                            sized.append((panel, rect.right - rect.left, rect.bottom - rect.top))
+                        (root / f"{stem}-windows.txt").write_text(
+                            "\n".join(f"{width} {height}" for _, width, height in sized) + ("\n" if sized else ""),
+                            encoding="ascii", newline="\n")
+                        (root / f"{stem}-buffer.bin").write_bytes(contents())
+                        send(frame, 0x0111, command)
+                        time.sleep(0.2)
+                    print("Notepad++ v8.8.8 42051/42052: panels toggled, buffer unchanged", flush=True)
+
+                    # Change Search Engine opens Preferences on the Search Engine page.
+                    reset_document(fixture)
+                    send(frame, 0x0111, 42076)
+                    preferences = wait_window("Preferences")
+                    (root / "change-search-engine-open.txt").write_text("open\n", encoding="ascii", newline="\n")
+                    user.PostMessageW(preferences, 0x0010, 0, 0)
+                    time.sleep(0.3)
+                    (root / "change-search-engine-buffer.bin").write_bytes(contents())
+
+                    # Copy Link with no URL indicator: buffer and clipboard unchanged.
+                    set_clipboard_text("seed")
+                    sequence = user.GetClipboardSequenceNumber()
+                    send(view, 2160, start, start + 4)
+                    send(frame, 0x0111, 42082)
+                    time.sleep(0.2)
+                    (root / "copy-link-no-indicator.txt").write_text(
+                        f"{int(user.GetClipboardSequenceNumber() != sequence)}\n",
+                        encoding="ascii", newline="\n")
+                    (root / "copy-link-buffer.bin").write_bytes(contents())
+
+                    # Copy Link with a URL: URL_INDIC (8) is populated when the
+                    # document/modified update fires; use the explicit update
+                    # message NPPM_INTERNAL_UPDATECLICKABLELINKS = WM_USER + 52.
+                    link_doc = b"see https://example.com/a?b=1, and (http://x.test/p)."
+                    reset_document(link_doc)
+                    send(frame, 0x0400 + 52, 0, 0)  # WM_USER + 52, NULL = active view
+                    time.sleep(0.3)
+                    url_start = link_doc.index(b"https://")
+                    url_caret = url_start + len(b"https://exa")
+                    send(view, 2160, url_caret, url_caret)
+                    set_clipboard_text("seed")
+                    send(frame, 0x0111, 42082)
+                    time.sleep(0.2)
+                    (root / "copy-link-clipboard.bin").write_bytes(clipboard_text())
+                    (root / "copy-link-buffer.bin").write_bytes(contents())
+                    (root / "copy-link-selection.txt").write_text(
+                        f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                    print(f"Notepad++ v8.8.8 42082: copied link {clipboard_text()!r}", flush=True)
+
+                    # Open-as-File / Open-in-Folder / Search-on-Internet with a
+                    # pathless selection: 42073 warns it does not exist; 42074
+                    # and 42075 attempt a shell launch and must not edit the buffer.
+                    for command, stem in [(42073, "open-as-file"), (42074, "open-in-folder"),
+                                          (42075, "search-internet")]:
+                        reset_document(fixture)
+                        send(view, 2160, start, start + 4)
+                        user.PostMessageW(frame, 0x0111, command, 0)
+                        deadline = time.monotonic() + 1.0
+                        while time.monotonic() < deadline:
+                            for window in windows(None, "#32770", process.pid):
+                                text = c.create_unicode_buffer(256)
+                                user.GetWindowTextW(window, text, len(text))
+                                if text.value in ("File Open", "ShellExecute", "Column Mode Tip"):
+                                    user.PostMessageW(window, 0x0010, 0, 0)
+                            time.sleep(0.05)
+                        time.sleep(0.2)
+                        for title in ("File Open", "Column Mode Tip", "ShellExecute"):
+                            for window in titled_windows(title, "#32770"):
+                                user.PostMessageW(window, 0x0010, 0, 0)
+                        (root / f"{stem}-buffer.bin").write_bytes(contents())
+                    if contents() != fixture:
+                        raise AssertionError("Notepad++ remaining UI commands changed the buffer")
+                    print("Notepad++ v8.8.8 42033..50011: captured all remaining command fixtures", flush=True)
+                    reset_document(fixture)
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),
@@ -1357,6 +1939,15 @@ def main():
             finally:
                 process.kill()
 
+        if args.remaining_commands:
+            cargo = subprocess.run([
+                "cargo", "test", "--features", "gui", "--test", "e2e_workflow",
+                "remaining_edit_commands_match_notepadpp", "--", "--exact", "--nocapture",
+            ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
+                    "RNP_AUTOCOMPLETION_DIR": str(root / "autoCompletion")})
+            if cargo.returncode:
+                raise SystemExit(f"remaining command comparison failed: {cargo.returncode}")
+            return
         editor_tests = subprocess.run([
             "cargo", "test", "--features", "gui", "--test", "e2e_workflow",
             "--", "--nocapture",
