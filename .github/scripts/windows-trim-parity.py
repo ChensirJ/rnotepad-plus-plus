@@ -1648,9 +1648,14 @@ def main():
                             control = user.GetDlgItem(dialog, control_id)
                             if not control:
                                 raise RuntimeError(f"Column Editor control {control_id} missing")
-                            # Notify the dialog of the button click; switchTo
-                            # explicitly sets both radio check states, and OK
-                            # reads the text-radio check state directly.
+                            # Synchronize radio check state (getFormat reads
+                            # BM_GETCHECK) and notify the dialog of the click.
+                            if control_id in (2024, 2025, 2026, 2027):
+                                for other in (2024, 2025, 2026, 2027):
+                                    user.SendMessageW(user.GetDlgItem(dialog, other),
+                                                      0x00F1, int(other == control_id), 0)
+                            else:
+                                user.SendMessageW(control, 0x00F1, 1, 0)
                             user.SendMessageW(dialog, 0x0111, control_id, control)
                         def set_field(control_id, value):
                             control = user.GetDlgItem(dialog, control_id)
