@@ -44,6 +44,7 @@ if [[ "$mode" == open-tabs ]]; then
     export HOME="$test_dir"
     # An isolated Xvfb session has no portal; rfd then uses its real Zenity chooser.
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$test_dir/no-portal"
+    export GDK_BACKEND=x11
     launch=("$binary" --gui)
 fi
 "${launch[@]}" > "$test_dir/gui.log" 2>&1 &
@@ -121,7 +122,25 @@ if [[ "$mode" == open-tabs ]]; then
     read -r open_x open_y <<< "$open"
     for name in first second; do
         click "$open_x" "$open_y"
-        dialog=$(timeout 20s xdotool search --sync --onlyvisible --name '^Open document$')
+        # rfd's Zenity fallback does not forward FileDialog::set_title().
+        # Target the editor's actual chooser process, not a localized window title.
+        dialog=
+        for ((attempt = 0; attempt < 100; attempt++)); do
+            kill -0 "$gui_pid"
+            chooser=$(pgrep -P "$gui_pid" -x zenity || true)
+            if [[ "$chooser" =~ ^[0-9]+$ ]]; then
+                dialog=$(xdotool search --onlyvisible --pid "$chooser" 2>/dev/null | head -n 1 || true)
+                [[ -n "$dialog" ]] && break
+            fi
+            sleep 0.1
+        done
+        if [[ -z "$dialog" ]]; then
+            echo "Linux GUI (open-tabs): no visible Zenity window for $name.txt" >&2
+            ps -o pid,ppid,command --ppid "$gui_pid" >&2 || true
+            xdotool search --onlyvisible --name '.*' getwindowname %@ >&2 || true
+            exit 124
+        fi
+        printf 'Linux GUI (open-tabs): native chooser title: %s\n' "$(xdotool getwindowname "$dialog")"
         timeout 5s xdotool windowfocus --sync "$dialog"
         xdotool key --clearmodifiers ctrl+l
         xdotool type --clearmodifiers --delay 15 "$test_dir/$name.txt"
