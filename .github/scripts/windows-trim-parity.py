@@ -322,6 +322,21 @@ def main():
                         raise AssertionError(f"Notepad++ {command} cleanup did not restore the base document")
                 send(view, 2036, tab_width)
                 send(frame, 0x0111, 46003)  # IDM_LANG_CPP
+                send(view, 2160, fixture.index(b"lpha") + 1, fixture.index(b"keep") + 1)
+                send(frame, 0x0111, 42022)  # IDM_EDIT_BLOCK_COMMENT
+                edited = contents()
+                if edited == fixture:
+                    raise AssertionError("Notepad++ 42022 did not change the buffer")
+                (root / "line-comment-toggle-edited.bin").write_bytes(edited)
+                (root / "line-comment-toggle-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)
+                (root / "line-comment-toggle-undone.bin").write_bytes(contents())
+                send(view, 2011)
+                (root / "line-comment-toggle-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42022 cleanup did not restore the base document")
                 start = fixture.index("αlpha".encode())
                 send(view, 2160, start + len("αlpha".encode()), start)
                 send(frame, 0x0111, 42023)  # IDM_EDIT_STREAM_COMMENT

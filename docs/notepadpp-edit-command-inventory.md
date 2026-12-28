@@ -24,7 +24,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42016 | `UPPERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42017 | `LOWERCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42020 | `BEGINENDSELECT` | Unverified |
-| 42022 | `BLOCK_COMMENT` | Unverified |
+| 42022 | `BLOCK_COMMENT` | Windows C++ buffer, reverse selection, undo and redo comparison wired; result pending |
 | 42023 | `STREAM_COMMENT` | Windows C++ buffer, reverse selection, undo and redo comparison wired; result pending |
 | 42024 | `TRIMTRAILING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42026 | `RTL` | Unverified |

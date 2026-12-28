@@ -907,6 +907,66 @@ impl EditorState {
         Some(result)
     }
 
+    /// Toggle each nonblank line in one C-style stream selection.
+    pub fn toggle_c_line_comments(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Option<(usize, usize)> {
+        let text = &self.active_document().text;
+        let (lower, upper) = (anchor.min(caret), anchor.max(caret));
+        text.get(lower..upper)?;
+        let start = text[..lower]
+            .rfind(['\r', '\n'])
+            .map_or(0, |offset| offset + 1);
+        let mut cursor = start;
+        let mut output = String::with_capacity(text.len());
+        output.push_str(&text[..start]);
+        let mut changes = Vec::new();
+        for line in text[start..].split_inclusive(['\r', '\n']) {
+            if cursor > upper || (cursor == upper && lower != upper) {
+                break;
+            }
+            let body = line.trim_end_matches(['\r', '\n']);
+            let content = body.trim_start_matches([' ', '\t']);
+            if content.is_empty() {
+                output.push_str(line);
+            } else {
+                let indent = body.len() - content.len();
+                output.push_str(&body[..indent]);
+                if let Some(rest) = content.strip_prefix("//") {
+                    let rest = rest.strip_prefix(' ').unwrap_or(rest);
+                    changes.push((cursor + indent, content.len() - rest.len(), 0));
+                    output.push_str(rest);
+                } else {
+                    changes.push((cursor + indent, 0, 3));
+                    output.push_str("// ");
+                    output.push_str(content);
+                }
+                output.push_str(&line[body.len()..]);
+            }
+            cursor += line.len();
+        }
+        if changes.is_empty() {
+            return Some((anchor, caret));
+        }
+        output.push_str(&text[cursor..]);
+        let adjust = |position: usize| {
+            let mut mapped = position;
+            for &(offset, removed, inserted) in &changes {
+                if position >= offset {
+                    mapped = mapped + inserted - (position - offset).min(removed);
+                }
+            }
+            mapped
+        };
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text = output;
+        doc.dirty = true;
+        Some((adjust(anchor), adjust(caret)))
+    }
+
     pub fn replace_selections(&mut self, selections: &mut [(usize, usize)], value: &str) {
         if selections.is_empty() {
             return;

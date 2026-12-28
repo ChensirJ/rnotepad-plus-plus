@@ -693,6 +693,7 @@ impl eframe::App for RNotepadApp {
                 let trim_both = ui.button("Trim Both Edges").clicked();
                 let trim_all = ui.button("Trim All").clicked();
                 let stream_comment = ui.button("Stream Comment (/* */)").clicked();
+                let toggle_line_comment = ui.button("Toggle Line Comment (//)").clicked();
                 let stream_uncomment = ui.button("Remove Stream Comment (/* */)").clicked();
                 let proper_case = ui.button("Proper Case (Force)").clicked();
                 let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
@@ -730,6 +731,7 @@ impl eframe::App for RNotepadApp {
                     || trim_both
                     || trim_all
                     || stream_comment
+                    || toggle_line_comment
                     || stream_uncomment
                     || proper_case
                     || proper_case_blend
@@ -854,7 +856,8 @@ impl eframe::App for RNotepadApp {
                             },
                             sort_descending_ignore_case,
                         )
-                    } else if stream_comment
+                    } else if toggle_line_comment
+                        || stream_comment
                         || stream_uncomment
                         || proper_case
                         || proper_case_blend
@@ -866,7 +869,9 @@ impl eframe::App for RNotepadApp {
                         || spaces_to_tabs
                         || leading_spaces_to_tabs
                     {
-                        let selection = if stream_uncomment {
+                        let selection = if toggle_line_comment {
+                            self.state.toggle_c_line_comments(anchor, caret)
+                        } else if stream_uncomment {
                             self.state.remove_c_stream_comment(anchor, caret)
                         } else if stream_comment {
                             self.state.insert_c_stream_comment(anchor, caret)
@@ -947,6 +952,8 @@ impl eframe::App for RNotepadApp {
                         "Converted spaces to tabs".into()
                     } else if tabs_to_spaces {
                         "Converted tabs to spaces".into()
+                    } else if toggle_line_comment {
+                        "Toggled C-style line comments".into()
                     } else if stream_uncomment {
                         "Removed C-style stream comment delimiters".into()
                     } else if stream_comment {
