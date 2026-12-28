@@ -1703,6 +1703,7 @@ impl eframe::App for RNotepadApp {
             let editable = self.config.keymap != "vim" || self.vim_insert;
             let editor_owns_paste =
                 ctx.memory(|memory| memory.has_focus(editor_id) || memory.focused().is_none());
+            let mut paste_changed = false;
             if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
                 let pasted = ctx.input(|input| {
                     input
@@ -1752,6 +1753,7 @@ impl eframe::App for RNotepadApp {
                             (byte(range.secondary.index), byte(range.primary.index));
                         for paste in pastes {
                             if let Some(end) = self.state.paste_selection(anchor, caret, &paste) {
+                                paste_changed = true;
                                 anchor = end;
                                 caret = end;
                                 let index =
@@ -1776,7 +1778,7 @@ impl eframe::App for RNotepadApp {
                 }
                 ui.fonts(|fonts| fonts.layout_job(job))
             };
-            let mut changed = false;
+            let mut changed = paste_changed;
             let mut clicked_line = None;
             let extend_mouse = ctx.input(|i| i.modifiers.shift);
             let editor_min_height = ui.available_height();
@@ -1845,7 +1847,7 @@ impl eframe::App for RNotepadApp {
                                 eprintln!("RNP_GUI_EDITOR {:.0} {:.0}", point.x, point.y);
                             }
                         }
-                        changed = output.response.changed();
+                        changed |= output.response.changed();
                         if let Some(range) = output.cursor_range.filter(|_| folded.is_empty()) {
                             let byte = |index| {
                                 doc.text
