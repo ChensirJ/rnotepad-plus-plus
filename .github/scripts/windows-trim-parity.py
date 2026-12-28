@@ -17,9 +17,36 @@ def menu_label(text):
     return text.partition("\t")[0].replace("&", "").strip()
 
 
+def verify_notifications(trace):
+    rows = [(name, int(sender), int(buffer_id)) for name, sender, buffer_id in
+            (line.split() for line in trace.read_text(encoding="ascii").splitlines())]
+    buffer_ids = {}
+    for name, sender, buffer_id in rows:
+        token = buffer_ids.setdefault(buffer_id, len(buffer_ids) + 1) if buffer_id else 0
+        print(f"Notepad++ v8.8.8 notification: {name} sender_is_main={sender} buffer={token}", flush=True)
+    names = [row[0] for row in rows]
+    for earlier, later in [("FILEBEFOREOPEN", "FILEOPENED"), ("READY", "FILEBEFORECLOSE"),
+                           ("FILEBEFORECLOSE", "FILECLOSED"), ("FILECLOSED", "BEFORESHUTDOWN"),
+                           ("BEFORESHUTDOWN", "SHUTDOWN")]:
+        if names.index(earlier) >= names.index(later):
+            raise AssertionError(f"Expected {earlier} before {later}")
+        print(f"Notepad++ v8.8.8 notification order: {earlier} before {later}", flush=True)
+    for name in ("READY", "BEFORESHUTDOWN", "SHUTDOWN"):
+        if [row[1:] for row in rows if row[0] == name] != [(1, 0)]:
+            raise AssertionError(f"Expected exactly one {name} with main sender and zero ID")
+        print(f"Notepad++ v8.8.8 notification parameters: {name} main sender, zero ID", flush=True)
+    opened = rows[names.index("FILEOPENED")][2]
+    for name in ("FILEOPENED", "BUFFERACTIVATED", "FILEBEFORECLOSE", "FILECLOSED"):
+        if not opened or (name, 1, opened) not in rows:
+            raise AssertionError(f"Expected {name} with main sender and the opened buffer ID")
+        print(f"Notepad++ v8.8.8 notification parameters: {name} main sender, matching buffer ID", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--third-party", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--third-party", action="store_true")
+    mode.add_argument("--notifications", action="store_true")
     args = parser.parse_args()
     user = c.WinDLL("user32", use_last_error=True)
     kernel = c.WinDLL("kernel32", use_last_error=True)
@@ -151,7 +178,10 @@ def main():
                             upstream + source + name], check=True)
         fixtures = Path(__file__).resolve().parents[2] / "fixtures"
         plugins = {}
-        for kind, stem in ([] if args.third_party else [("append", "ParityAppend"), ("selection", "ParitySelection")]):
+        plugin_fixtures = [("append", "ParityAppend"), ("selection", "ParitySelection")]
+        if args.notifications:
+            plugin_fixtures = [("notifications", "ParityNotifications")]
+        for kind, stem in ([] if args.third_party else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
             plugins[kind] = plugin = plugin_dir / f"{stem}.dll"
@@ -177,8 +207,10 @@ def main():
             with profile.open("x", encoding="ascii") as config:
                 resources.callback(profile.unlink)
                 config.write("[ENCODE]\nREPLACE_IN_SAME_FILE=1\n")
+        trace = root / "notifications.txt"
+        env = {**os.environ, "RNP_NOTIFICATION_TRACE": str(trace)} if args.notifications else None
         with subprocess.Popen([str(executable), "-multiInst", "-nosession",
-                               str(document)]) as process:
+                               str(document)], env=env) as process:
             try:
                 deadline = time.monotonic() + 20
                 view = None
@@ -203,6 +235,20 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.notifications:
+                    deadline = time.monotonic() + 10
+                    while not trace.exists() or "READY " not in trace.read_text(encoding="ascii"):
+                        if time.monotonic() >= deadline or process.poll() is not None:
+                            raise RuntimeError("Notepad++ notification probe did not observe READY")
+                        time.sleep(0.1)
+                    send(frame, 0x0111, 41003)  # IDM_FILE_CLOSE
+                    user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+                    if not user.PostMessageW(frame, 0x0010, 0, 0):  # WM_CLOSE
+                        raise c.WinError(c.get_last_error())
+                    if process.wait(timeout=15) != 0:
+                        raise RuntimeError(f"Notepad++ shutdown exited with {process.returncode}")
+                    verify_notifications(trace)
+                    return
                 if args.third_party:
                     deadline = time.monotonic() + 10
                     command = None
