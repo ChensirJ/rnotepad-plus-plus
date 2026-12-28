@@ -9,6 +9,22 @@ fn strip_line_ending(line: &str) -> &str {
         .unwrap_or(line)
 }
 
+fn single_char_case(ch: char, uppercase: bool) -> char {
+    fn single(mut mapped: impl Iterator<Item = char>, original: char) -> char {
+        let first = mapped.next().unwrap_or(original);
+        if mapped.next().is_none() {
+            first
+        } else {
+            original
+        }
+    }
+    if uppercase {
+        single(ch.to_uppercase(), ch)
+    } else {
+        single(ch.to_lowercase(), ch)
+    }
+}
+
 #[derive(Clone, Copy)]
 enum TabConversion {
     Expand,
@@ -862,25 +878,58 @@ impl EditorState {
             let inside_word = previous.is_alphanumeric() || after_apostrophe;
             let converted = if !ch.is_alphabetic() || (inside_word && !force) {
                 ch
-            } else if inside_word {
-                let mut mapped = ch.to_lowercase();
-                let first = mapped.next().unwrap_or(ch);
-                if mapped.next().is_none() {
-                    first
-                } else {
-                    ch
-                }
             } else {
-                let mut mapped = ch.to_uppercase();
-                let first = mapped.next().unwrap_or(ch);
-                if mapped.next().is_none() {
-                    first
-                } else {
-                    ch
-                }
+                single_char_case(ch, !inside_word)
             };
             output.push(converted);
             before_previous = previous;
+            previous = converted;
+        }
+        if output != selection {
+            self.replace_selections(&mut [(start, end)], &output);
+        }
+        Some((start, start + output.len()))
+    }
+
+    pub fn sentence_case_force(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
+        let (start, end) = (anchor.min(caret), anchor.max(caret));
+        let selection = self.active_document().text.get(start..end)?;
+        let mut output = String::with_capacity(selection.len());
+        let mut chars = selection.chars().peekable();
+        let mut new_sentence = true;
+        let (mut saw_cr, mut saw_lf) = (false, false);
+        let mut previous = '\0';
+        while let Some(ch) = chars.next() {
+            let next = chars.peek().copied();
+            let converted = if ch.is_alphabetic() {
+                let mut mapped = single_char_case(ch, new_sentence);
+                if mapped == 'i'
+                    && (previous.is_whitespace() || matches!(previous, '(' | '"'))
+                    && next.is_some_and(|next| next.is_whitespace() || next == '\'')
+                {
+                    mapped = 'I';
+                }
+                new_sentence = false;
+                (saw_cr, saw_lf) = (false, false);
+                mapped
+            } else {
+                match ch {
+                    '.' | '!' | '?' => {
+                        new_sentence = next.is_some_and(|next| !next.is_alphanumeric())
+                    }
+                    '\r' => {
+                        new_sentence |= saw_cr;
+                        saw_cr = true;
+                    }
+                    '\n' => {
+                        new_sentence |= saw_lf;
+                        saw_lf = true;
+                    }
+                    _ => {}
+                }
+                ch
+            };
+            output.push(converted);
             previous = converted;
         }
         if output != selection {

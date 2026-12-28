@@ -602,16 +602,20 @@ def main():
                     send(view, 2176)
                     if contents() != fixture:
                         raise AssertionError(f"Notepad++ {command} cleanup did not restore the base document")
-                seed = find_command(user.GetMenu(frame), "Seed parity proper case")
-                if seed is None:
-                    raise RuntimeError("Notepad++ did not load the proper case fixture command")
-                for command, stem in [(42067, "proper-case"), (42068, "proper-case-blend")]:
+                for command, stem, label, seed_text in [
+                    (42067, "proper-case", "Seed parity proper case", "mIXed dON’T αLPHA"),
+                    (42068, "proper-case-blend", "Seed parity proper case", "mIXed dON’T αLPHA"),
+                    (42069, "sentence-case-force", "Seed parity sentence case", "hELLO. αLPHA and i aRE HERE.\r\n\r\nnEXT lINE"),
+                ]:
+                    seed = find_command(user.GetMenu(frame), label)
+                    if seed is None:
+                        raise RuntimeError(f"Notepad++ did not load fixture command {label!r}")
                     start = fixture.index(b"  keep")
                     send(view, 2160, start, start + len(b"  keep"))
                     send(frame, 0x0111, seed)
                     seeded = contents()
                     (root / f"{stem}-input.bin").write_bytes(seeded)
-                    send(view, 2160, start + len("mIXed dON’T αLPHA".encode()), start)
+                    send(view, 2160, start + len(seed_text.encode()), start)
                     send(frame, 0x0111, command)
                     edited = contents()
                     if edited == seeded:

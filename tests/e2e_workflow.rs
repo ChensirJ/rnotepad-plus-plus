@@ -4,9 +4,10 @@ use std::fs;
 
 #[test]
 fn proper_case_force_compares_buffer_selection_undo_and_redo() {
-    assert_proper_case(
+    assert_case_conversion(
         42067,
         "proper-case",
+        "mIXed dON’T αLPHA",
         "Mixed Don’t Αlpha",
         EditorState::proper_case_force,
     );
@@ -14,21 +15,33 @@ fn proper_case_force_compares_buffer_selection_undo_and_redo() {
 
 #[test]
 fn proper_case_blend_compares_buffer_selection_undo_and_redo() {
-    assert_proper_case(
+    assert_case_conversion(
         42068,
         "proper-case-blend",
+        "mIXed dON’T αLPHA",
         "MIXed DON’T ΑLPHA",
         EditorState::proper_case_blend,
     );
 }
 
-fn assert_proper_case(
+#[test]
+fn sentence_case_force_compares_buffer_selection_undo_and_redo() {
+    assert_case_conversion(
+        42069,
+        "sentence-case-force",
+        "hELLO. αLPHA and i aRE HERE.\r\n\r\nnEXT lINE",
+        "Hello. Αlpha and I are here.\r\n\r\nNext line",
+        EditorState::sentence_case_force,
+    );
+}
+
+fn assert_case_conversion(
     command: u32,
     stem: &str,
+    seed: &str,
     converted: &str,
     convert: impl FnOnce(&mut EditorState, usize, usize) -> Option<(usize, usize)>,
 ) {
-    let seed = "mIXed dON’T αLPHA";
     let suffix = "\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let input = format!("\r\n{seed}{suffix}");
     let expected = format!("\r\n{converted}{suffix}");
