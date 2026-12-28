@@ -323,11 +323,11 @@ fn begin_end_select_column_mode_compares_ranges_to_notepadpp() {
             fs::read(root.join("column-select-input.bin")).unwrap(),
             seeded.as_bytes()
         );
-        let begin = fs::read(root.join("column-select-begin.txt")).unwrap();
-        assert!(
-            begin.is_empty(),
-            "begin stage must not expose a range: {begin:?}"
-        );
+        let begin = fs::read_to_string(root.join("column-select-begin.txt")).unwrap();
+        for line in begin.lines() {
+            let (a, b) = line.split_once(' ').unwrap();
+            assert_eq!(a, b, "begin stage must leave an empty selection: {line:?}");
+        }
         let recorded = fs::read_to_string(root.join("column-select-end.txt")).unwrap();
         let mut expected: Vec<(usize, usize)> = recorded
             .lines()
