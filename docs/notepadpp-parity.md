@@ -3,6 +3,22 @@
 This checklist is the implementation map for the Rust editor. Every completed
 row has a regression test or CI step named in the evidence column.
 
+## Versioned edit-command comparison
+
+Baseline: [Notepad++ v8.8.8](https://github.com/notepad-plus-plus/notepad-plus-plus/tree/v8.8.8).
+Comparison here is against the tagged source; the Windows binary has not been
+exercised. The broad coverage checklist below is not a parity verdict.
+
+| Notepad++ command | Rust implementation | Comparison scope | Status |
+|---|---|---|---|
+| Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | v8.8.8 `doTrim(lineHeader)` removes `^[\t ]+`. Whole-document and cross-line selection fixtures cover mixed EOL, a selection ending at the next line's start, and byte-exact undo. | Text output checked against the source rule; Windows binary and post-edit selection state unverified |
+| Trim Trailing Space | `EditorState::trim_trailing_whitespace` | Existing tests; selection and EOL behavior not compared to baseline. | Implemented, parity unverified |
+| Trim Leading and Trailing Space | No dedicated command | `doTrim(lineBoth)` | Pending |
+| Remove Empty Lines | No dedicated command | `removeEmptyLine(false)` | Pending |
+| Remove Empty Lines (Containing Blank Characters) | No dedicated command | `removeEmptyLine(true)` | Pending |
+
+## Existing coverage
+
 | Area | Capability | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | Editing | open/save, tabs, undo/redo | `src/editor.rs` | `tests/e2e_workflow.rs` | covered |

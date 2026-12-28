@@ -645,6 +645,28 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Redo").clicked() {
                     self.state.redo();
                 }
+                if ui.button("Trim Leading Space").clicked() {
+                    let id = egui::Id::new(("document-editor", self.state.active));
+                    let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
+                        .and_then(|state| state.cursor.char_range())
+                        .filter(|_| self.folded_blocks.is_empty())
+                        .map_or_else(
+                            || (0, 0),
+                            |range| {
+                                let text = &self.state.active_document().text;
+                                let byte = |index| {
+                                    text.char_indices()
+                                        .nth(index)
+                                        .map_or(text.len(), |(offset, _)| offset)
+                                };
+                                (byte(range.secondary.index), byte(range.primary.index))
+                            },
+                        );
+                    let count = self
+                        .state
+                        .trim_leading_whitespace_in_selection(anchor, caret);
+                    self.status = format!("Trimmed leading whitespace on {count} line(s)");
+                }
                 if ui.button("Settings").clicked() {
                     self.show_settings = !self.show_settings;
                 }
@@ -994,6 +1016,7 @@ impl eframe::App for RNotepadApp {
                 }
                 result.join("\n")
             };
+            let editor_id = egui::Id::new(("document-editor", self.state.active));
             let doc = self.state.active_document_mut();
             let mut layouter = move |ui: &egui::Ui, text: &str, _wrap_width: f32| {
                 ui.fonts(|fonts| {
@@ -1021,6 +1044,7 @@ impl eframe::App for RNotepadApp {
                 } else {
                     &mut rendered
                 })
+                .id(editor_id)
                 .interactive(editable && folded.is_empty())
                 .desired_rows(40)
                 .layouter(&mut layouter)

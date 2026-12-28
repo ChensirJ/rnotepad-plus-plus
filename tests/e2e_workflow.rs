@@ -3,6 +3,75 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
+    let input = "  keep\r\n\tαlpha\n  beta\r\n\tlast";
+    let start = input.find("lpha").unwrap();
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("mixed-eol.txt")).unwrap(),
+            input.as_bytes()
+        );
+    }
+    let mut editor = EditorState::new();
+    for (end, expected, count) in [
+        (
+            input.find("  beta").unwrap(),
+            "  keep\r\nαlpha\n  beta\r\n\tlast",
+            1,
+        ),
+        (
+            input.find("eta").unwrap(),
+            "  keep\r\nαlpha\nbeta\r\n\tlast",
+            2,
+        ),
+    ] {
+        editor.active_document_mut().text = input.into();
+        assert_eq!(
+            editor.trim_leading_whitespace_in_selection(end, start),
+            count
+        );
+        assert_eq!(
+            editor.active_document().text.as_bytes(),
+            expected.as_bytes()
+        );
+        editor.undo();
+        assert_eq!(editor.active_document().text.as_bytes(), input.as_bytes());
+        if let Some(path) = oracle.as_ref().filter(|_| count == 2) {
+            assert_eq!(
+                fs::read(path.join("edited.bin")).unwrap(),
+                expected.as_bytes()
+            );
+            assert_eq!(
+                fs::read(path.join("undone.bin")).unwrap(),
+                editor.active_document().text.as_bytes()
+            );
+            println!("Notepad++ v8.8.8 and rnotepad++ matched edited and single-undo bytes");
+        }
+    }
+}
+
+#[test]
+fn trim_leading_space_matches_notepadpp_8_8_8_whole_document_rule() {
+    let mut editor = EditorState::new();
+    let input = " \talpha \r\n\tbeta\n \t\r\n\u{a0}gamma\n  delta";
+    let expected = "alpha \r\nbeta\n\r\n\u{a0}gamma\ndelta";
+    editor.active_document_mut().text = input.into();
+
+    assert_eq!(editor.trim_leading_whitespace(), 4);
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        expected.as_bytes()
+    );
+    assert!(editor.active_document().dirty);
+    assert_eq!(editor.trim_leading_whitespace(), 0);
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    editor.redo();
+    assert_eq!(editor.active_document().text, expected);
+}
+
+#[test]
 fn core_workflow_round_trip() {
     let path = std::env::temp_dir().join(format!("rnp-e2e-{}.rs", std::process::id()));
     fs::write(&path, "fn main() {\n    println!(\"ok\");\n}\n").unwrap();

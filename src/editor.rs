@@ -1070,6 +1070,42 @@ impl EditorState {
         count
     }
 
+    pub fn trim_leading_whitespace(&mut self) -> usize {
+        self.trim_leading_whitespace_in_selection(0, 0)
+    }
+
+    /// Trim the lines touched by a byte selection, or the whole document for a caret.
+    pub fn trim_leading_whitespace_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
+        let text = &self.active_document().text;
+        let mut start = anchor.min(caret).min(text.len());
+        let end = anchor.max(caret).min(text.len());
+        let whole_document = start == end;
+        if start > 0 && text.as_bytes().get(start - 1..=start) == Some(b"\r\n") {
+            start -= 1;
+        }
+        let mut output = String::with_capacity(text.len());
+        let mut changed = 0;
+        let mut offset = 0;
+        for line in text.split_inclusive(['\r', '\n']) {
+            let line_end = offset + line.len();
+            let trimmed = if whole_document || (offset < end && start < line_end) {
+                line.trim_start_matches([' ', '\t'])
+            } else {
+                line
+            };
+            changed += usize::from(trimmed.len() != line.len());
+            output.push_str(trimmed);
+            offset = line_end;
+        }
+        if changed != 0 {
+            self.save_undo();
+            let doc = self.active_document_mut();
+            doc.text = output;
+            doc.dirty = true;
+        }
+        changed
+    }
+
     pub fn trim_trailing_whitespace(&mut self) -> usize {
         let text = &self.active_document().text;
         let mut result = String::with_capacity(text.len());
