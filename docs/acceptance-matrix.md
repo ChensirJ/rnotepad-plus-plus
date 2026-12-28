@@ -28,7 +28,7 @@ unchanged representative plugins. Record OS/architecture and unsupported entries
 | Status | Check | Evidence or gap |
 | --- | --- | --- |
 | Passed | Four Windows DLL fixtures | [Append](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197877871/job/161412658690), [selection read/replace](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52199656735/job/161418276689), [caret insertion](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201782326/job/161425028608), and [document reads](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207876901/job/161444532229) passed their respective binary assertions. |
-| Pending verification | Established third-party plugins | Current evidence uses purpose-built fixtures; no versioned third-party compatibility roster is recorded. |
+| Pending verification | Released third-party plugin | [URL Plugin 1.2.0.0 x64](notepadpp-parity.md) has a pinned, unmodified release fixture for Encode URL. Windows execution and a broader versioned compatibility roster are pending. |
 | Not implemented | Secondary Scintilla view and full notification dispatch | The [Windows bridge](../src/notepadpp_plugin.rs) supplies a null secondary view and implements only a subset of the host message/notification surface. |
 
 ## 3. Native GUI automation

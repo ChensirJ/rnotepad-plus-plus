@@ -19,6 +19,17 @@ const SCI_INSERTTEXT: u32 = 2003;
 const SCI_GETLENGTH: u32 = 2006;
 const SCI_GETLINE: u32 = 2153;
 const SCI_GETLINECOUNT: u32 = 2154;
+const SCI_GETSELECTIONSTART: u32 = 2143;
+const SCI_GETSELECTIONEND: u32 = 2145;
+const SCI_GETTEXTRANGE: u32 = 2162;
+const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
+
+#[repr(C)]
+struct TextRange {
+    start: i32,
+    end: i32,
+    output: *mut u8,
+}
 
 fn line_ends(bytes: &[u8]) -> impl Iterator<Item = usize> + '_ {
     bytes
@@ -87,12 +98,32 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETLENGTH
             | SCI_GETLINE
             | SCI_GETLINECOUNT
+            | SCI_GETSELECTIONSTART
+            | SCI_GETSELECTIONEND
+            | SCI_GETTEXTRANGE
     ) {
         return DOCUMENT.with(|slot| {
             let mut slot = slot.borrow_mut();
             let Some(doc) = slot.as_mut() else { return 0 };
             match msg {
                 SCI_GETLENGTH => return doc.bytes.len() as isize,
+                SCI_GETSELECTIONSTART => return doc.selection.start as isize,
+                SCI_GETSELECTIONEND => return doc.selection.end as isize,
+                SCI_GETTEXTRANGE if lp != 0 => {
+                    let range = &*(lp as *const TextRange);
+                    let end = if range.end == -1 {
+                        doc.bytes.len()
+                    } else {
+                        range.end as usize
+                    };
+                    if let Some(text) = doc.bytes.get(range.start as usize..end) {
+                        if !range.output.is_null() {
+                            ptr::copy_nonoverlapping(text.as_ptr(), range.output, text.len());
+                            range.output.add(text.len()).write(0);
+                            return text.len() as isize;
+                        }
+                    }
+                }
                 SCI_GETLINECOUNT => return line_ends(&doc.bytes).count() as isize,
                 SCI_GETLINE => {
                     let mut boundaries = std::iter::once(0).chain(line_ends(&doc.bytes)).skip(wp);
@@ -154,6 +185,14 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
 
 struct EditorWindow(Window);
 
+unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
+    if msg == NPPM_GETCURRENTSCINTILLA && lp != 0 {
+        (lp as *mut i32).write(0);
+        return 1;
+    }
+    DefWindowProcW(window, msg, wp, lp)
+}
+
 impl Drop for EditorWindow {
     fn drop(&mut self) {
         unsafe { DestroyWindow(self.0) };
@@ -202,27 +241,10 @@ pub unsafe fn run_command(
     if unicode() == 0 {
         return Err("Notepad++ plugin must support Unicode".into());
     }
-    let class = [83, 84, 65, 84, 73, 67, 0]; // STATIC
-    let window = EditorWindow(CreateWindowExW(
-        0,
-        class.as_ptr(),
-        ptr::null(),
-        0,
-        0,
-        0,
-        0,
-        0,
-        -3_isize as Window,
-        ptr::null_mut(),
-        ptr::null_mut(),
-        ptr::null_mut(),
-    ));
-    let procedure: WindowProc = editor_window;
-    if window.0.is_null() || SetWindowLongPtrW(window.0, -4, procedure as *const () as isize) == 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
+    let window = create_message_window(editor_window)?;
+    let host = create_message_window(host_window)?;
     set_info(NppData {
-        main: ptr::null_mut(),
+        main: host.0,
         primary: window.0,
         secondary: ptr::null_mut(),
     });
@@ -235,7 +257,8 @@ pub unsafe fn run_command(
         .iter()
         .find_map(|item| {
             let length = item.name.iter().position(|&unit| unit == 0)?;
-            (String::from_utf16_lossy(&item.name[..length]) == name)
+            let label = String::from_utf16_lossy(&item.name[..length]);
+            (label == name || label.replace('&', "") == name)
                 .then_some(item.command)
                 .flatten()
         })
@@ -255,4 +278,26 @@ pub unsafe fn run_command(
         editor.replace_selections(&mut [(0, text.len())], &edited);
     }
     Ok(())
+}
+
+unsafe fn create_message_window(procedure: WindowProc) -> Result<EditorWindow, String> {
+    let class = [83, 84, 65, 84, 73, 67, 0]; // STATIC
+    let window = EditorWindow(CreateWindowExW(
+        0,
+        class.as_ptr(),
+        ptr::null(),
+        0,
+        0,
+        0,
+        0,
+        0,
+        -3_isize as Window,
+        ptr::null_mut(),
+        ptr::null_mut(),
+        ptr::null_mut(),
+    ));
+    if window.0.is_null() || SetWindowLongPtrW(window.0, -4, procedure as *const () as isize) == 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok(window)
 }

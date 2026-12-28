@@ -1,4 +1,6 @@
 """Capture Notepad++ editor bytes without saving (which could normalize EOLs)."""
+import argparse
+from contextlib import ExitStack
 import ctypes as c
 from ctypes import wintypes as w
 import hashlib
@@ -11,6 +13,9 @@ import zipfile
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--third-party", action="store_true")
+    args = parser.parse_args()
     user = c.WinDLL("user32", use_last_error=True)
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user.OpenClipboard.argtypes = [w.HWND]
@@ -91,8 +96,8 @@ def main():
                 return command
         return None
 
-    with tempfile.TemporaryDirectory(prefix="rnp-npp-8.8.8-") as directory:
-        root = Path(directory)
+    with ExitStack() as resources:
+        root = Path(resources.enter_context(tempfile.TemporaryDirectory(prefix="rnp-npp-8.8.8-")))
         archive = root / "npp.zip"
         subprocess.run([
             "curl.exe", "--fail", "--location", "--retry", "2", "--max-time", "90",
@@ -111,23 +116,43 @@ def main():
         document.write_bytes(fixture)
         executable = next(root.rglob("notepad++.exe"))
         upstream = "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.8/"
-        for name, source in {
+        headers = {} if args.third_party else {
             "PluginInterface.h": "PowerEditor/src/MISC/PluginsManager/",
             "Notepad_plus_msgs.h": "PowerEditor/src/MISC/PluginsManager/",
             "Scintilla.h": "scintilla/include/",
             "Sci_Position.h": "scintilla/include/",
-        }.items():
+        }
+        for name, source in headers.items():
             subprocess.run(["curl.exe", "-fsSL", "--max-time", "30", "-o", str(root / name),
                             upstream + source + name], check=True)
         fixtures = Path(__file__).resolve().parents[2] / "fixtures"
         plugins = {}
-        for kind, stem in [("append", "ParityAppend"), ("selection", "ParitySelection")]:
+        for kind, stem in ([] if args.third_party else [("append", "ParityAppend"), ("selection", "ParitySelection")]):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
             plugins[kind] = plugin = plugin_dir / f"{stem}.dll"
             source = fixtures / f"notepadpp_{kind}" / f"{stem}.cpp"
             subprocess.run(["cl.exe", "/nologo", "/LD", "/EHsc", "/std:c++17", f"/I{root}", str(source),
                             "/link", f"/OUT:{plugin}", "user32.lib"], cwd=root, check=True)
+        if args.third_party:
+            archive = root / "urlPlugin_x64.zip"
+            subprocess.run([
+                "curl.exe", "--fail", "--location", "--retry", "2", "--max-time", "90",
+                "--output", str(archive),
+                "https://github.com/SinghRajenM/nppURLPlugin/releases/download/1.2.0.0/urlPlugin_x64.zip",
+            ], check=True)
+            if hashlib.sha256(archive.read_bytes()).hexdigest() != "3bab2b9494d6fbdaac17be5b410a18c074dec5e7dc440e2c1c5c61aaecb57588":
+                raise RuntimeError("Unexpected URL Plugin 1.2.0.0 x64 archive digest")
+            dll = executable.parent / "plugins" / "urlPlugin" / "urlPlugin.dll"
+            dll.parent.mkdir(parents=True)
+            with zipfile.ZipFile(archive) as release:
+                dll.write_bytes(release.read(dll.name))
+            print(f"URL Plugin 1.2.0.0 x64 DLL SHA-256: {hashlib.sha256(dll.read_bytes()).hexdigest()}", flush=True)
+            profile = Path(os.environ["APPDATA"]) / "Notepad++" / "plugins" / "URLPlugin" / "URLPlugin.ini"
+            profile.parent.mkdir(parents=True, exist_ok=True)
+            with profile.open("x", encoding="ascii") as config:
+                resources.callback(profile.unlink)
+                config.write("[ENCODE]\nREPLACE_IN_SAME_FILE=1\n")
         with subprocess.Popen([str(executable), "-multiInst", "-nosession",
                                str(document)]) as process:
             try:
@@ -154,6 +179,30 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.third_party:
+                    command = find_command(user.GetMenu(frame), "Encode URL")
+                    if command is None or command == 0xFFFFFFFF:
+                        raise RuntimeError("Notepad++ did not load the released URL Plugin command")
+                    print("Notepad++ v8.8.8: released URL Plugin loaded and Encode URL registered", flush=True)
+                    start = fixture.index(b"  keep")
+                    send(view, 2160, start, start + len(b"  keep"))
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    if edited != fixture.replace(b"  keep", b"%20%20keep", 1):
+                        raise AssertionError(f"Notepad++ URL Plugin Encode URL produced {edited!r}")
+                    (root / "url-plugin-edited.bin").write_bytes(edited)
+                    send(view, 2176)
+                    undone = contents()
+                    if undone != fixture:
+                        raise AssertionError("Notepad++ URL Plugin undo did not restore the original bytes")
+                    (root / "url-plugin-undone.bin").write_bytes(undone)
+                    print("Notepad++ v8.8.8: released URL Plugin encoded '  keep' as '%20%20keep'", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "released_url_plugin_matches_official_host", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_NOTEPADPP_ORACLE": str(root),
+                            "RNP_RELEASED_URL_PLUGIN": str(dll)}, check=True, timeout=240)
+                    return
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [

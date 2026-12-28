@@ -3,6 +3,45 @@ use std::ffi::{c_char, c_void, CStr};
 
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
+#[ignore = "requires the released Windows DLL and Notepad++ output"]
+fn released_url_plugin_matches_official_host() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
+    use std::{fs, path::PathBuf};
+
+    let oracle = PathBuf::from(std::env::var_os("RNP_NOTEPADPP_ORACLE").unwrap());
+    let dll = PathBuf::from(std::env::var_os("RNP_RELEASED_URL_PLUGIN").unwrap());
+    let input = fs::read_to_string(oracle.join("mixed-eol.txt")).unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.clone();
+    let start = input.find("  keep").unwrap();
+    unsafe {
+        run_command(
+            dll,
+            "Encode URL",
+            &mut editor,
+            start..start + "  keep".len(),
+        )
+    }
+    .expect("rnotepad++ must load the released DLL and invoke Encode URL");
+    assert_eq!(
+        editor.active_document().text,
+        input.replacen("  keep", "%20%20keep", 1)
+    );
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        fs::read(oracle.join("url-plugin-edited.bin")).unwrap()
+    );
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        fs::read(oracle.join("url-plugin-undone.bin")).unwrap()
+    );
+    println!("Released URL Plugin 1.2.0.0 x64: both hosts loaded and ran Encode URL; edit and undo bytes match");
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
 #[ignore = "requires the Windows CI-built DLL and Notepad++ output"]
 fn notepadpp_append_plugin_matches_official_host() {
     use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_append_command};
