@@ -94,6 +94,33 @@ def main():
                                          w.UINT, w.UINT, c.POINTER(pointer)]
     user.SendMessageTimeoutW.restype = w.LPARAM
 
+    kernel.GlobalAlloc.argtypes = [w.UINT, c.c_size_t]
+    kernel.GlobalAlloc.restype = w.HGLOBAL
+    user.SetClipboardData.argtypes = [w.UINT, w.HANDLE]
+    user.SetClipboardData.restype = w.HANDLE
+
+    def set_clipboard_text(text):
+        data = (text + "\0").encode("utf-16-le")
+        handle = kernel.GlobalAlloc(0x0002, len(data))
+        if not handle:
+            raise c.WinError(c.get_last_error())
+        address = kernel.GlobalLock(handle)
+        c.memmove(address, data, len(data))
+        kernel.GlobalUnlock(handle)
+        for _ in range(20):
+            if user.OpenClipboard(None):
+                break
+            time.sleep(0.05)
+        else:
+            raise c.WinError(c.get_last_error())
+        try:
+            if not user.EmptyClipboard():
+                raise c.WinError(c.get_last_error())
+            if not user.SetClipboardData(13, handle):  # CF_UNICODETEXT
+                raise c.WinError(c.get_last_error())
+        finally:
+            user.CloseClipboard()
+
     def clipboard_text():
         for _ in range(20):
             if user.OpenClipboard(None):
@@ -118,13 +145,6 @@ def main():
             raise OSError(f"Message {message} failed: Windows error {c.get_last_error()}")
         return result.value
 
-    def send_bytes(window, message, wp, data):
-        buffer = c.create_string_buffer(data)
-        address = c.cast(buffer, c.c_void_p).value
-        result = pointer()
-        if not user.SendMessageTimeoutW(window, message, wp, address, 2, 3000, c.byref(result)):
-            raise OSError(f"Message {message} failed: Windows error {c.get_last_error()}")
-        return result.value
 
     def windows(parent, name, pid):
         matches = []
@@ -488,7 +508,8 @@ def main():
                     if decode is None:
                         raise RuntimeError("Notepad++ URL Plugin Decode URL command was not registered")
                     send(view, 2160, start, start + len(b"  keep"))
-                    send_bytes(view, 2170, 0, b"%20%20keep")
+                    set_clipboard_text("%20%20keep")
+                    send(view, 2179)  # SCI_PASTE
                     send(view, 2160, start, start + len(b"%20%20keep"))
                     send(frame, 0x0111, decode)
                     decoded = contents()
