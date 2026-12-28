@@ -1640,13 +1640,24 @@ def main():
                             control = user.GetDlgItem(dialog, control_id)
                             if not control:
                                 raise RuntimeError(f"Column Editor control {control_id} missing")
-                            # Radio buttons need BN_CLICKED delivered to the dialog;
-                            # BM_CLICK alone does not update the radio selection.
+                            # Notify the dialog of the button click; switchTo
+                            # explicitly sets both radio check states, and OK
+                            # reads the text-radio check state directly.
                             user.SendMessageW(dialog, 0x0111, control_id, control)
                         def set_field(control_id, value):
-                            user.SetDlgItemTextW(dialog, control_id, value)
                             control = user.GetDlgItem(dialog, control_id)
+                            encoded = (value + "\0").encode("utf-16-le")
+                            remote = remote_alloc(encoded)
+                            try:
+                                user.SendMessageW(control, 0x000C, 0, remote)  # WM_SETTEXT
+                            finally:
+                                remote_free(remote)
                             user.SendMessageW(dialog, 0x0111, (2 << 16) | control_id, control)
+                        def select_combo(control_id, index):
+                            combo = user.GetDlgItem(dialog, control_id)
+                            user.SendMessageW(combo, 0x014E, index, 0)  # CB_SETCURSEL
+                            user.SendMessageW(dialog, 0x0111,
+                                              (1 << 16) | control_id, combo)  # CBN_SELCHANGE
                         if text_mode:
                             click(2023)  # IDC_COL_TEXT_RADIO
                             set_field(2034, text_value)  # IDC_COL_TEXT_EDIT
@@ -1655,15 +1666,24 @@ def main():
                             if radix is not None:
                                 click({10: 2024, 16: 2026, 8: 2025, 2: 2027}[radix])
                             if hex_case is not None:
-                                combo = user.GetDlgItem(dialog, 2040)
-                                user.SendMessageW(combo, 0x014E, hex_case, 0)  # CB_SETCURSEL
+                                select_combo(2040, hex_case)
+                            # Update the remembered ColumnEditorParam numbers too:
+                            # the dialog reads values through EN_CHANGE state when
+                            # switching radix. WM_SETTEXT + EN_CHANGE is required
+                            # after the radix click reformats the fields.
                             for control_id, value in [(2021, initial), (2022, increase),
                                                       (2037, repeat)]:
                                 if value is not None:
                                     set_field(control_id, value)
                             if leading is not None:
-                                combo = user.GetDlgItem(dialog, 2039)
-                                user.SendMessageW(combo, 0x014E, leading, 0)  # CB_SETCURSEL
+                                select_combo(2039, leading)
+                        text_check = user.SendMessageW(user.GetDlgItem(dialog, 2023), 0x00F0, 0, 0)
+                        fields = {}
+                        for control_id in (2034, 2021, 2022, 2037):
+                            value = c.create_unicode_buffer(256)
+                            user.GetDlgItemTextW(dialog, control_id, value, len(value))
+                            fields[control_id] = value.value
+                        print(f"Notepad++ 42034 dialog text-check={text_check} fields={fields!r}", flush=True)
                         user.SendMessageW(dialog, 0x0111, 1, 0)  # WM_COMMAND IDOK
                         time.sleep(0.1)
 
@@ -1783,8 +1803,10 @@ def main():
                         print(f"Notepad++ v8.8.8 {command}: inserted {inserted!r}", flush=True)
 
                     # --- 50000/50001 autocomplete, 50006 path, 50002/50010/50011 calltip ---
-                    # NPPM_SETCURRENTLANGTYPE = NPPMSG + 6 = 2030; L_CPP = 3.
+                    # NPPM_SETCURRENTLANGTYPE = NPPMSG + 6 = 2024 + 6 = 2030; L_CPP = 3.
                     send(frame, 2030, 0, 3)
+                    time.sleep(0.5)
+
                     def current_completion(stem):
                         time.sleep(0.3)
                         active = send(view, 2102)  # SCI_AUTOCACTIVE
@@ -1857,18 +1879,31 @@ def main():
                     # (RTL is refused while DirectWrite is active), then verify
                     # WS_EX_LAYOUTRTL toggles and the buffer stays unchanged.
                     reset_document(fixture)
+                    print(f"Notepad++ config MISC: {xml[xml.index('name=\"MISC\"')-20:xml.index('name=\"MISC\"')+260]!r}", flush=True)
                     rtl_styles = []
                     for command, stem in [(42026, "rtl-set"), (42026, "rtl-repeat"),
                                           (42027, "ltr-reset"), (42027, "ltr-repeat")]:
                         user.PostMessageW(frame, 0x0111, command, 0)
-                        time.sleep(0.2)
-                        for window in titled_windows("Cannot run RTL", "#32770"):
-                            user.PostMessageW(window, 0x0010, 0, 0)
+                        deadline = time.monotonic() + 1.0
+                        warned = False
+                        while time.monotonic() < deadline:
+                            dialogs = titled_windows("Cannot run RTL", "#32770")
+                            if dialogs:
+                                warned = True
+                                for window in dialogs:
+                                    user.PostMessageW(window, 0x0010, 0, 0)
+                                break
+                            if user.GetWindowLongPtrW(view, -20) & 0x00400000:
+                                if command == 42026:
+                                    break
+                            elif command == 42027:
+                                break
+                            time.sleep(0.05)
                         ex_style = user.GetWindowLongPtrW(view, -20)
+                        print(f"Notepad++ 42026/42027 {stem}: rtl_warning={warned}", flush=True)
                         rtl_styles.append(0x00400000 if (ex_style & 0x00400000) else 0)
                         (root / f"{stem}-style.txt").write_text(
                             f"{rtl_styles[-1]}\n", encoding="ascii", newline="\n")
-                        user.PostMessageW(frame, 0x0111, 42027, 0) if False else None
                     (root / "rtl-buffer.bin").write_bytes(contents())
                     if contents() != fixture:
                         raise AssertionError("Notepad++ 42026/42027 changed the buffer")
