@@ -14,6 +14,8 @@ type WindowProc = unsafe extern "system" fn(Window, u32, usize, isize) -> isize;
 const SCI_APPENDTEXT: u32 = 2282;
 const SCI_GETSELTEXT: u32 = 2161;
 const SCI_REPLACESEL: u32 = 2170;
+const SCI_GETCURRENTPOS: u32 = 2008;
+const SCI_INSERTTEXT: u32 = 2003;
 
 struct PluginDocument {
     bytes: Vec<u8>,
@@ -62,11 +64,30 @@ thread_local! {
 }
 
 unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
-    if matches!(msg, SCI_APPENDTEXT | SCI_GETSELTEXT | SCI_REPLACESEL) {
+    if matches!(
+        msg,
+        SCI_APPENDTEXT | SCI_GETSELTEXT | SCI_REPLACESEL | SCI_GETCURRENTPOS | SCI_INSERTTEXT
+    ) {
         return DOCUMENT.with(|slot| {
             let mut slot = slot.borrow_mut();
             let Some(doc) = slot.as_mut() else { return 0 };
             match msg {
+                SCI_GETCURRENTPOS => return doc.selection.end as isize,
+                SCI_INSERTTEXT if lp != 0 => {
+                    let caret = doc.selection.end;
+                    let position = if wp == usize::MAX { caret } else { wp };
+                    if position <= doc.bytes.len() {
+                        let insertion = CStr::from_ptr(lp as *const c_char).to_bytes();
+                        doc.bytes
+                            .splice(position..position, insertion.iter().copied());
+                        let caret = if caret > position {
+                            caret + insertion.len()
+                        } else {
+                            caret
+                        };
+                        doc.selection = caret..caret;
+                    }
+                }
                 SCI_APPENDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
                     doc.bytes
                         .extend_from_slice(slice::from_raw_parts(lp as *const u8, wp));

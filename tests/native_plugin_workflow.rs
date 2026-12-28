@@ -39,7 +39,7 @@ fn notepadpp_selection_plugin_matches_official_host() {
     let start = input.find(selected).unwrap();
     unsafe {
         run_command(
-            plugin,
+            &plugin,
             "Wrap parity selection",
             &mut editor,
             start..start + selected.len(),
@@ -61,6 +61,32 @@ fn notepadpp_selection_plugin_matches_official_host() {
         editor.active_document().text.as_bytes()
     );
     println!("Notepad++ v8.8.8 native selection plugin: edit and undo bytes match");
+
+    let caret = start + 'α'.len_utf8();
+    unsafe {
+        run_command(
+            plugin,
+            "Insert parity marker at caret",
+            &mut editor,
+            caret..caret,
+        )
+    }
+    .unwrap();
+    assert_eq!(
+        editor.active_document().text,
+        input.replacen("αlpha", "α<caret>lpha", 1)
+    );
+    assert_eq!(
+        fs::read(oracle.join("plugin-caret-edited.bin")).unwrap(),
+        editor.active_document().text.as_bytes()
+    );
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    assert_eq!(
+        fs::read(oracle.join("plugin-caret-undone.bin")).unwrap(),
+        editor.active_document().text.as_bytes()
+    );
+    println!("Notepad++ v8.8.8 native caret insertion: edit and undo bytes match");
 }
 
 unsafe extern "C" fn call(_: *const c_char, _: *const c_char) -> *mut c_char {

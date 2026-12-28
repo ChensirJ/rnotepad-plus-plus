@@ -146,7 +146,9 @@ def main():
                     (root / f"{name}-undone.bin").write_bytes(undone)
                     if undone != fixture:
                         raise AssertionError(f"Notepad++ {name} single undo did not restore the fixture")
-                for kind, label in [("selection", "Wrap parity selection"), ("append", "Append parity marker")]:
+                for kind, label in [("selection", "Wrap parity selection"),
+                                    ("caret", "Insert parity marker at caret"),
+                                    ("append", "Append parity marker")]:
                     command = find_command(user.GetMenu(frame), label)
                     if command is None or command == 0xFFFFFFFF:
                         raise RuntimeError(f"Notepad++ did not load the {label} command")
@@ -154,13 +156,16 @@ def main():
                         selected = "αlpha".encode()
                         start = fixture.index(selected)
                         send(view, 2160, start + len(selected), start)
+                    elif kind == "caret":
+                        caret = fixture.index(b"lpha")  # Immediately after the two-byte α.
+                        send(view, 2160, caret, caret)
                     send(frame, 0x0111, command)
                     (root / f"plugin-{kind}-edited.bin").write_bytes(contents())
-                    if kind == "selection":
+                    if kind != "append":
                         send(view, 2176)
-                        (root / "plugin-selection-undone.bin").write_bytes(contents())
+                        (root / f"plugin-{kind}-undone.bin").write_bytes(contents())
                         if contents() != fixture:
-                            raise AssertionError("Notepad++ selection plugin undo did not restore fixture")
+                            raise AssertionError(f"Notepad++ {kind} plugin undo did not restore fixture")
             finally:
                 process.kill()
 

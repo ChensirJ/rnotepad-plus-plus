@@ -17,9 +17,17 @@ static void wrapSelection() {
 
 void setInfo(NppData data) { host = data; }
 const wchar_t *getName() { return L"Parity Selection"; }
+static void insertAtCaret() {
+    const auto caret = SendMessageW(host._scintillaMainHandle, SCI_GETCURRENTPOS, 0, 0);
+    SendMessageW(host._scintillaMainHandle, SCI_INSERTTEXT, caret,
+                 reinterpret_cast<LPARAM>("<caret>"));
+}
 FuncItem *getFuncsArray(int *count) {
-    static FuncItem commands[] = {{L"Wrap parity selection", wrapSelection}};
-    *count = 1;
+    static FuncItem commands[] = {
+        {L"Wrap parity selection", wrapSelection},
+        {L"Insert parity marker at caret", insertAtCaret},
+    };
+    *count = 2;
     return commands;
 }
 void beNotified(SCNotification *) {}
