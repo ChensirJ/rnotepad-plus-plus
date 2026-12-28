@@ -1083,9 +1083,9 @@ def main():
                     if edited == seeded:
                         raise AssertionError(f"Notepad++ {command} did not change the buffer")
                     (root / f"{stem}-edited.bin").write_bytes(edited)
-                    block = edited[edited.index(b"b\r\n" if ordered_first == b"b" else b"A\r\n"):]
-                    if ordered_last not in block:
-                        raise AssertionError(f"Notepad++ {command} output missing {ordered_last!r}")
+                    if edited.index(ordered_first) >= edited.index(ordered_last):
+                        raise AssertionError(
+                            f"Notepad++ {command} output order unexpected: {edited!r}")
                     send(view, 2176)
                     undone = contents()
                     if undone != seeded:
