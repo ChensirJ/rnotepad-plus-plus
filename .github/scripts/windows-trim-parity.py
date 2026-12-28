@@ -447,7 +447,16 @@ def main():
                 (root / "sort-integers-input.bin").write_bytes(seeded)
                 send(view, 2160, seeded.index(b"100") + 2, seeded.index(b"10") + 1)
                 send(frame, 0x0111, 42061)  # IDM_EDIT_SORTLINES_INTEGER_ASCENDING
-                (root / "sort-integers-edited.bin").write_bytes(contents())
+                ascending = contents()
+                (root / "sort-integers-edited.bin").write_bytes(ascending)
+                send(view, 2160, ascending.index(b"100") + 2, ascending.index(b"-12") + 1)
+                send(frame, 0x0111, 42062)  # IDM_EDIT_SORTLINES_INTEGER_DESCENDING
+                (root / "sort-integers-descending-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                undone = contents()
+                (root / "sort-integers-descending-undone.bin").write_bytes(undone)
+                if undone != ascending:
+                    raise AssertionError("Notepad++ integer descending sort undo did not restore ascending bytes")
                 send(view, 2176)
                 undone = contents()
                 (root / "sort-integers-undone.bin").write_bytes(undone)

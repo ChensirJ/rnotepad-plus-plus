@@ -60,7 +60,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42059 | `SORTLINES_LEXICOGRAPHIC_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42060 | `SORTLINES_LEXICOGRAPHIC_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42061 | `SORTLINES_INTEGER_ASCENDING` | Windows signed-integer selection and single-undo comparison wired; result pending |
-| 42062 | `SORTLINES_INTEGER_DESCENDING` | Unverified |
+| 42062 | `SORTLINES_INTEGER_DESCENDING` | Windows signed-integer selection and single-undo comparison wired; result pending |
 | 42063 | `SORTLINES_DECIMALCOMMA_ASCENDING` | Unverified |
 | 42064 | `SORTLINES_DECIMALCOMMA_DESCENDING` | Unverified |
 | 42065 | `SORTLINES_DECIMALDOT_ASCENDING` | Unverified |

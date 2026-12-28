@@ -1282,6 +1282,15 @@ impl EditorState {
         anchor: usize,
         caret: usize,
     ) -> Result<usize, &'static str> {
+        self.sort_integer_lines(anchor, caret, false)
+    }
+
+    pub fn sort_integer_lines(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        descending: bool,
+    ) -> Result<usize, &'static str> {
         let doc = self.active_document();
         let text = &doc.text;
         let newline = match doc.newline.as_str() {
@@ -1323,7 +1332,11 @@ impl EditorState {
             };
             lines.push((number, line));
         }
-        lines.sort_by_key(|(number, _)| *number);
+        if descending {
+            lines.sort_by_key(|(number, _)| std::cmp::Reverse(*number));
+        } else {
+            lines.sort_by_key(|(number, _)| *number);
+        }
         let replacement = lines
             .iter()
             .map(|(_, line)| *line)

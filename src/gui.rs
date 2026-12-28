@@ -698,6 +698,7 @@ impl eframe::App for RNotepadApp {
                 let reverse = ui.button("Reverse Line Order").clicked();
                 let sort_ignore_case = ui.button("Sort Ascending (Ignore Case)").clicked();
                 let sort_integer = ui.button("Sort Integers Ascending").clicked();
+                let sort_integer_descending = ui.button("Sort Integers Descending").clicked();
                 let sort_descending_ignore_case =
                     ui.button("Sort Descending (Ignore Case)").clicked();
                 let split = ui.button("Split Lines (80 columns)").clicked();
@@ -714,6 +715,7 @@ impl eframe::App for RNotepadApp {
                     || reverse
                     || sort_ignore_case
                     || sort_integer
+                    || sort_integer_descending
                     || sort_descending_ignore_case
                     || split
                     || transpose_line
@@ -736,8 +738,10 @@ impl eframe::App for RNotepadApp {
                                 (byte(range.secondary.index), byte(range.primary.index))
                             },
                         );
-                    let integer_result = sort_integer
-                        .then(|| self.state.sort_integer_lines_ascending(anchor, caret));
+                    let integer_result = (sort_integer || sort_integer_descending).then(|| {
+                        self.state
+                            .sort_integer_lines(anchor, caret, sort_integer_descending)
+                    });
                     let count = if integer_result.is_some() {
                         0
                     } else if cut || copy {
