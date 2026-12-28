@@ -1640,10 +1640,16 @@ def main():
                             control = user.GetDlgItem(dialog, control_id)
                             if not control:
                                 raise RuntimeError(f"Column Editor control {control_id} missing")
-                            user.SendMessageW(control, 0x00F5, 0, 0)  # BM_CLICK
+                            # Radio buttons need BN_CLICKED delivered to the dialog;
+                            # BM_CLICK alone does not update the radio selection.
+                            user.SendMessageW(dialog, 0x0111, control_id, control)
+                        def set_field(control_id, value):
+                            user.SetDlgItemTextW(dialog, control_id, value)
+                            control = user.GetDlgItem(dialog, control_id)
+                            user.SendMessageW(dialog, 0x0111, (2 << 16) | control_id, control)
                         if text_mode:
                             click(2023)  # IDC_COL_TEXT_RADIO
-                            user.SetDlgItemTextW(dialog, 2034, text_value)  # IDC_COL_TEXT_EDIT
+                            set_field(2034, text_value)  # IDC_COL_TEXT_EDIT
                         else:
                             click(2033)  # IDC_COL_NUM_RADIO
                             if radix is not None:
@@ -1651,12 +1657,10 @@ def main():
                             if hex_case is not None:
                                 combo = user.GetDlgItem(dialog, 2040)
                                 user.SendMessageW(combo, 0x014E, hex_case, 0)  # CB_SETCURSEL
-                            if initial is not None:
-                                user.SetDlgItemTextW(dialog, 2021, initial)
-                            if increase is not None:
-                                user.SetDlgItemTextW(dialog, 2022, increase)
-                            if repeat is not None:
-                                user.SetDlgItemTextW(dialog, 2037, repeat)
+                            for control_id, value in [(2021, initial), (2022, increase),
+                                                      (2037, repeat)]:
+                                if value is not None:
+                                    set_field(control_id, value)
                             if leading is not None:
                                 combo = user.GetDlgItem(dialog, 2039)
                                 user.SendMessageW(combo, 0x014E, leading, 0)  # CB_SETCURSEL
@@ -1852,6 +1856,7 @@ def main():
                     # RTL/LTR: disable DirectWrite through the portable config
                     # (RTL is refused while DirectWrite is active), then verify
                     # WS_EX_LAYOUTRTL toggles and the buffer stays unchanged.
+                    reset_document(fixture)
                     rtl_styles = []
                     for command, stem in [(42026, "rtl-set"), (42026, "rtl-repeat"),
                                           (42027, "ltr-reset"), (42027, "ltr-repeat")]:
