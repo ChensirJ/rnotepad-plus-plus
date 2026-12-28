@@ -251,6 +251,13 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
         shell: bash
         run: python3 .github/scripts/desktop-gui-save.py "$RNP_WINDOWS_GUI_TEST_BINARY" open-tabs
+      - name: macOS native file open and tab switching with disk assertions
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.release_gui.outcome == 'success' }}
+        timeout-minutes: 6
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" open-tabs
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Windows GUI native plugin notification sequence
         if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
         timeout-minutes: 6
@@ -260,6 +267,13 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
         shell: bash
         run: python3 .github/scripts/desktop-gui-save.py "$RNP_WINDOWS_GUI_TEST_BINARY" undo-redo
+      - name: macOS native paste, undo and redo with disk assertions
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.release_gui.outcome == 'success' }}
+        timeout-minutes: 6
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" undo-redo
+        env:
+          TARGET: ${{ matrix.target }}
       - name: macOS native file open and tab switching with disk assertions
         if: ${{ !cancelled() && runner.os == 'macOS' && steps.release_gui.outcome == 'success' }}
         shell: bash
