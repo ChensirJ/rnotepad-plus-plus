@@ -63,6 +63,7 @@ def main():
     mode.add_argument("--copy-all-names", action="store_true")
     mode.add_argument("--copy-all-paths", action="store_true")
     mode.add_argument("--whole-word-multiselect", action="store_true")
+    mode.add_argument("--dual-view", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -201,6 +202,8 @@ def main():
         plugin_fixtures = [("append", "ParityAppend"), ("selection", "ParitySelection")]
         if args.notifications:
             plugin_fixtures = [("notifications", "ParityNotifications")]
+        elif args.dual_view:
+            plugin_fixtures = [("views", "ParityViews")]
         for kind, stem in ([] if args.third_party or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
@@ -258,6 +261,11 @@ def main():
             peer = document_dir / "前 α.txt"
             peer.write_bytes(b"peer\n")
             startup_files.insert(0, str(peer))
+        if args.dual_view:
+            primary = document_dir / "primary.txt"
+            primary.write_bytes("Primary α\r\nA".encode())
+            startup_files.insert(0, str(primary))
+            env = {**os.environ, "RNP_VIEW_TRACE": str(root / "official-views.bin")}
         with subprocess.Popen([str(executable), "-multiInst", "-nosession",
                                *startup_files], env=env) as process:
             try:
@@ -284,6 +292,22 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.dual_view:
+                    command = find_command(user.GetMenu(frame), "Report parity views")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the two-view probe command")
+                    send(frame, 0x0111, 10001)  # IDM_VIEW_GOTO_ANOTHER_VIEW: move the active file.
+                    for active in (0, 1):
+                        send(frame, 2052, active, 0)  # NPPM_ACTIVATEDOC, first tab in each view.
+                        send(frame, 0x0111, command)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_dual_view_matches_official_host", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_VIEW_TRACE": str(root / "bridge-views.bin"),
+                            "RNP_VIEW_DLL": str(plugins["views"]), "RNP_VIEW_ORACLE": str(root),
+                            "RNP_VIEW_PRIMARY": str(primary), "RNP_VIEW_SECONDARY": str(document)},
+                        check=True, timeout=120)
+                    return
                 if args.whole_word_multiselect:
                     send(view, 2160, 0, len("αlpha".encode()))
                     send(view, 2563, 1)  # SCI_SETMULTIPLESELECTION

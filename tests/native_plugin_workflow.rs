@@ -3,6 +3,50 @@ use std::ffi::{c_char, c_void, CStr};
 
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
+#[ignore = "requires the Windows CI-built dual-view DLL and Notepad++ trace"]
+fn notepadpp_dual_view_matches_official_host() {
+    use rnotepad_plus_plus::notepadpp_plugin::run_dual_view_command;
+    use std::{fs, path::PathBuf};
+
+    let oracle = PathBuf::from(std::env::var_os("RNP_VIEW_ORACLE").unwrap());
+    let dll = PathBuf::from(std::env::var_os("RNP_VIEW_DLL").unwrap());
+    let original = ["RNP_VIEW_PRIMARY", "RNP_VIEW_SECONDARY"]
+        .map(|key| fs::read_to_string(std::env::var_os(key).unwrap()).unwrap());
+    let official =
+        fs::read(oracle.join("official-views.bin")).expect("official plug-in trace missing");
+    let trace = PathBuf::from(std::env::var_os("RNP_VIEW_TRACE").unwrap());
+    let mut offset = 0;
+    let mut documents = original.clone();
+    for active in 0..2 {
+        unsafe { run_dual_view_command(&dll, "Report parity views", &mut documents, active) }
+            .unwrap();
+        assert_eq!(documents, original);
+        let mut expected =
+            format!("{active} {} {}\n", original[0].len(), original[1].len()).into_bytes();
+        for text in &original {
+            expected.extend_from_slice(text.as_bytes());
+        }
+        let end = offset + expected.len();
+        let bridge = fs::read(&trace).expect("bridge plug-in trace missing");
+        assert_eq!(
+            official.get(offset..end),
+            Some(expected.as_slice()),
+            "official view {active}: {official:?}"
+        );
+        assert_eq!(
+            bridge.get(offset..end),
+            Some(expected.as_slice()),
+            "bridge view {active}: {bridge:?}"
+        );
+        assert_eq!(bridge.len(), end);
+        println!("Notepad++ v8.8.8 second view: active={active}; primary={} bytes and secondary={} bytes match in both hosts", original[0].len(), original[1].len());
+        offset = end;
+    }
+    assert_eq!(official.len(), offset);
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
 #[ignore = "requires the Windows CI-built notification probe DLL"]
 fn notepadpp_lifecycle_probe() {
     use rnotepad_plus_plus::notepadpp_plugin::NotificationSession;

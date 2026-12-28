@@ -229,8 +229,24 @@ extern "system" {
     fn DefWindowProcW(window: Window, message: u32, wp: usize, lp: isize) -> isize;
 }
 
+struct ViewContext {
+    windows: [Window; 2],
+    documents: [Option<PluginDocument>; 2],
+    active: usize,
+}
+
 thread_local! {
-    static DOCUMENT: RefCell<Option<PluginDocument>> = const { RefCell::new(None) };
+    static VIEWS: RefCell<Option<ViewContext>> = const { RefCell::new(None) };
+}
+
+struct ViewContextGuard;
+
+impl Drop for ViewContextGuard {
+    fn drop(&mut self) {
+        VIEWS.with(|slot| {
+            slot.borrow_mut().take();
+        });
+    }
 }
 
 unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
@@ -249,9 +265,19 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETSELECTIONEND
             | SCI_GETTEXTRANGE
     ) {
-        return DOCUMENT.with(|slot| {
+        return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
-            let Some(doc) = slot.as_mut() else { return 0 };
+            let Some(views) = slot.as_mut() else { return 0 };
+            let Some(index) = views
+                .windows
+                .iter()
+                .position(|&candidate| candidate == window)
+            else {
+                return 0;
+            };
+            let Some(doc) = views.documents[index].as_mut() else {
+                return 0;
+            };
             match msg {
                 SCI_GETLENGTH => return doc.bytes.len() as isize,
                 SCI_GETSELECTIONSTART => return doc.selection.start as isize,
@@ -341,7 +367,8 @@ struct EditorWindow(Window);
 unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
     trace_plugin_message("host", msg);
     if msg == NPPM_GETCURRENTSCINTILLA && lp != 0 {
-        (lp as *mut i32).write(0);
+        let active = VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active));
+        (lp as *mut i32).write(active as i32);
         return 1;
     }
     DefWindowProcW(window, msg, wp, lp)
@@ -388,13 +415,59 @@ pub unsafe fn run_command(
     if text.get(selection.clone()).is_none() {
         return Err("Invalid UTF-8 selection range".into());
     }
+    let [edited, _] = run_view_command(path.as_ref(), name, [Some(text), None], 0, selection)?;
+    let edited = edited.ok_or("Plugin document missing")?;
+    if edited != *text {
+        editor.replace_selections(&mut [(0, text.len())], &edited);
+    }
+    Ok(())
+}
+
+/// Invoke a synchronous Notepad++ plugin command with two distinct Scintilla views.
+/// `active` is 0 for the primary view or 1 for the secondary view.
+///
+/// # Safety
+/// The DLL must obey the same requirements as [`run_append_command`].
+pub unsafe fn run_dual_view_command(
+    path: impl AsRef<Path>,
+    name: &str,
+    documents: &mut [String; 2],
+    active: usize,
+) -> Result<(), String> {
+    if active >= documents.len() {
+        return Err("Active Scintilla view must be 0 or 1".into());
+    }
+    let [primary, secondary] = run_view_command(
+        path.as_ref(),
+        name,
+        [Some(&documents[0]), Some(&documents[1])],
+        active,
+        0..0,
+    )?;
+    *documents = [
+        primary.ok_or("Primary plugin document missing")?,
+        secondary.ok_or("Secondary plugin document missing")?,
+    ];
+    Ok(())
+}
+
+unsafe fn run_view_command(
+    path: &Path,
+    name: &str,
+    texts: [Option<&str>; 2],
+    active: usize,
+    selection: Range<usize>,
+) -> Result<[Option<String>; 2], String> {
+    if VIEWS.with(|slot| slot.borrow().is_some()) {
+        return Err("A Notepad++ command is already running on this thread".into());
+    }
     let trace = |phase| {
         if std::env::var_os("RNP_NOTEPADPP_PLUGIN_TRACE").is_some() {
             eprintln!("Notepad++ plugin bridge: {phase}");
         }
     };
     trace("loading DLL");
-    let library = libloading::Library::new(path.as_ref()).map_err(|err| err.to_string())?;
+    let library = libloading::Library::new(path).map_err(|err| err.to_string())?;
     trace("DLL loaded");
     let set_info = library
         .get::<unsafe extern "C" fn(NppData)>(b"setInfo\0")
@@ -409,12 +482,38 @@ pub unsafe fn run_command(
         return Err("Notepad++ plugin must support Unicode".into());
     }
     let window = create_message_window(editor_window)?;
+    let secondary = if texts[1].is_some() {
+        Some(create_message_window(editor_window)?)
+    } else {
+        None
+    };
+    let secondary_handle = secondary
+        .as_ref()
+        .map_or(ptr::null_mut(), |window| window.0);
     let host = create_message_window(host_window)?;
+    let mut documents = texts.map(|text| {
+        text.map(|text| PluginDocument {
+            bytes: text.as_bytes().to_vec(),
+            selection: 0..0,
+        })
+    });
+    documents[active]
+        .as_mut()
+        .ok_or("Active Scintilla document missing")?
+        .selection = selection;
+    VIEWS.with(|slot| {
+        *slot.borrow_mut() = Some(ViewContext {
+            windows: [window.0, secondary_handle],
+            documents,
+            active,
+        })
+    });
+    let _context = ViewContextGuard;
     trace("calling setInfo");
     set_info(NppData {
         main: host.0,
         primary: window.0,
-        secondary: ptr::null_mut(),
+        secondary: secondary_handle,
     });
     let mut count = 0;
     trace("reading command table");
@@ -432,23 +531,19 @@ pub unsafe fn run_command(
                 .flatten()
         })
         .ok_or_else(|| format!("Unknown Notepad++ plugin command: {name}"))?;
-    DOCUMENT.with(|slot| {
-        *slot.borrow_mut() = Some(PluginDocument {
-            bytes: text.as_bytes().to_vec(),
-            selection,
-        })
-    });
     trace("invoking command");
     command();
     trace("command returned");
-    let document = DOCUMENT
+    let views = VIEWS
         .with(|slot| slot.borrow_mut().take())
         .ok_or("Plugin document missing")?;
-    let edited = String::from_utf8(document.bytes).map_err(|err| err.to_string())?;
-    if edited != *text {
-        editor.replace_selections(&mut [(0, text.len())], &edited);
-    }
-    Ok(())
+    let [primary, secondary] = views.documents.map(|document| {
+        document
+            .map(|document| String::from_utf8(document.bytes))
+            .transpose()
+            .map_err(|err| err.to_string())
+    });
+    Ok([primary?, secondary?])
 }
 
 unsafe fn create_message_window(procedure: WindowProc) -> Result<EditorWindow, String> {
