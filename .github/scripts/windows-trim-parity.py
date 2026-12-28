@@ -270,6 +270,31 @@ def main():
                     send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ duplicate fixture cleanup did not restore the base document")
+                unicode_word = "αlpha".encode()
+                word_start = fixture.index(unicode_word)
+                send(view, 2160, word_start, word_start + len(unicode_word))
+                send(frame, 0x0111, 42002)  # Copy Unicode text for the two non-adjacent lines.
+                if clipboard_text() != unicode_word:
+                    raise AssertionError("Notepad++ could not seed the non-adjacent Unicode duplicates")
+                blank = fixture.index(b"\r\n\r\n") + 2
+                keep = fixture.index(b"  keep")
+                for start, end in [(blank, blank), (keep, keep + len(b"  keep"))]:
+                    send(view, 2160, start, end)
+                    send(frame, 0x0111, 42005)
+                seeded = contents()
+                (root / "any-duplicates-input.bin").write_bytes(seeded)
+                send(view, 2160, 0, 0)
+                send(frame, 0x0111, 42079)  # IDM_EDIT_REMOVE_ANY_DUP_LINES
+                (root / "any-duplicates-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                undone = contents()
+                (root / "any-duplicates-undone.bin").write_bytes(undone)
+                if undone != seeded:
+                    raise AssertionError("Notepad++ Remove Any Duplicate Lines undo did not restore seeded bytes")
+                for _ in range(2):
+                    send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ non-adjacent duplicate fixture cleanup did not restore the base document")
                 for kind, label in [("selection", "Wrap parity selection"),
                                     ("caret", "Insert parity marker at caret"),
                                     ("lines", "Report parity document lines"),

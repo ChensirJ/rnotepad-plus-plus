@@ -3,6 +3,41 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn remove_any_duplicate_lines_removes_nonadjacent_unicode_duplicate_and_undoes() {
+    let input = "\r\nαlpha\r\n\tαlpha \t\n  beta  \r\nαlpha\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    assert_eq!(editor.remove_duplicate_lines(), 1);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\nαlpha\r\n\tαlpha \t\n  beta  \r\n \t\n\tlast".as_bytes()
+    );
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("any-duplicates-input.bin")).unwrap(),
+            input.as_bytes()
+        );
+        assert_eq!(
+            fs::read(path.join("any-duplicates-edited.bin")).unwrap(),
+            edited
+        );
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = oracle {
+        assert_eq!(
+            fs::read(path.join("any-duplicates-undone.bin")).unwrap(),
+            undone
+        );
+        println!("Notepad++ v8.8.8 Remove Any Duplicate Lines: edit and single undo bytes match");
+    }
+}
+
+#[test]
 fn remove_consecutive_duplicates_compares_line_endings_and_undoes_once() {
     let input = "\r\n  keep\r\n\tαlpha \t\r\n\tαlpha \t\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
