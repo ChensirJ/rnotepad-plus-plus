@@ -3,6 +3,47 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn blank_line_below_compares_buffer_caret_undo_and_redo() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let expected = input.replacen("keep\r\n", "keep\r\n\r\n", 1);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    editor.active_document_mut().newline = "CRLF".into();
+    let caret = editor
+        .insert_blank_line_below(input.find("keep").unwrap() + 1)
+        .unwrap();
+    assert_eq!(caret, input.find("\tα").unwrap());
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read_to_string(path.join("blank-below-selection.txt")).unwrap(),
+            format!("{caret} {caret}\n")
+        );
+    }
+    for (stage, bytes) in [
+        ("edited", expected.as_str()),
+        ("undone", input),
+        ("redone", expected.as_str()),
+    ] {
+        match stage {
+            "undone" => editor.undo(),
+            "redone" => editor.redo(),
+            _ => {}
+        }
+        assert_eq!(editor.active_document().text, bytes);
+        if let Some(path) = &oracle {
+            assert_eq!(
+                fs::read(path.join(format!("blank-below-{stage}.bin"))).unwrap(),
+                bytes.as_bytes()
+            );
+        }
+    }
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 42058: buffer, collapsed selection, undo and redo bytes match");
+    }
+}
+
+#[test]
 fn blank_line_above_compares_buffer_caret_undo_and_redo() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let expected = input.replacen("keep\r\n", "keep\r\n\r\n", 1);

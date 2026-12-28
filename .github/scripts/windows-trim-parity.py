@@ -254,6 +254,23 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42057 cleanup did not restore the base document")
+                anchor = fixture.index(b"lpha") + 1
+                caret = fixture.index(b"keep") + 1
+                send(view, 2160, anchor, caret)
+                send(frame, 0x0111, 42058)  # IDM_EDIT_BLANKLINEBELOWCURRENT
+                edited = contents()
+                if edited == fixture:
+                    raise AssertionError("Notepad++ 42058 did not change the buffer")
+                (root / "blank-below-edited.bin").write_bytes(edited)
+                (root / "blank-below-selection.txt").write_text(
+                    f"{send(view, 2009)} {send(view, 2008)}\n", encoding="ascii", newline="\n")
+                send(view, 2176)  # SCI_UNDO
+                (root / "blank-below-undone.bin").write_bytes(contents())
+                send(view, 2011)  # SCI_REDO
+                (root / "blank-below-redone.bin").write_bytes(contents())
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42058 cleanup did not restore the base document")
                 trim_selection = (fixture.index(b"eta"), fixture.index(b"lpha"))
                 empty_selection = (fixture.index(b"\tlast"), fixture.index(b"eta"))
                 for command, name, (anchor, caret) in [

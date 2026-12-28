@@ -707,6 +707,7 @@ impl eframe::App for RNotepadApp {
                 let split = ui.button("Split Lines (80 columns)").clicked();
                 let transpose_line = ui.button("Transpose Line").clicked();
                 let blank_above = ui.button("Insert Blank Line Above").clicked();
+                let blank_below = ui.button("Insert Blank Line Below").clicked();
                 let cut = ui.button("Cut").clicked();
                 let copy = ui.button("Copy").clicked();
                 if trim_leading
@@ -726,6 +727,7 @@ impl eframe::App for RNotepadApp {
                     || split
                     || transpose_line
                     || blank_above
+                    || blank_below
                     || cut
                     || copy
                 {
@@ -771,8 +773,13 @@ impl eframe::App for RNotepadApp {
                         } else {
                             0
                         }
-                    } else if blank_above {
-                        if let Some(offset) = self.state.insert_blank_line_above(caret) {
+                    } else if blank_above || blank_below {
+                        let offset = if blank_below {
+                            self.state.insert_blank_line_below(caret)
+                        } else {
+                            self.state.insert_blank_line_above(caret)
+                        };
+                        if let Some(offset) = offset {
                             let index = self.state.active_document().text[..offset].chars().count();
                             let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
                             state
@@ -828,7 +835,7 @@ impl eframe::App for RNotepadApp {
                             (_, false) => "Copied selection",
                         }
                         .into()
-                    } else if blank_above {
+                    } else if blank_above || blank_below {
                         format!("Inserted {count} blank line(s)")
                     } else if transpose_line {
                         format!("Transposed {count} line pair(s)")

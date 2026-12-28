@@ -1278,6 +1278,14 @@ impl EditorState {
 
     /// Sort complete signed-integer lines in a stream selection.
     pub fn insert_blank_line_above(&mut self, caret: usize) -> Option<usize> {
+        self.insert_blank_line(caret, false)
+    }
+
+    pub fn insert_blank_line_below(&mut self, caret: usize) -> Option<usize> {
+        self.insert_blank_line(caret, true)
+    }
+
+    fn insert_blank_line(&mut self, caret: usize, below: bool) -> Option<usize> {
         let doc = self.active_document();
         let before = doc.text.get(..caret)?;
         let newline = match doc.newline.as_str() {
@@ -1285,6 +1293,18 @@ impl EditorState {
             "CR" => "\r",
             _ => "\n",
         };
+        if below {
+            let (insert_at, new_caret) = match doc.text[caret..].find(['\r', '\n']) {
+                Some(offset) => {
+                    let eol = &doc.text[caret + offset..];
+                    let next_line = caret + offset + if eol.starts_with("\r\n") { 2 } else { 1 };
+                    (next_line, next_line)
+                }
+                None => (doc.text.len(), doc.text.len() + newline.len()),
+            };
+            self.replace_selections(&mut [(insert_at, insert_at)], newline);
+            return Some(new_caret);
+        }
         let line_start = before.rfind(['\r', '\n']).map_or(0, |offset| offset + 1);
         let previous_eol = &doc.text[..line_start];
         let insert_at = if previous_eol.ends_with("\r\n") {
