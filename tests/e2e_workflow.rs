@@ -61,6 +61,24 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         }
     }
 
+    let end = input.find("eta").unwrap();
+    assert_eq!(editor.trim_trailing_whitespace_in_selection(end, start), 2);
+    let edited = editor.active_document().text.as_bytes();
+    assert_eq!(
+        edited,
+        "\r\n  keep\r\n\tαlpha\n  beta\r\n\r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("trailing-edited.bin")).unwrap(), edited);
+    }
+    editor.undo();
+    let undone = editor.active_document().text.as_bytes();
+    assert_eq!(undone, input.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("trailing-undone.bin")).unwrap(), undone);
+        println!("Notepad++ v8.8.8 Trim Trailing Space: edit and single undo bytes match");
+    }
+
     let expected = "\r\n  keep\r\nαlpha\nbeta\r\n\r\n \t\n\tlast";
     assert_eq!(
         editor.trim_both_whitespace_in_selection(input.find("eta").unwrap(), start),

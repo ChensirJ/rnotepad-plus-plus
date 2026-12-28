@@ -1076,14 +1076,24 @@ impl EditorState {
 
     /// Trim the lines touched by a byte selection, or the whole document for a caret.
     pub fn trim_leading_whitespace_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
-        self.trim_line_edges(anchor, caret, false)
+        self.trim_line_edges(anchor, caret, true, false)
     }
 
     pub fn trim_both_whitespace_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
-        self.trim_line_edges(anchor, caret, true)
+        self.trim_line_edges(anchor, caret, true, true)
     }
 
-    fn trim_line_edges(&mut self, anchor: usize, caret: usize, both: bool) -> usize {
+    pub fn trim_trailing_whitespace_in_selection(&mut self, anchor: usize, caret: usize) -> usize {
+        self.trim_line_edges(anchor, caret, false, true)
+    }
+
+    fn trim_line_edges(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+        leading: bool,
+        trailing: bool,
+    ) -> usize {
         let text = &self.active_document().text;
         let mut start = anchor.min(caret).min(text.len());
         let end = anchor.max(caret).min(text.len());
@@ -1098,11 +1108,15 @@ impl EditorState {
             let line_end = offset + line.len();
             if whole_document || (offset < end && start < line_end) {
                 let body = line.trim_end_matches(['\r', '\n']);
-                let leading_trimmed = body.trim_start_matches([' ', '\t']);
-                let trimmed = if both {
-                    leading_trimmed.trim_end_matches([' ', '\t'])
+                let trimmed = if leading {
+                    body.trim_start_matches([' ', '\t'])
                 } else {
-                    leading_trimmed
+                    body
+                };
+                let trimmed = if trailing {
+                    trimmed.trim_end_matches([' ', '\t'])
+                } else {
+                    trimmed
                 };
                 changed += usize::from(trimmed.len() != body.len());
                 output.push_str(trimmed);
@@ -1122,28 +1136,7 @@ impl EditorState {
     }
 
     pub fn trim_trailing_whitespace(&mut self) -> usize {
-        let text = &self.active_document().text;
-        let mut result = String::with_capacity(text.len());
-        let mut changed = 0;
-        for line in text.split_inclusive('\n') {
-            let (body, newline) = line
-                .strip_suffix('\n')
-                .map_or((line, ""), |body| (body, "\n"));
-            let trimmed = body.trim_end_matches([' ', '\t', '\r']);
-            if trimmed.len() != body.len() {
-                changed += 1;
-            }
-            result.push_str(trimmed);
-            result.push_str(newline);
-        }
-        if text.is_empty() || changed == 0 {
-            return 0;
-        }
-        self.save_undo();
-        let doc = self.active_document_mut();
-        doc.text = result;
-        doc.dirty = true;
-        changed
+        self.trim_trailing_whitespace_in_selection(0, 0)
     }
 
     /// Remove zero-length lines throughout the document, preserving whitespace-only lines.

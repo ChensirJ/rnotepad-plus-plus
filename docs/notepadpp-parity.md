@@ -6,6 +6,8 @@ row has a regression test or CI step named in the evidence column.
 ## Versioned edit-command comparison
 
 Baseline: [Notepad++ v8.8.8](https://github.com/notepad-plus-plus/notepad-plus-plus/tree/v8.8.8).
+See the [per-command inventory](notepadpp-edit-command-inventory.md) for the
+full `IDM_EDIT_*` scope and commands without a binary comparison.
 The official Windows binary was exercised at commit `0296db8` in
 [run 52197550724, Windows job 161411541269](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197550724/job/161411541269).
 The byte-comparison step passed before the workflow was cancelled. These
@@ -14,7 +16,7 @@ results apply to the fixtures, not full command parity.
 | Notepad++ command | Rust implementation | Comparison scope | Status |
 |---|---|---|---|
 | Trim Leading Space | `EditorState::trim_leading_whitespace_in_selection`, top-panel button | Local whole-document and selection tests; Windows binary exercised on the mixed-EOL cross-line selection. | Windows edit and single-undo bytes match for the selection fixture |
-| Trim Trailing Space | `EditorState::trim_trailing_whitespace` | Existing tests; selection and EOL behavior not compared to baseline. | Implemented, parity unverified |
+| Trim Trailing Space | `EditorState::trim_trailing_whitespace_in_selection`, top-panel button | Command 42024, mixed-EOL reverse cross-line selection; LF/CRLF bytes and leading indentation are preserved. | Local regression passes; Windows edit and single-undo comparison pending |
 | Trim Leading and Trailing Space | `EditorState::trim_both_whitespace_in_selection`, top-panel button | Command 42043, mixed-EOL cross-line selection. | Windows edit and single-undo bytes match |
 | Remove Empty Lines | `EditorState::remove_empty_lines_in_selection`, top-panel button | Command 42055 in whole-document and reverse cross-line selection modes. | Windows edit and single-undo bytes match in both modes |
 | Remove Empty Lines (Containing Blank Characters) | `EditorState::remove_whitespace_only_lines_in_selection`, **Remove Empty Lines (Including Spaces)** button | Command 42056, mixed-LF/CRLF document with empty and space/tab-only lines. | Windows edit and single-undo bytes match for the whole-document fixture |

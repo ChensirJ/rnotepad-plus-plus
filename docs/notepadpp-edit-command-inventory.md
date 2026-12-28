@@ -1,0 +1,110 @@
+# Notepad++ v8.8.8 edit-command inventory
+
+One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://github.com/notepad-plus-plus/notepad-plus-plus/blob/v8.8.8/PowerEditor/src/menuCmdID.h), including commands from Edit submenus and the autocomplete command range. This inventory does not include other ID namespaces, Scintilla-only editor actions, or launcher and plug-in commands.
+
+“Unverified” means no official-binary comparison has been recorded for that command; it does not imply the command is unimplemented. Fixture verification covers only the inputs documented in the [parity matrix](notepadpp-parity.md).
+
+| ID | Upstream command (`IDM_EDIT_` suffix) | Official binary comparison |
+|---:|---|---|
+| 42001 | `CUT` | Unverified |
+| 42002 | `COPY` | Unverified |
+| 42003 | `UNDO` | Unverified |
+| 42004 | `REDO` | Unverified |
+| 42005 | `PASTE` | Unverified |
+| 42006 | `DELETE` | Unverified |
+| 42007 | `SELECTALL` | Unverified |
+| 42008 | `INS_TAB` | Unverified |
+| 42009 | `RMV_TAB` | Unverified |
+| 42010 | `DUP_LINE` | Unverified |
+| 42011 | `TRANSPOSE_LINE` | Unverified |
+| 42012 | `SPLIT_LINES` | Unverified |
+| 42013 | `JOIN_LINES` | Unverified |
+| 42014 | `LINE_UP` | Unverified |
+| 42015 | `LINE_DOWN` | Unverified |
+| 42016 | `UPPERCASE` | Unverified |
+| 42017 | `LOWERCASE` | Unverified |
+| 42020 | `BEGINENDSELECT` | Unverified |
+| 42022 | `BLOCK_COMMENT` | Unverified |
+| 42023 | `STREAM_COMMENT` | Unverified |
+| 42024 | `TRIMTRAILING` | Windows comparison wired; result pending |
+| 42026 | `RTL` | Unverified |
+| 42027 | `LTR` | Unverified |
+| 42028 | `TOGGLEREADONLY` | Unverified |
+| 42029 | `FULLPATHTOCLIP` | Unverified |
+| 42030 | `FILENAMETOCLIP` | Unverified |
+| 42031 | `CURRENTDIRTOCLIP` | Unverified |
+| 42033 | `TOGGLESYSTEMREADONLY` | Unverified |
+| 42034 | `COLUMNMODE` | Unverified |
+| 42035 | `BLOCK_COMMENT_SET` | Unverified |
+| 42036 | `BLOCK_UNCOMMENT` | Unverified |
+| 42037 | `COLUMNMODETIP` | Unverified |
+| 42038 | `PASTE_AS_HTML` | Unverified |
+| 42039 | `PASTE_AS_RTF` | Unverified |
+| 42042 | `TRIMLINEHEAD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42043 | `TRIM_BOTH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42044 | `EOL2WS` | Unverified |
+| 42045 | `TRIMALL` | Unverified |
+| 42046 | `TAB2SW` | Unverified |
+| 42047 | `STREAM_UNCOMMENT` | Unverified |
+| 42048 | `COPY_BINARY` | Unverified |
+| 42049 | `CUT_BINARY` | Unverified |
+| 42050 | `PASTE_BINARY` | Unverified |
+| 42051 | `CHAR_PANEL` | Unverified |
+| 42052 | `CLIPBOARDHISTORY_PANEL` | Unverified |
+| 42053 | `SW2TAB_LEADING` | Unverified |
+| 42054 | `SW2TAB_ALL` | Unverified |
+| 42055 | `REMOVEEMPTYLINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42056 | `REMOVEEMPTYLINESWITHBLANK` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42057 | `BLANKLINEABOVECURRENT` | Unverified |
+| 42058 | `BLANKLINEBELOWCURRENT` | Unverified |
+| 42059 | `SORTLINES_LEXICOGRAPHIC_ASCENDING` | Unverified |
+| 42060 | `SORTLINES_LEXICOGRAPHIC_DESCENDING` | Unverified |
+| 42061 | `SORTLINES_INTEGER_ASCENDING` | Unverified |
+| 42062 | `SORTLINES_INTEGER_DESCENDING` | Unverified |
+| 42063 | `SORTLINES_DECIMALCOMMA_ASCENDING` | Unverified |
+| 42064 | `SORTLINES_DECIMALCOMMA_DESCENDING` | Unverified |
+| 42065 | `SORTLINES_DECIMALDOT_ASCENDING` | Unverified |
+| 42066 | `SORTLINES_DECIMALDOT_DESCENDING` | Unverified |
+| 42067 | `PROPERCASE_FORCE` | Unverified |
+| 42068 | `PROPERCASE_BLEND` | Unverified |
+| 42069 | `SENTENCECASE_FORCE` | Unverified |
+| 42070 | `SENTENCECASE_BLEND` | Unverified |
+| 42071 | `INVERTCASE` | Unverified |
+| 42072 | `RANDOMCASE` | Unverified |
+| 42073 | `OPENASFILE` | Unverified |
+| 42074 | `OPENINFOLDER` | Unverified |
+| 42075 | `SEARCHONINTERNET` | Unverified |
+| 42076 | `CHANGESEARCHENGINE` | Unverified |
+| 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | Unverified |
+| 42078 | `SORTLINES_RANDOMLY` | Unverified |
+| 42079 | `REMOVE_ANY_DUP_LINES` | Unverified |
+| 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | Unverified |
+| 42081 | `SORTLINES_LEXICO_CASE_INSENS_DESCENDING` | Unverified |
+| 42082 | `COPY_LINK` | Unverified |
+| 42083 | `SORTLINES_REVERSE_ORDER` | Unverified |
+| 42084 | `INSERT_DATETIME_SHORT` | Unverified |
+| 42085 | `INSERT_DATETIME_LONG` | Unverified |
+| 42086 | `INSERT_DATETIME_CUSTOMIZED` | Unverified |
+| 42087 | `COPY_ALL_NAMES` | Unverified |
+| 42088 | `COPY_ALL_PATHS` | Unverified |
+| 42089 | `BEGINENDSELECT_COLUMNMODE` | Unverified |
+| 42090 | `MULTISELECTALL` | Unverified |
+| 42091 | `MULTISELECTALLMATCHCASE` | Unverified |
+| 42092 | `MULTISELECTALLWHOLEWORD` | Unverified |
+| 42093 | `MULTISELECTALLMATCHCASEWHOLEWORD` | Unverified |
+| 42094 | `MULTISELECTNEXT` | Unverified |
+| 42095 | `MULTISELECTNEXTMATCHCASE` | Unverified |
+| 42096 | `MULTISELECTNEXTWHOLEWORD` | Unverified |
+| 42097 | `MULTISELECTNEXTMATCHCASEWHOLEWORD` | Unverified |
+| 42098 | `MULTISELECTUNDO` | Unverified |
+| 42099 | `MULTISELECTSSKIP` | Unverified |
+| 42100 | `SORTLINES_LOCALE_ASCENDING` | Unverified |
+| 42101 | `SORTLINES_LOCALE_DESCENDING` | Unverified |
+| 42102 | `SETREADONLYFORALLDOCS` | Unverified |
+| 42103 | `CLEARREADONLYFORALLDOCS` | Unverified |
+| 50000 | `AUTOCOMPLETE` | Unverified |
+| 50001 | `AUTOCOMPLETE_CURRENTFILE` | Unverified |
+| 50002 | `FUNCCALLTIP` | Unverified |
+| 50006 | `AUTOCOMPLETE_PATH` | Unverified |
+| 50010 | `FUNCCALLTIP_PREVIOUS` | Unverified |
+| 50011 | `FUNCCALLTIP_NEXT` | Unverified |
