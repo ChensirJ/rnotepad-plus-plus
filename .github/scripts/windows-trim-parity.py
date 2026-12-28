@@ -302,7 +302,16 @@ def main():
                 (root / "sort-ascending-input.bin").write_bytes(seeded)
                 send(view, 2160, seeded.index(b"eep"), len("α".encode()))
                 send(frame, 0x0111, 42059)  # IDM_EDIT_SORTLINES_LEXICOGRAPHIC_ASCENDING
-                (root / "sort-ascending-edited.bin").write_bytes(contents())
+                ascending = contents()
+                (root / "sort-ascending-edited.bin").write_bytes(ascending)
+                send(view, 2160, ascending.index(b"lpha"), ascending.index(b"eep"))
+                send(frame, 0x0111, 42060)  # IDM_EDIT_SORTLINES_LEXICOGRAPHIC_DESCENDING
+                (root / "sort-descending-edited.bin").write_bytes(contents())
+                send(view, 2176)
+                undone = contents()
+                (root / "sort-descending-undone.bin").write_bytes(undone)
+                if undone != ascending:
+                    raise AssertionError("Notepad++ descending sort undo did not restore the ascending bytes")
                 send(view, 2176)
                 undone = contents()
                 (root / "sort-ascending-undone.bin").write_bytes(undone)
