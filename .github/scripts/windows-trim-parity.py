@@ -314,7 +314,7 @@ def main():
                 if args.read_only:
                     readonly_states = []
                     def record(command, stage):
-                        value = send(view, 2150)  # SCI_GETREADONLY
+                        value = send(view, 2140)  # SCI_GETREADONLY
                         buffer = contents()
                         if buffer != fixture:
                             raise AssertionError(f"Notepad++ {command} changed the buffer at {stage}")
