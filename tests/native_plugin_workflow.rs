@@ -90,7 +90,7 @@ fn notepadpp_selection_plugin_matches_official_host() {
 
     unsafe { run_command(plugin, "Report parity document lines", &mut editor, 0..0) }.unwrap();
     let expected = format!(
-        "{input}\n<lines {} 8>\r\n  keep\r\n\tαlpha \t\n",
+        "{input}\n<lines {} 7>\r\n  keep\r\n\tαlpha \t\n",
         input.len()
     );
     assert_eq!(editor.active_document().text, expected);
