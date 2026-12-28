@@ -29,7 +29,7 @@ unchanged representative plugins. Record OS/architecture and unsupported entries
 | Status | Check | Evidence or gap |
 | --- | --- | --- |
 | Passed | Four Windows DLL fixtures | [Append](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52197877871/job/161412658690), [selection read/replace](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52199656735/job/161418276689), [caret insertion](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52201782326/job/161425028608), and [document reads](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52207876901/job/161444532229) passed their respective binary assertions. |
-| Failed | Released third-party plugin fixture | [Windows job 161456322157](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52211517468/job/161456322157) confirmed official-host Encode URL and single-undo bytes. The rnotepad++ test started but timed out after 240 seconds. No dual-host pass yet. |
+| Failed; rerun pending | Released third-party plugin fixture | The official host passed Encode URL and single undo. [Bridge diagnostics](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52213980299/job/161464188175) reached `SCI_GETTEXTRANGE` (2162) before timing out. The released DLL and the v8.8.8 host use pointer-sized range endpoints; the Rust bridge previously decoded 32-bit endpoints. Dual-host verification of the corrected layout is pending. |
 | Not implemented | Secondary Scintilla view and full notification dispatch | The [Windows bridge](../src/notepadpp_plugin.rs) supplies a null secondary view and implements only a subset of the host message/notification surface. |
 
 ## 3. Native GUI automation

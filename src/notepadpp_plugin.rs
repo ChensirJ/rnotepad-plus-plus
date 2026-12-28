@@ -26,8 +26,9 @@ const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 
 #[repr(C)]
 struct TextRange {
-    start: i32,
-    end: i32,
+    // Notepad++ v8.8.8 defines Sci_PositionCR as intptr_t, including for message 2162.
+    start: isize,
+    end: isize,
     output: *mut u8,
 }
 
@@ -112,12 +113,18 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_GETSELECTIONEND => return doc.selection.end as isize,
                 SCI_GETTEXTRANGE if lp != 0 => {
                     let range = &*(lp as *const TextRange);
+                    let Ok(start) = usize::try_from(range.start) else {
+                        return 0;
+                    };
                     let end = if range.end == -1 {
                         doc.bytes.len()
                     } else {
-                        range.end as usize
+                        let Ok(end) = usize::try_from(range.end) else {
+                            return 0;
+                        };
+                        end
                     };
-                    if let Some(text) = doc.bytes.get(range.start as usize..end) {
+                    if let Some(text) = doc.bytes.get(start..end) {
                         if !range.output.is_null() {
                             ptr::copy_nonoverlapping(text.as_ptr(), range.output, text.len());
                             range.output.add(text.len()).write(0);
