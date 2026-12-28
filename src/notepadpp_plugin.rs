@@ -22,6 +22,7 @@ const SCI_GETLINECOUNT: u32 = 2154;
 const SCI_GETSELECTIONSTART: u32 = 2143;
 const SCI_GETSELECTIONEND: u32 = 2145;
 const SCI_GETTEXTRANGE: u32 = 2162;
+const SCI_GETTEXTRANGEFULL: u32 = 2039;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 
 #[repr(C)]
@@ -264,6 +265,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETSELECTIONSTART
             | SCI_GETSELECTIONEND
             | SCI_GETTEXTRANGE
+            | SCI_GETTEXTRANGEFULL
     ) {
         return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -282,7 +284,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_GETLENGTH => return doc.bytes.len() as isize,
                 SCI_GETSELECTIONSTART => return doc.selection.start as isize,
                 SCI_GETSELECTIONEND => return doc.selection.end as isize,
-                SCI_GETTEXTRANGE if lp != 0 => {
+                SCI_GETTEXTRANGE | SCI_GETTEXTRANGEFULL if lp != 0 => {
                     let range = &*(lp as *const TextRange);
                     let Ok(start) = usize::try_from(range.start) else {
                         return 0;

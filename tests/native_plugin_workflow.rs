@@ -4,7 +4,7 @@ use std::ffi::{c_char, c_void, CStr};
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
 #[ignore = "requires the Windows CI-built dual-view DLL and Notepad++ trace"]
-fn notepadpp_dual_view_matches_official_host() {
+fn notepadpp_dual_view_parity() {
     use rnotepad_plus_plus::notepadpp_plugin::run_dual_view_command;
     use std::{fs, path::PathBuf};
 

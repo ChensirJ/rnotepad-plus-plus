@@ -10,8 +10,8 @@ static bool readView(HWND view, std::string &bytes) {
     const auto length = SendMessageW(view, SCI_GETLENGTH, 0, 0);
     if (length <= 0 || length > 4096) return false;
     bytes.resize(static_cast<size_t>(length) + 1);
-    Sci_TextRange range{{0, length}, bytes.data()};
-    if (SendMessageW(view, SCI_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&range)) != length) return false;
+    Sci_TextRangeFull range{{0, length}, bytes.data()};
+    if (SendMessageW(view, SCI_GETTEXTRANGEFULL, 0, reinterpret_cast<LPARAM>(&range)) != length) return false;
     bytes.resize(static_cast<size_t>(length));
     return true;
 }

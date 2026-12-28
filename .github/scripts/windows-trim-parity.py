@@ -302,7 +302,7 @@ def main():
                         send(frame, 0x0111, command)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
-                        "notepadpp_dual_view_matches_official_host", "--", "--exact", "--ignored", "--nocapture",
+                        "notepadpp_dual_view_parity", "--", "--exact", "--ignored", "--nocapture",
                     ], env={**os.environ, "RNP_VIEW_TRACE": str(root / "bridge-views.bin"),
                             "RNP_VIEW_DLL": str(plugins["views"]), "RNP_VIEW_ORACLE": str(root),
                             "RNP_VIEW_PRIMARY": str(primary), "RNP_VIEW_SECONDARY": str(document)},
