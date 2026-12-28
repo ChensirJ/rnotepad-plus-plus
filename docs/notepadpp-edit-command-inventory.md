@@ -36,7 +36,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42033 | `TOGGLESYSTEMREADONLY` | Unverified |
 | 42034 | `COLUMNMODE` | Unverified |
 | 42035 | `BLOCK_COMMENT_SET` | Windows C++ buffer, reverse selection, undo and redo comparison wired; result pending |
-| 42036 | `BLOCK_UNCOMMENT` | Unverified |
+| 42036 | `BLOCK_UNCOMMENT` | Windows C++ buffer, reverse selection, undo and redo comparison wired; result pending |
 | 42037 | `COLUMNMODETIP` | Unverified |
 | 42038 | `PASTE_AS_HTML` | Unverified |
 | 42039 | `PASTE_AS_RTF` | Unverified |

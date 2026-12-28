@@ -4,22 +4,51 @@ use std::fs;
 
 #[test]
 fn add_line_comments_compares_double_comment_selection_undo_and_redo() {
+    assert_line_comment_edit(
+        42035,
+        "line-comment-add",
+        "\r\n  // // keep\r\n\t// αlpha \t\n  beta  \r\n\r\n \t\n\tlast",
+        EditorState::add_c_line_comments,
+    );
+}
+
+#[test]
+fn remove_line_comments_compares_buffer_reverse_selection_undo_and_redo() {
+    assert_line_comment_edit(
+        42036,
+        "line-comment-remove",
+        "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast",
+        EditorState::remove_c_line_comments,
+    );
+}
+
+fn assert_line_comment_edit(
+    command: u32,
+    stem: &str,
+    expected: &str,
+    edit: impl FnOnce(&mut EditorState, usize, usize) -> Option<(usize, usize)>,
+) {
     let input = "\r\n  // keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
-    let expected = "\r\n  // // keep\r\n\t// αlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();
     editor.active_document_mut().text = input.into();
     let start = input.find("keep").unwrap() + 1;
     let end = input.find("lpha").unwrap() + 1;
-    let (anchor, caret) = editor.add_c_line_comments(end, start).unwrap();
-    assert_eq!((anchor, caret), (end + 6, start + 3));
+    let (anchor, caret) = edit(&mut editor, end, start).unwrap();
+    assert_eq!(
+        (anchor, caret),
+        (
+            expected.find("lpha").unwrap() + 1,
+            expected.find("keep").unwrap() + 1
+        )
+    );
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
     if let Some(path) = &oracle {
         assert_eq!(
-            fs::read(path.join("line-comment-add-input.bin")).unwrap(),
+            fs::read(path.join(format!("{stem}-input.bin"))).unwrap(),
             input.as_bytes()
         );
         assert_eq!(
-            fs::read_to_string(path.join("line-comment-add-selection.txt")).unwrap(),
+            fs::read_to_string(path.join(format!("{stem}-selection.txt"))).unwrap(),
             format!("{anchor} {caret}\n")
         );
     }
@@ -36,13 +65,15 @@ fn add_line_comments_compares_double_comment_selection_undo_and_redo() {
         assert_eq!(editor.active_document().text, bytes);
         if let Some(path) = &oracle {
             assert_eq!(
-                fs::read(path.join(format!("line-comment-add-{stage}.bin"))).unwrap(),
+                fs::read(path.join(format!("{stem}-{stage}.bin"))).unwrap(),
                 bytes.as_bytes()
             );
         }
     }
     if oracle.is_some() {
-        println!("Notepad++ v8.8.8 42035: buffer, reverse selection, undo and redo bytes match");
+        println!(
+            "Notepad++ v8.8.8 {command}: buffer, reverse selection, undo and redo bytes match"
+        );
     }
 }
 

@@ -32,6 +32,13 @@ enum TabConversion {
     CompressLeading,
 }
 
+#[derive(Clone, Copy)]
+enum LineCommentEdit {
+    Toggle,
+    Add,
+    Remove,
+}
+
 #[derive(Clone, Debug)]
 pub struct Document {
     pub title: String,
@@ -913,18 +920,26 @@ impl EditorState {
         anchor: usize,
         caret: usize,
     ) -> Option<(usize, usize)> {
-        self.edit_c_line_comments(anchor, caret, false)
+        self.edit_c_line_comments(anchor, caret, LineCommentEdit::Toggle)
     }
 
     pub fn add_c_line_comments(&mut self, anchor: usize, caret: usize) -> Option<(usize, usize)> {
-        self.edit_c_line_comments(anchor, caret, true)
+        self.edit_c_line_comments(anchor, caret, LineCommentEdit::Add)
+    }
+
+    pub fn remove_c_line_comments(
+        &mut self,
+        anchor: usize,
+        caret: usize,
+    ) -> Option<(usize, usize)> {
+        self.edit_c_line_comments(anchor, caret, LineCommentEdit::Remove)
     }
 
     fn edit_c_line_comments(
         &mut self,
         anchor: usize,
         caret: usize,
-        force: bool,
+        mode: LineCommentEdit,
     ) -> Option<(usize, usize)> {
         let text = &self.active_document().text;
         let (lower, upper) = (anchor.min(caret), anchor.max(caret));
@@ -947,13 +962,18 @@ impl EditorState {
             } else {
                 let indent = body.len() - content.len();
                 output.push_str(&body[..indent]);
-                if let Some(rest) = content.strip_prefix("//").filter(|_| !force) {
+                if let Some(rest) = content
+                    .strip_prefix("//")
+                    .filter(|_| !matches!(mode, LineCommentEdit::Add))
+                {
                     let rest = rest.strip_prefix(' ').unwrap_or(rest);
                     changes.push((cursor + indent, content.len() - rest.len(), 0));
                     output.push_str(rest);
-                } else {
+                } else if !matches!(mode, LineCommentEdit::Remove) {
                     changes.push((cursor + indent, 0, 3));
                     output.push_str("// ");
+                    output.push_str(content);
+                } else {
                     output.push_str(content);
                 }
                 output.push_str(&line[body.len()..]);
