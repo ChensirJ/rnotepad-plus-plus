@@ -324,8 +324,8 @@ def main():
                     send(view, 2573, 13, 7)
                     send(view, 2573, 38, 32)
                     send(frame, 0x0111, 42099)
-                    skip_ranges = [(send(view, 2579, i), send(view, 2577, i))
-                                   for i in range(send(view, 2570))]
+                    skip_ranges = sorted((send(view, 2579, i), send(view, 2577, i))
+                                         for i in range(send(view, 2570)))
                     if skip_ranges != [(0, 6), (7, 13)]:
                         raise AssertionError(f"Notepad++ 42099 unexpected ranges: {skip_ranges!r}")
                     if contents() != fixture:
