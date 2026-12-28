@@ -83,10 +83,10 @@ read -r find_x find_y replace_x replace_y all_x all_y save_x save_y <<< "$coordi
 editor=$(read_locator RNP_GUI_EDITOR)
 read -r editor_x editor_y <<< "$editor"
 expect_event() {
-    local event=$1 attempt
+    local event=$1 first_line=${2:-1} attempt
     for ((attempt = 0; attempt < 30; attempt++)); do
         kill -0 "$gui_pid"
-        if grep -Fxq "$event" "$test_dir/gui.log"; then
+        if grep -Fxq "$event" < <(tail -n "+$first_line" "$test_dir/gui.log"); then
             return 0
         fi
         sleep 0.1
@@ -121,6 +121,7 @@ if [[ "$mode" == open-tabs ]]; then
     open=$(read_locator RNP_GUI_OPEN)
     read -r open_x open_y <<< "$open"
     for name in first second; do
+        first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
         click "$open_x" "$open_y"
         # rfd's Zenity fallback does not forward FileDialog::set_title().
         # Target the editor's actual chooser process, not a localized window title.
@@ -140,26 +141,40 @@ if [[ "$mode" == open-tabs ]]; then
             xdotool search --onlyvisible --name '.*' getwindowname %@ >&2 || true
             exit 124
         fi
-        printf 'Linux GUI (open-tabs): native chooser title: %s\n' "$(xdotool getwindowname "$dialog")"
+        printf 'Linux GUI (open-tabs): %s.txt chooser PID %s, window %s, title: %s\n' \
+            "$name" "$chooser" "$dialog" "$(xdotool getwindowname "$dialog")"
         timeout 5s xdotool windowfocus --sync "$dialog"
-        xdotool key --clearmodifiers ctrl+l
+        # GTK can prefill the location entry from the previous folder or selection.
+        # Wait after opening it, then replace any prefilled text before submitting.
+        xdotool key --clearmodifiers --delay 250 ctrl+l ctrl+a
         xdotool type --clearmodifiers --delay 15 "$test_dir/$name.txt"
+        sleep 0.25
         xdotool key --clearmodifiers Return
-        expect_event "RNP_GUI_ACTIVE $name.txt"
+        for ((attempt = 0; attempt < 50; attempt++)); do
+            kill -0 "$chooser" 2>/dev/null || break
+            sleep 0.1
+        done
+        if kill -0 "$chooser" 2>/dev/null; then
+            echo "Linux GUI (open-tabs): chooser did not accept the path for $name.txt" >&2
+            exit 124
+        fi
+        expect_event "RNP_GUI_ACTIVE $name.txt" "$first_line"
         timeout 5s xdotool windowfocus --sync "$window"
     done
     for name in first second; do
         tab=$(read_locator "RNP_GUI_TAB $name.txt")
         read -r tab_x tab_y <<< "$tab"
+        first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
         click "$tab_x" "$tab_y"
-        active=$(read_locator RNP_GUI_ACTIVE)
-        [[ "$active" == "$name.txt" ]]
+        expect_event "RNP_GUI_ACTIVE $name.txt" "$first_line"
         editor=$(read_locator RNP_GUI_EDITOR)
         read -r editor_x editor_y <<< "$editor"
         click "$editor_x" "$editor_y"
         xdotool key --clearmodifiers ctrl+a
         xdotool type --clearmodifiers --delay 20 "Edited $name tab"
+        first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
         click "$save_x" "$save_y"
+        expect_event RNP_GUI_SAVED "$first_line"
         printf 'Edited %s tab' "$name" > "$test_dir/$name.expected"
         cmp "$test_dir/$name.expected" "$test_dir/$name.txt"
         if [[ "$name" == first ]]; then
