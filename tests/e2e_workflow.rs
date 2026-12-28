@@ -3208,10 +3208,14 @@ fn remaining_edit_commands_match_notepadpp() {
         );
         assert_eq!(custom, "2026-12-28 21:05:07");
         let short_format = format_locale_datetime(parts, false);
-        assert!(short_format.contains("9:05 PM"), "{short_format:?}");
+        assert!(short_format.contains("9:05 PM") || short_format.contains("21:05"),
+            "{short_format:?}");
         assert!(short_format.contains("28") && short_format.contains("2026"), "{short_format:?}");
+        assert!(!short_format.contains(":07"), "unexpected seconds: {short_format:?}");
         let long_format = format_locale_datetime(parts, true);
-        assert!(long_format.contains("9:05 PM"), "{long_format:?}");
+        assert!(long_format.contains("9:05 PM") || long_format.contains("21:05"),
+            "{long_format:?}");
+        assert!(!long_format.contains(":07"), "unexpected seconds: {long_format:?}");
         assert!(long_format.contains("Monday") && long_format.contains("December"), "{long_format:?}");
         for (long, format, stem) in [
             (Some(false), None, "datetime-short"),

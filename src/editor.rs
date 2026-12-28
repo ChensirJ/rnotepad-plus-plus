@@ -507,7 +507,8 @@ pub fn format_locale_datetime(parts: DateTimeParts, long: bool) -> String {
             second: parts.second as u16,
             milliseconds: 0,
         };
-        let date_flag = if long { 0 } else { 0 };
+        // DATE_SHORTDATE = 1, DATE_LONGDATE = 2.
+        let date_flag = if long { 2 } else { 1 };
         let result = unsafe {
             let mut date = [0u16; 128];
             let mut time = [0u16; 128];
@@ -522,7 +523,7 @@ pub fn format_locale_datetime(parts: DateTimeParts, long: bool) -> String {
             );
             let time_ok = GetTimeFormatEx(
                 std::ptr::null(),
-                8, // TIME_NOSECONDS
+                2, // TIME_NOSECONDS
                 &system,
                 std::ptr::null(),
                 time.as_mut_ptr(),

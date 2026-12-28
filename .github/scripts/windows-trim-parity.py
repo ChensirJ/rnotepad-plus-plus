@@ -1469,7 +1469,7 @@ def main():
                         # bare c_char_p temporary is freed before SendMessage runs.
                         buffer = c.create_string_buffer(data)
                         send(view, 2181, 0, c.addressof(buffer))  # SCI_SETTEXT
-                        send(view, 2171)  # SCI_EMPTYUNDOBUFFER
+                        send(view, 2175)  # SCI_EMPTYUNDOBUFFER
                         if contents() != data:
                             raise AssertionError(f"SCI_SETTEXT reset mismatch: {contents()!r}")
 

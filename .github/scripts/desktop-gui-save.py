@@ -173,10 +173,15 @@ def windows_input(process, log, mode):
         if user.GetForegroundWindow() != window:
             raise RuntimeError("Editor lost foreground focus")
         client = wintypes.RECT()
-        if not user.GetClientRect(window, ctypes.byref(client)):
-            raise ctypes.WinError(ctypes.get_last_error())
-        if not (0 <= x < client.right and 0 <= y < client.bottom):
-            raise RuntimeError(f"Click {x},{y} is outside the {client.right}x{client.bottom} editor client area")
+        check_deadline = time.monotonic() + 5
+        while True:
+            if not user.GetClientRect(window, ctypes.byref(client)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            if 0 <= x < client.right and 0 <= y < client.bottom:
+                break
+            if time.monotonic() >= check_deadline:
+                raise RuntimeError(f"Click {x},{y} is outside the {client.right}x{client.bottom} editor client area")
+            time.sleep(0.1)
         point = wintypes.POINT(x, y)
         if not user.ClientToScreen(window, ctypes.byref(point)) or not user.SetCursorPos(point.x, point.y):
             raise ctypes.WinError(ctypes.get_last_error())
