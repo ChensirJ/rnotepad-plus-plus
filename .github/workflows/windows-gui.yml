@@ -19,9 +19,23 @@ jobs:
           targets: x86_64-pc-windows-msvc
       - name: Build release GUI
         run: cargo build --locked --release --features gui --target x86_64-pc-windows-msvc
+      - name: Install Mesa software OpenGL
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'mesa3d.7z'
+          $mesa = Join-Path $env:RUNNER_TEMP 'rnp-mesa'
+          curl.exe --fail --location --retry 2 --output $archive https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
+          7z x $archive "-o$mesa" -y
+          $dll = Get-ChildItem $mesa -Recurse -Filter opengl32.dll | Where-Object { $_.Directory.Name -eq 'x64' } | Select-Object -First 1
+          $testDir = Join-Path $env:RUNNER_TEMP 'rnp-gui-mesa'
+          New-Item -ItemType Directory -Force $testDir | Out-Null
+          Copy-Item (Join-Path $dll.Directory.FullName '*.dll') $testDir
+          Copy-Item 'target/x86_64-pc-windows-msvc/release/rnotepad-plus-plus.exe' $testDir
+          "RNP_GUI_BINARY=$testDir/rnotepad-plus-plus.exe" >> $env:GITHUB_ENV
+          'GALLIUM_DRIVER=llvmpipe' >> $env:GITHUB_ENV
       - name: Native paste, undo and redo
         shell: bash
-        run: python3 .github/scripts/desktop-gui-save.py target/x86_64-pc-windows-msvc/release/rnotepad-plus-plus.exe undo-redo
+        run: python3 .github/scripts/desktop-gui-save.py "$RNP_GUI_BINARY" undo-redo
       - name: Native Print to PDF
         shell: bash
-        run: python3 .github/scripts/desktop-gui-save.py target/x86_64-pc-windows-msvc/release/rnotepad-plus-plus.exe print-pdf
+        run: python3 .github/scripts/desktop-gui-save.py "$RNP_GUI_BINARY" print-pdf
