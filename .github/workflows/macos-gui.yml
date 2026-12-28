@@ -35,3 +35,9 @@ jobs:
         run: python3 .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus open-tabs
       - name: Native paste, undo and redo
         run: python3 .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus undo-redo
+      - name: Native Print to PDF
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rnp-pdf-venv"
+          python="$RUNNER_TEMP/rnp-pdf-venv/bin/python"
+          "$python" -m pip install pypdf==6.1.1
+          "$python" .github/scripts/desktop-gui-save.py target/aarch64-apple-darwin/release/rnotepad-plus-plus print-pdf
