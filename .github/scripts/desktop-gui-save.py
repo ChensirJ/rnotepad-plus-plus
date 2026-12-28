@@ -301,6 +301,10 @@ def windows_input(process, log, mode):
         user.IsWindowVisible.argtypes = [wintypes.HWND]
         callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
         user.EnumChildWindows.argtypes = [wintypes.HWND, callback_type, wintypes.LPARAM]
+        user.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+                                            wintypes.LPARAM, wintypes.UINT, wintypes.UINT,
+                                            ctypes.POINTER(wintypes.WPARAM)]
+        user.SendMessageTimeoutW.restype = wintypes.LPARAM
         pointer_word = wintypes.WPARAM
 
         class KeyboardInput(ctypes.Structure):
@@ -340,10 +344,29 @@ def windows_input(process, log, mode):
                 if foreground and predicate(foreground):
                     return foreground
                 time.sleep(0.1)
+            raise RuntimeError(f"Did not observe foreground {description}; got {describe_foreground()}")
+
+        def describe_foreground():
             foreground = user.GetForegroundWindow()
             caption = ctypes.create_unicode_buffer(256)
             user.GetWindowTextW(foreground, caption, len(caption))
-            raise RuntimeError(f"Did not observe foreground {description}; got {foreground}: {caption.value!r}")
+            labels = []
+
+            @callback_type
+            def read_label(child, _):
+                kind = ctypes.create_unicode_buffer(64)
+                user.GetClassNameW(child, kind, len(kind))
+                if kind.value == "Static" and user.IsWindowVisible(child):
+                    text = ctypes.create_unicode_buffer(1024)
+                    size = wintypes.WPARAM()
+                    if user.SendMessageTimeoutW(child, 0x000D, len(text), ctypes.addressof(text),
+                                                2, 200, ctypes.byref(size)) and text.value:  # WM_GETTEXT
+                        labels.append(text.value)
+                return len(labels) < 8
+
+            if foreground:
+                user.EnumChildWindows(foreground, read_label, 0)
+            return f"{foreground}: {caption.value!r}; labels={labels!r}"
 
         def is_file_dialog(foreground):
             dialog_pid = wintypes.DWORD()
@@ -364,10 +387,8 @@ def windows_input(process, log, mode):
             # actual screen hit still has to be the chooser's Open button.
             hit = user.WindowFromPoint(point)
             if hit != control and not user.IsChild(control, hit):
-                foreground = user.GetForegroundWindow()
-                caption = ctypes.create_unicode_buffer(256)
-                user.GetWindowTextW(foreground, caption, len(caption))
-                raise RuntimeError(f"Native {description} is covered; foreground={foreground}: {caption.value!r}")
+                raise RuntimeError(f"Native {description} failed hit testing at {point.x},{point.y}: "
+                                   f"expected {control}, got {hit}; foreground={describe_foreground()}")
             if not user.SetCursorPos(point.x, point.y):
                 raise ctypes.WinError(ctypes.get_last_error())
             user.mouse_event(2, 0, 0, 0, 0)
@@ -396,10 +417,7 @@ def windows_input(process, log, mode):
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline:
                 if user.GetForegroundWindow() != dialog:
-                    foreground = user.GetForegroundWindow()
-                    caption = ctypes.create_unicode_buffer(256)
-                    user.GetWindowTextW(foreground, caption, len(caption))
-                    raise RuntimeError(f"Native chooser lost focus before File name was ready: {caption.value!r}")
+                    raise RuntimeError(f"Native chooser lost focus before File name was ready: {describe_foreground()}")
                 candidates.clear()
                 controls.clear()
                 user.EnumChildWindows(dialog, inspect, 0)
@@ -460,6 +478,8 @@ def windows_input(process, log, mode):
                 actual = (log.parent / peer).read_bytes()
                 if actual != content:
                     raise AssertionError(f"After saving {name}: {peer} expected {content!r}, got {actual!r}")
+                result = "target matches" if peer == name else "other file unchanged"
+                print(f"win32 GUI (open-tabs): Save {name}: {peer} {result}; bytes={actual.hex()}", flush=True)
             print(f"win32 GUI (open-tabs): {name} active, saved bytes match, other file unchanged")
         return
     if mode != "save":
@@ -509,11 +529,13 @@ def main():
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
     with tempfile.TemporaryDirectory(prefix="rnp-gui-") as directory:
-        root = Path(directory)
+        root = Path(directory).resolve(strict=True)
         document = root / "document.txt"
         document.write_bytes(original)
         log = root / "gui.log"
-        env = {**os.environ, "HOME": directory, "USERPROFILE": directory,
+        # The application checks HOME first; leave USERPROFILE intact so the
+        # Windows shell can resolve its real Desktop and other known folders.
+        env = {**os.environ, "HOME": str(root),
                "RNP_GUI_TEST_LOCATORS": "1"}
         launch = [str(binary), "--gui"]
         if mode != "open-tabs":
