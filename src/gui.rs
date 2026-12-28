@@ -782,6 +782,11 @@ impl eframe::App for RNotepadApp {
                             }
                         }
                     }
+                    if ui.button("Copy All File Names").clicked() {
+                        ctx.copy_text(self.state.all_file_names_for_clipboard());
+                        self.status = "Copied all file names".into();
+                        ui.close_menu();
+                    }
                 });
                 let print = ui.button("Print");
                 if report_gui_test {

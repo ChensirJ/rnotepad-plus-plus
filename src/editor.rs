@@ -363,6 +363,15 @@ impl EditorState {
     pub fn active_document_mut(&mut self) -> &mut Document {
         &mut self.documents[self.active]
     }
+    /// Format visible document names in tab order for the Unicode clipboard.
+    pub fn all_file_names_for_clipboard(&self) -> String {
+        let mut names = String::new();
+        for document in &self.documents {
+            names.push_str(&document.title);
+            names.push_str("\r\n");
+        }
+        names
+    }
     pub fn new_document(&mut self) {
         self.save_undo();
         self.documents.push(Document::new(format!(

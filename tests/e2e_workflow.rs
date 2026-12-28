@@ -3,6 +3,45 @@ use rnotepad_plus_plus::r#macro::EditorMacro;
 use std::fs;
 
 #[test]
+fn copy_all_names_matches_tab_order_and_clipboard() {
+    let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let mut editor = EditorState::new();
+    assert_eq!(editor.all_file_names_for_clipboard(), "Untitled\r\n");
+    editor.new_document();
+    editor.active_document_mut().title = "前 α.txt".into();
+    editor.new_document();
+    editor.active_document_mut().title = "mixed-eol.txt".into();
+    editor.active_document_mut().text = input.into();
+    editor.close_document(0);
+    let anchor = input.find("lpha").unwrap() + 3;
+    let caret = input.find("keep").unwrap() + 1;
+    let selection = CursorSet {
+        positions: vec![(anchor, caret)],
+    };
+    let clipboard = editor.all_file_names_for_clipboard();
+    assert_eq!(clipboard, "前 α.txt\r\nmixed-eol.txt\r\n");
+    assert_eq!(editor.active_document().text, input);
+    assert!(!editor.active_document().dirty);
+    if let Some(root) = std::env::var_os("RNP_COPY_ALL_NAMES_ORACLE").map(std::path::PathBuf::from)
+    {
+        assert_eq!(
+            fs::read(root.join("copy-all-names-clipboard.bin")).unwrap(),
+            clipboard.as_bytes()
+        );
+        assert_eq!(
+            fs::read(root.join("copy-all-names-buffer.bin")).unwrap(),
+            editor.active_document().text.as_bytes()
+        );
+        let (anchor, caret) = selection.positions[0];
+        assert_eq!(
+            fs::read_to_string(root.join("copy-all-names-selection.txt")).unwrap(),
+            format!("{anchor} {caret}\n")
+        );
+        println!("Notepad++ v8.8.8 42087: Unicode tab-order clipboard, buffer and reverse selection match");
+    }
+}
+
+#[test]
 fn copy_file_name_compares_clipboard_and_preserved_buffer_selection() {
     assert_copy_document_path(42030, "copy-file-name");
 }
