@@ -112,7 +112,69 @@ func paste(_ text: String) {
     key(9, flags: .maskCommand) // Cmd+V
 }
 
-if mode == "open-tabs" {
+if mode == "print-pdf" {
+    guard AXIsProcessTrusted() else { fail("macOS print dialog automation requires Accessibility access") }
+    let application = AXUIElementCreateApplication(pid)
+    func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var result: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success ? result : nil
+    }
+    func find(_ element: AXUIElement, depth: Int, matches: (AXUIElement) -> Bool) -> AXUIElement? {
+        if matches(element) { return element }
+        guard depth > 0 else { return nil }
+        for child in attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+            if let result = find(child, depth: depth - 1, matches: matches) { return result }
+        }
+        return nil
+    }
+    func waitForControl(_ description: String, matches: (AXUIElement) -> Bool) -> AXUIElement {
+        for _ in 0..<100 {
+            if let result = find(application, depth: 12, matches: matches) { return result }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        fail("Native print control not found: \(description)")
+    }
+    func named(_ element: AXUIElement, _ title: String) -> Bool {
+        [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].contains {
+            attribute(element, $0) as? String == title
+        }
+    }
+    func activate(_ element: AXUIElement, _ title: String) {
+        guard AXUIElementPerformAction(element, kAXPressAction as CFString) == .success else {
+            fail("Could not activate native control \(title)")
+        }
+    }
+
+    let offset = logSize()
+    clickLocator("RNP_GUI_PRINT")
+    guard observed("RNP_GUI_PRINT_CLICKED", after: offset) else { fail("Print click not observed") }
+    let pdf = waitForControl("PDF") { named($0, "PDF") }
+    print("darwin GUI (print-pdf): native print panel appeared")
+    activate(pdf, "PDF")
+    // The PDF control on current AppKit can run its default Save as PDF action
+    // directly or expose that action as a menu item, depending on system version.
+    let next = waitForControl("Save as PDF or Save As") { element in
+        named(element, "Save as PDF") ||
+            (attribute(element, kAXRoleAttribute) as? String == kAXTextFieldRole && named(element, "Save As:"))
+    }
+    if named(next, "Save as PDF") { activate(next, "Save as PDF") }
+    key(5, flags: [.maskCommand, .maskShift])
+    Thread.sleep(forTimeInterval: 0.3)
+    paste(log.deletingLastPathComponent().path)
+    key(36)
+    Thread.sleep(forTimeInterval: 0.6)
+    let filename = waitForControl("Save As:") { element in
+        attribute(element, kAXRoleAttribute) as? String == kAXTextFieldRole && named(element, "Save As:")
+    }
+    guard AXUIElementSetAttributeValue(filename, kAXValueAttribute as CFString, "printed.pdf" as CFString) == .success else {
+        fail("Could not set the PDF filename")
+    }
+    let save = waitForControl("Save") { element in
+        attribute(element, kAXRoleAttribute) as? String == kAXButtonRole && named(element, "Save")
+    }
+    activate(save, "Save")
+    print("darwin GUI (print-pdf): confirmed native PDF output")
+} else if mode == "open-tabs" {
     guard points.count == 8 else { fail("Expected Save coordinates for open-tabs") }
     let directory = log.deletingLastPathComponent()
     let names = ["first.txt", "second.txt"]

@@ -3,7 +3,10 @@ use crate::editor::{CursorSet, EditorState};
 use crate::highlighter;
 use crate::language::Language;
 use crate::plugin::PluginRegistry;
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 use crate::print::print_file;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+use crate::print::print_text_dialog;
 use crate::r#macro::EditorMacro;
 use crate::session::Session;
 use eframe::egui;
@@ -656,7 +659,26 @@ impl eframe::App for RNotepadApp {
                         }
                     }
                 }
-                if ui.button("Print").clicked() {
+                let print = ui.button("Print");
+                if report_gui_test {
+                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                        let point = (print.rect.center() + offset) * scale;
+                        eprintln!("RNP_GUI_PRINT {:.0} {:.0}", point.x, point.y);
+                    }
+                }
+                if print.clicked() {
+                    #[cfg(any(target_os = "windows", target_os = "macos"))]
+                    {
+                        if report_gui_test {
+                            eprintln!("RNP_GUI_PRINT_CLICKED");
+                        }
+                        self.status = match print_text_dialog(&self.state.active_document().text) {
+                            Ok(true) => "Printed document".into(),
+                            Ok(false) => "Print cancelled".into(),
+                            Err(error) => format!("Print error: {error}"),
+                        };
+                    }
+                    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
                     if let Some(path) = rfd::FileDialog::new()
                         .set_file_name("document-print.html")
                         .save_file()

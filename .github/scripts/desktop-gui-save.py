@@ -38,6 +38,30 @@ def expect_action(process, log, marker, description, *, offset=0):
     print(f"{sys.platform} GUI: observed {description}")
 
 
+def verify_print_pdf(path):
+    from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+
+    deadline = time.monotonic() + 15
+    last_error = "PDF not yet written"
+    while time.monotonic() < deadline:
+        if path.is_file():
+            try:
+                reader = PdfReader(path)
+                pages = list(reader.pages)
+                text = " ".join(page.extract_text() or "" for page in pages)
+                break
+            except (OSError, ValueError, RuntimeError, EOFError, PdfReadError) as error:
+                last_error = str(error)
+        time.sleep(0.2)
+    else:
+        raise AssertionError(f"Could not read system print PDF: {last_error}")
+    expected = "RNP native print first line RNP native print second line"
+    if len(pages) != 1 or " ".join(text.split()) != expected:
+        raise AssertionError(f"Expected 1 page with {expected!r}, got {len(pages)} page(s): {text!r}")
+    print(f"{sys.platform} GUI (print-pdf): 1 PDF page; extracted text matches", flush=True)
+
+
 def windows_input(process, log, mode):
     from ctypes import wintypes
 
@@ -51,6 +75,7 @@ def windows_input(process, log, mode):
     user.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
     user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 
     # AppActivate retries until the window exists; verify who owns foreground focus.
     with subprocess.Popen([
@@ -130,6 +155,32 @@ def windows_input(process, log, mode):
 
     coordinates = control_coordinates(process, log)
     find, replace, replace_all, save = (coordinates[i:i + 2] for i in range(0, 8, 2))
+    if mode == "print-pdf":
+        def wait_dialog(title):
+            deadline = time.monotonic() + 20
+            last = ""
+            while time.monotonic() < deadline and process.poll() is None:
+                foreground = user.GetForegroundWindow()
+                caption = ctypes.create_unicode_buffer(256)
+                user.GetWindowTextW(foreground, caption, len(caption))
+                last = caption.value
+                if foreground != window and last == title:
+                    print(f"win32 GUI (print-pdf): native dialog {title!r}", flush=True)
+                    return
+                time.sleep(0.1)
+            raise RuntimeError(f"Native dialog {title!r} did not appear; foreground title: {last!r}")
+
+        set_clipboard(str(log.parent / "printed.pdf"))
+        click(*locator(b"RNP_GUI_PRINT"))
+        expect_action(process, log, b"RNP_GUI_PRINT_CLICKED", "Print click")
+        wait_dialog("Print")
+        press(0x0D)
+        wait_dialog("Save Print Output As")
+        press(ord("N"), 0x12)
+        press(ord("A"), 0x11)
+        press(ord("V"), 0x11)
+        press(0x0D)
+        return
     if mode == "undo-redo":
         history = wait_for_gui_log(process, log, rb"^RNP_GUI_HISTORY ((?:\d+ ){3}\d+)\r?$",
                                    "Undo and Redo coordinates")
@@ -248,7 +299,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo", "print-pdf"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -257,6 +308,8 @@ def main():
     original, expected = b"Original text\n", b"abc"
     if mode == "undo-redo":
         original = HISTORY_ORIGINAL
+    elif mode == "print-pdf":
+        original = b"RNP native print first line\nRNP native print second line\n"
     elif mode in ("replace-save", "miss-replace", "miss-save"):
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
@@ -292,6 +345,9 @@ def main():
                         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")
                 else:
                     raise RuntimeError(f"Unsupported desktop: {sys.platform}")
+                if mode == "print-pdf":
+                    verify_print_pdf(root / "printed.pdf")
+                    return 0
                 actual = document.read_bytes()
                 deadline = time.monotonic() + 5
                 while time.monotonic() < deadline:

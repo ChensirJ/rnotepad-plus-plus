@@ -30,7 +30,12 @@ optional = true
 
 [features]
 default = []
-gui = ["eframe", "rfd"]
+gui = ["eframe", "rfd", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSFont", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSText", "NSTextView", "NSView", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSGeometry", "NSString"] }
 
 [profile.release]
 codegen-units = 1

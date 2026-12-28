@@ -2,6 +2,61 @@ use std::io;
 use std::path::Path;
 use std::process::Command;
 
+/// Present the system print dialog for the current editor text.
+#[cfg(all(feature = "gui", target_os = "macos"))]
+pub fn print_text_dialog(text: &str) -> io::Result<bool> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSFont, NSPrintOperation, NSTextView};
+    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+
+    let main = MainThreadMarker::new()
+        .ok_or_else(|| io::Error::other("Printing requires the main thread"))?;
+    let view = NSTextView::initWithFrame(
+        main.alloc(),
+        NSRect::new(NSPoint::ZERO, NSSize::new(500.0, 1.0)),
+    );
+    view.setVerticallyResizable(true);
+    view.setMaxSize(NSSize::new(500.0, f64::MAX));
+    view.setFont(Some(
+        &NSFont::userFixedPitchFontOfSize(11.0).unwrap_or_else(|| NSFont::systemFontOfSize(11.0)),
+    ));
+    view.setString(&NSString::from_str(text));
+    view.sizeToFit();
+    let operation = NSPrintOperation::printOperationWithView(&view);
+    operation.setShowsPrintPanel(true);
+    Ok(operation.runOperation())
+}
+
+#[cfg(all(feature = "gui", target_os = "windows"))]
+pub fn print_text_dialog(text: &str) -> io::Result<bool> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-STA",
+            "-Command",
+            include_str!("windows-print.ps1"),
+        ])
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let input = child
+        .stdin
+        .take()
+        .expect("piped stdin")
+        .write_all(text.as_bytes());
+    let status = child.wait()?;
+    input?;
+    match status.code() {
+        Some(0) => Ok(true),
+        Some(2) => Ok(false),
+        _ => Err(io::Error::other(format!(
+            "Print dialog exited with {status}"
+        ))),
+    }
+}
+
 /// Send an exported document to the platform's default printer.
 pub fn print_file(path: impl AsRef<Path>) -> io::Result<()> {
     #[cfg(target_os = "windows")]

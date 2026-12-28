@@ -241,6 +241,23 @@ jobs:
         run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" open-tabs
         env:
           TARGET: ${{ matrix.target }}
+      - name: Windows and macOS native Print to PDF
+        if: ${{ !cancelled() && steps.release_gui.outcome == 'success' && (runner.os == 'macOS' || steps.windows_gui_opengl.outcome == 'success') }}
+        shell: bash
+        run: |
+          binary="target/${TARGET}/release/rnotepad-plus-plus"
+          python3 -m venv "$RUNNER_TEMP/rnp-pdf-venv"
+          python="$RUNNER_TEMP/rnp-pdf-venv/bin/python"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            binary="$RNP_WINDOWS_GUI_TEST_BINARY"
+            python="$RUNNER_TEMP/rnp-pdf-venv/Scripts/python.exe"
+            powershell.exe -NoProfile -NonInteractive -Command \
+              '$ErrorActionPreference = "Stop"; Get-Printer -Name "Microsoft Print to PDF" | Out-Null; (New-Object -ComObject WScript.Network).SetDefaultPrinter("Microsoft Print to PDF")'
+          fi
+          "$python" -m pip install pypdf==6.1.1
+          "$python" .github/scripts/desktop-gui-save.py "$binary" print-pdf
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Performance smoke benchmark
         shell: bash
         run: |
