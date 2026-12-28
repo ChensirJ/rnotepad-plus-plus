@@ -157,6 +157,14 @@ def main():
                         (root / "lowercase-undone.bin").write_bytes(lowered_undo)
                         if lowered_undo != edited:
                             raise AssertionError("Notepad++ lowercase single undo did not restore uppercase fixture")
+                        send(view, 2160, anchor, fixture.index(b"keep"))
+                        send(frame, 0x0111, 42071)  # IDM_EDIT_INVERTCASE
+                        (root / "invert-edited.bin").write_bytes(contents())
+                        send(view, 2176)
+                        inverted_undo = contents()
+                        (root / "invert-undone.bin").write_bytes(inverted_undo)
+                        if inverted_undo != edited:
+                            raise AssertionError("Notepad++ invert case single undo did not restore mixed-case fixture")
                     send(view, 2176)  # SCI_UNDO, exactly once
                     undone = contents()
                     (root / f"{name}-undone.bin").write_bytes(undone)

@@ -59,6 +59,28 @@ fn trim_leading_space_expands_cross_line_selection_and_undoes_in_one_step() {
         );
         println!("Notepad++ v8.8.8 Lowercase: edit and single undo bytes match");
     }
+    let mut invert = CursorSet {
+        positions: vec![(input.find("beta").unwrap() + 4, input.find("keep").unwrap())],
+    };
+    assert_eq!(editor.toggle_case_selections(&mut invert), 1);
+    let inverted = editor.active_document().text.as_bytes();
+    assert_eq!(
+        inverted,
+        "\r\n  KEEP\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast".as_bytes()
+    );
+    if let Some(path) = &oracle {
+        assert_eq!(fs::read(path.join("invert-edited.bin")).unwrap(), inverted);
+    }
+    editor.undo();
+    let inverted_undo = editor.active_document().text.as_bytes();
+    assert_eq!(inverted_undo, uppercase_fixture.as_bytes());
+    if let Some(path) = &oracle {
+        assert_eq!(
+            fs::read(path.join("invert-undone.bin")).unwrap(),
+            inverted_undo
+        );
+        println!("Notepad++ v8.8.8 Invert Case: edit and single undo bytes match");
+    }
     editor.undo();
     let undone = editor.active_document().text.as_bytes();
     assert_eq!(undone, input.as_bytes());
