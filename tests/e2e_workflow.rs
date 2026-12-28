@@ -233,6 +233,63 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
 }
 
 #[test]
+fn random_case_preserves_non_letters_and_reproduces_with_seed() {
+    let input = "αlpha 123 beta!";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    assert!(editor.random_case_selection(0, input.len(), 7));
+    let edited = editor.active_document().text.clone();
+    assert_eq!(edited.len(), input.len());
+    for (before, after) in input.chars().zip(edited.chars()) {
+        if before.is_alphabetic() {
+            assert_eq!(
+                before.to_lowercase().to_string(),
+                after.to_lowercase().to_string()
+            );
+        } else {
+            assert_eq!(before, after);
+        }
+    }
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    assert!(editor.random_case_selection(0, input.len(), 7));
+    assert_eq!(editor.active_document().text, edited);
+    assert!(!editor.random_case_selection(0, 0, 7));
+}
+
+#[test]
+fn random_line_sort_is_seeded_reversible_by_undo_and_skips_single_line() {
+    let input = "one\r\ntwo\r\nthree\r\nfour\r\nfive";
+    let cursors = CursorSet::primary(0);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = input.into();
+    let first_order = {
+        let count = editor.sort_lines_randomly(&cursors, 42, false);
+        assert_eq!(count, 5);
+        let edited = editor.active_document().text.clone();
+        let mut a: Vec<&str> = edited.split("\r\n").collect();
+        let mut b: Vec<&str> = input.split("\r\n").collect();
+        a.sort_unstable();
+        b.sort_unstable();
+        assert_eq!(a, b);
+        assert_ne!(edited, input);
+        edited
+    };
+    editor.undo();
+    assert_eq!(editor.active_document().text, input);
+    // The same seed reproduces the same order.
+    assert_eq!(editor.sort_lines_randomly(&cursors, 42, false), 5);
+    assert_eq!(editor.active_document().text, first_order);
+    editor.undo();
+    // A selection confined to one line is left untouched.
+    let single = CursorSet {
+        positions: vec![(1, 3)],
+    };
+    assert_eq!(editor.sort_lines_randomly(&single, 42, false), 0);
+    assert_eq!(editor.active_document().text, input);
+}
+
+#[test]
 fn begin_end_select_column_mode_matches_rectangular_ranges() {
     let input = "alpha one\r\nbeta two\r\ngamma three\r\n";
     let mut editor = EditorState::new();

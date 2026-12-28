@@ -2249,6 +2249,134 @@ impl EditorState {
     /// except a trailing empty line; a selection ending at a line start stops
     /// before that line; a final unterminated line gets the document EOL
     /// appended while sorting, then the trailing EOL is removed.
+    /// Apply Notepad++ RANDOMCASE (42072) to the selection: alphabetic
+    /// characters are randomly upper- or lower-cased while other characters
+    /// stay unchanged. A seed keeps the result reproducible for tests.
+    pub fn random_case_selection(&mut self, anchor: usize, caret: usize, seed: u64) -> bool {
+        let (start, end) = (anchor.min(caret), anchor.max(caret));
+        let Some(selection) = self.active_document().text.get(start..end) else {
+            return false;
+        };
+        let mut state = seed ^ 0xa076_1d64_78bd_642f;
+        let mut next = || {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            state.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        };
+        let converted: String = selection
+            .chars()
+            .map(|character| {
+                if character.is_alphabetic() {
+                    if next() & 1 == 0 {
+                        character.to_uppercase().collect::<String>()
+                    } else {
+                        character.to_lowercase().collect::<String>()
+                    }
+                } else {
+                    character.to_string()
+                }
+            })
+            .collect();
+        if converted == selection {
+            return false;
+        }
+        self.save_undo();
+        self.active_document_mut()
+            .text
+            .replace_range(start..end, &converted);
+        self.active_document_mut().dirty = true;
+        true
+    }
+
+    /// Shuffle selected lines deterministically from a caller-provided seed
+    /// (command 42078 `SORTLINES_RANDOMLY`). Like Notepad++ this sorts complete
+    /// lines covered by a stream selection, or the whole document when the
+    /// caret has no selection; a single selected line is left untouched.
+    pub fn sort_lines_randomly(
+        &mut self,
+        cursors: &CursorSet,
+        seed: u64,
+        descending_order: bool,
+    ) -> usize {
+        let snapshot = self.active_document().text.clone();
+        let text = &snapshot;
+        let Some((first, last)) = cursors
+            .positions
+            .iter()
+            .map(|(a, p)| ((*a).min(*p), (*a).max(*p)))
+            .fold(None::<(usize, usize)>, |range, (start, end)| {
+                Some(match range {
+                    Some((first, last)) => (first.min(start), last.max(end)),
+                    None => (start, end),
+                })
+            })
+        else {
+            return 0;
+        };
+        let has_selection = first != last;
+        let line_starts: Vec<usize> = std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(index, _)| index + 1))
+            .collect();
+        let line_of = |position: usize| text[..position.min(text.len())].matches('\n').count();
+        let (top_line, bottom_line, start, end) = if has_selection {
+            let start_line = line_of(first.min(text.len()));
+            let start = line_starts[start_line];
+            let mut last_line = line_of(last.min(text.len()));
+            if line_starts[last_line] == last.min(text.len()) && last_line > start_line {
+                last_line -= 1;
+            }
+            if last_line == start_line {
+                return 0;
+            }
+            let end = line_starts
+                .get(last_line + 1)
+                .copied()
+                .unwrap_or(text.len())
+                .min(text.len());
+            (start_line, last_line, start, end)
+        } else {
+            let mut bottom = line_starts.len() - 1;
+            if line_starts[bottom] == text.len() && bottom > 0 {
+                bottom -= 1;
+            }
+            let _ = descending_order;
+            (0, bottom, 0, text.len())
+        };
+        if bottom_line <= top_line {
+            return 0;
+        }
+        let mut lines: Vec<String> = text[start..end]
+            .split_inclusive('\n')
+            .map(str::to_owned)
+            .collect();
+        if lines.len() < 2 {
+            return 0;
+        }
+        let count = lines.len();
+        // xorshift64* Fisher-Yates gives a reproducible permutation for a seed.
+        let mut state = seed ^ 0x9e37_79b9_7f4a_7c15;
+        let mut next = || {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            state.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        };
+        for index in (1..count).rev() {
+            let swap = (next() as usize) % (index + 1);
+            lines.swap(index, swap);
+        }
+        let sorted = lines.concat();
+        if sorted == text[start..end] {
+            return count;
+        }
+        self.save_undo();
+        let doc = self.active_document_mut();
+        doc.text.replace_range(start..end, &sorted);
+        doc.dirty = true;
+        count
+    }
+
     pub fn sort_lines_locale(&mut self, cursors: &CursorSet, descending: bool) -> usize {
         let snapshot = self.active_document().text.clone();
         let text = &snapshot;

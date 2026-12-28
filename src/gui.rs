@@ -918,6 +918,7 @@ impl eframe::App for RNotepadApp {
                             let stream_uncomment =
                                 ui.button("Remove Stream Comment (/* */)").clicked();
                             let proper_case = ui.button("Proper Case (Force)").clicked();
+                            let random_case = ui.button("Random Case").clicked();
                             let proper_case_blend = ui.button("Proper Case (Blend)").clicked();
                             let sentence_case_force = ui.button("Sentence Case (Force)").clicked();
                             let sentence_case_blend = ui.button("Sentence Case (Blend)").clicked();
@@ -935,6 +936,7 @@ impl eframe::App for RNotepadApp {
                             let reverse = ui.button("Reverse Line Order").clicked();
                             let sort_ignore_case =
                                 ui.button("Sort Ascending (Ignore Case)").clicked();
+                            let sort_randomly = ui.button("Sort Lines Randomly").clicked();
                             let sort_locale = ui.button("Sort Locale Ascending").clicked();
                             let sort_locale_descending =
                                 ui.button("Sort Locale Descending").clicked();
@@ -970,6 +972,7 @@ impl eframe::App for RNotepadApp {
                                 || stream_uncomment
                                 || proper_case
                                 || proper_case_blend
+                                || random_case
                                 || sentence_case_force
                                 || sentence_case_blend
                                 || remove_empty
@@ -991,6 +994,7 @@ impl eframe::App for RNotepadApp {
                                 || sort_descending_ignore_case
                                 || sort_locale
                                 || sort_locale_descending
+                                || sort_randomly
                                 || split
                                 || transpose_line
                                 || blank_above
@@ -1111,6 +1115,14 @@ impl eframe::App for RNotepadApp {
                                         },
                                         sort_locale_descending,
                                     )
+                                } else if sort_randomly {
+                                    self.state.sort_lines_randomly(
+                                        &CursorSet {
+                                            positions: vec![(anchor, caret)],
+                                        },
+                                        0x5eed_1234,
+                                        false,
+                                    )
                                 } else if begin_end_select
                                     || remove_line_comment
                                     || add_line_comment
@@ -1146,6 +1158,10 @@ impl eframe::App for RNotepadApp {
                                         self.state.remove_c_stream_comment(anchor, caret)
                                     } else if stream_comment {
                                         self.state.insert_c_stream_comment(anchor, caret)
+                                    } else if random_case {
+                                        self.state
+                                            .random_case_selection(anchor, caret, 0x5eed_1234)
+                                            .then_some((anchor, caret))
                                     } else if sentence_case_blend {
                                         self.state.sentence_case_blend(anchor, caret)
                                     } else if sentence_case_force {
@@ -1223,6 +1239,8 @@ impl eframe::App for RNotepadApp {
                                     format!("Sorted {count} line(s) ignoring case")
                                 } else if sort_locale || sort_locale_descending {
                                     format!("Sorted {count} line(s) by locale")
+                                } else if sort_randomly {
+                                    format!("Randomly reordered {count} line(s)")
                                 } else if spaces_to_tabs || leading_spaces_to_tabs {
                                     "Converted spaces to tabs".into()
                                 } else if tabs_to_spaces {
@@ -1248,6 +1266,8 @@ impl eframe::App for RNotepadApp {
                                     "Converted selection to sentence case".into()
                                 } else if proper_case || proper_case_blend {
                                     "Converted selection to proper case".into()
+                                } else if random_case {
+                                    "Converted selection to random case".into()
                                 } else if trim_all {
                                     "Trimmed line edges and joined lines".into()
                                 } else if eol_to_spaces {
