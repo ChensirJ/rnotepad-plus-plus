@@ -20,11 +20,15 @@ $document.add_PrintPage({
     param($sender, $page)
     try {
         Write-PrintLog "PrintPage page=$($page.PageSettings.PrintableArea.Width)x$($page.PageSettings.PrintableArea.Height) remaining=$($script:remaining.Length)"
+        $chars = 0
+        $lines = 0
         $bounds = [Drawing.RectangleF]$page.MarginBounds
-        $page.Graphics.DrawString($script:remaining, $font, [Drawing.Brushes]::Black, $bounds, $format)
-        $script:remaining = ''
-        $page.HasMorePages = $false
-        Write-PrintLog 'PrintPage done'
+        $null = $page.Graphics.MeasureString($script:remaining, $font, $bounds.Size, $format, [ref]$chars, [ref]$lines)
+        if ($script:remaining.Length -gt 0 -and $chars -eq 0) { throw 'No text fits inside the printer margins' }
+        $page.Graphics.DrawString($script:remaining.Substring(0, $chars), $font, [Drawing.Brushes]::Black, $bounds, $format)
+        $script:remaining = $script:remaining.Substring($chars)
+        $page.HasMorePages = $script:remaining.Length -gt 0
+        Write-PrintLog "PrintPage done has_more=$($page.HasMorePages)"
     } catch {
         Write-PrintLog "PrintPage error: $($_.Exception.ToString())"
         throw
