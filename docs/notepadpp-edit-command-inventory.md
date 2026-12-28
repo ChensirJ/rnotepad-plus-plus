@@ -8,7 +8,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 |---:|---|---|
 | 42001 | `CUT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42002 | `COPY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42003 | `UNDO` | Windows menu dispatch and undo-byte comparison wired; result pending |
+| 42003 | `UNDO` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42004 | `REDO` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42005 | `PASTE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42006 | `DELETE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -17,7 +17,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42009 | `RMV_TAB` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42010 | `DUP_LINE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42011 | `TRANSPOSE_LINE` | [Legacy menu dispatch is a no-op; Scintilla 2339 fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42012 | `SPLIT_LINES` | Windows hard-wrap edit and single-undo comparison wired; result pending |
+| 42012 | `SPLIT_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42013 | `JOIN_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42014 | `LINE_UP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42015 | `LINE_DOWN` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -81,7 +81,7 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42081 | `SORTLINES_LEXICO_CASE_INSENS_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42082 | `COPY_LINK` | Unverified |
-| 42083 | `SORTLINES_REVERSE_ORDER` | Windows edit and single-undo comparison wired; result pending |
+| 42083 | `SORTLINES_REVERSE_ORDER` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42084 | `INSERT_DATETIME_SHORT` | Unverified |
 | 42085 | `INSERT_DATETIME_LONG` | Unverified |
 | 42086 | `INSERT_DATETIME_CUSTOMIZED` | Unverified |

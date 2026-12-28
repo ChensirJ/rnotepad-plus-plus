@@ -625,6 +625,15 @@ def main():
                     (root / f"{name}-undone.bin").write_bytes(undone)
                     if undone != fixture:
                         raise AssertionError(f"Notepad++ {name} single undo did not restore the fixture")
+                    if name in ("split-lines", "reverse-lines"):
+                        send(frame, 0x0111, 42004)  # IDM_EDIT_REDO, exactly once
+                        redone = contents()
+                        (root / f"{name}-redone.bin").write_bytes(redone)
+                        if redone != edited:
+                            raise AssertionError(f"Notepad++ {name} single redo did not restore the edit")
+                        send(view, 2176)
+                        if contents() != fixture:
+                            raise AssertionError(f"Notepad++ {name} cleanup did not restore the fixture")
                     if name == "delete-selection":
                         send(frame, 0x0111, 42004)  # IDM_EDIT_REDO
                         redone = contents()
