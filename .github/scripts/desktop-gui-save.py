@@ -276,6 +276,7 @@ def windows_input(process, log, mode):
         try:
             wait_dialog("Save Print Output As")
         except RuntimeError:
+            press(ord("P"), 0x12)
             press(0x0D)
             wait_dialog("Save Print Output As")
         press(ord("N"), 0x12)
