@@ -224,6 +224,8 @@ def windows_input(process, log, mode):
                 caption = ctypes.create_unicode_buffer(256)
                 user.GetWindowTextW(foreground, caption, len(caption))
                 last = caption.value
+                if time.monotonic() % 1 < 0.1:
+                    print(f"win32 GUI (print-pdf): foreground={last!r}", flush=True)
                 save_dialog = title == "Save Print Output As" and "Save" in last and "Print" in last
                 if foreground != window and (last == title or save_dialog):
                     print(f"win32 GUI (print-pdf): native dialog {title!r}", flush=True)
