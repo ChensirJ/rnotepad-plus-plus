@@ -1468,11 +1468,11 @@ def main():
                         raise RuntimeError(f"Notepad++ window {title!r} did not appear")
 
                     def reset_document(data):
-                        # Keep the NUL-terminated buffer alive across the call; a
-                        # bare c_char_p temporary is freed before SendMessage runs.
-                        buffer = c.create_string_buffer(data)
-                        send(view, 2181, 0, c.addressof(buffer))  # SCI_SETTEXT
+                        send(view, 2181, 0, c.c_char_p(data))  # SCI_SETTEXT
                         send(view, 2175)  # SCI_EMPTYUNDOBUFFER
+                        deadline = time.monotonic() + 2
+                        while contents() != data and time.monotonic() < deadline:
+                            time.sleep(0.05)
                         if contents() != data:
                             raise AssertionError(f"SCI_SETTEXT reset mismatch: {contents()!r}")
 
