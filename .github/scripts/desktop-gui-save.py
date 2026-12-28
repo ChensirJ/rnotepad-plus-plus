@@ -130,6 +130,9 @@ def windows_input(process, log, mode):
     user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user.WindowFromPoint.argtypes = [wintypes.POINT]
+    user.WindowFromPoint.restype = wintypes.HWND
+    user.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 
     # AppActivate retries until the window exists; verify who owns foreground focus.
     with subprocess.Popen([
@@ -283,7 +286,8 @@ def windows_input(process, log, mode):
         document = log.parent / "document.txt"
         set_windows_clipboard(HISTORY_PASTE.decode())
         time.sleep(0.5)
-        click(*locator(b"RNP_GUI_EDITOR"))
+        editor_point = locator(b"RNP_GUI_EDITOR")
+        click(*editor_point)
         time.sleep(0.25)
         offset = log.stat().st_size
         press(ord("A"), 0x11)
@@ -300,10 +304,15 @@ def windows_input(process, log, mode):
             if log.stat().st_size == offset:
                 press(0x2D, 0x10)  # Shift+Insert is the Windows paste equivalent.
         if log.stat().st_size == offset:
-            click(*locator(b"RNP_GUI_EDITOR"))
+            click(*editor_point)
             time.sleep(0.4)
             press(ord("A"), 0x11)
             type_unicode(HISTORY_PASTE.decode())
+        if log.stat().st_size == offset:
+            client_point = wintypes.POINT(*editor_point)
+            user.ClientToScreen(window, ctypes.byref(client_point))
+            editor_handle = user.WindowFromPoint(client_point)
+            user.SendMessageW(editor_handle, 0x0302, 0, 0)  # WM_PASTE
         if log.stat().st_size == offset:
             subprocess.run([
                 "powershell", "-NoProfile", "-Command",
