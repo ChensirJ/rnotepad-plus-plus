@@ -1701,9 +1701,27 @@ impl eframe::App for RNotepadApp {
             };
             let editor_id = egui::Id::new(("document-editor", self.state.active));
             let editable = self.config.keymap != "vim" || self.vim_insert;
+            let editor_owns_paste =
+                ctx.memory(|memory| memory.has_focus(editor_id) || memory.focused().is_none());
+            if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
+                let pasted = ctx.input(|input| {
+                    input
+                        .events
+                        .iter()
+                        .filter(|event| matches!(event, egui::Event::Paste(_)))
+                        .count()
+                });
+                if pasted > 0 {
+                    eprintln!(
+                        "RNP_GUI_PASTE_SEEN {pasted} focus={} editable={editable} folded={}",
+                        ctx.memory(|memory| memory.has_focus(editor_id)),
+                        !folded.is_empty()
+                    );
+                }
+            }
             if editable
                 && folded.is_empty()
-                && ctx.memory(|memory| memory.has_focus(editor_id))
+                && editor_owns_paste
                 && ctx.input(|input| {
                     input
                         .events
