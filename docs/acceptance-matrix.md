@@ -54,7 +54,8 @@ for latency, memory and consistency with failures visible in CI.
 | Status | Check | Evidence or gap |
 | --- | --- | --- |
 | Passed | Two Linux 600-second consistency samples | [First Linux run](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52202114761): 2,479,308 checks, replace p95 upper bound 2.10 ms, peak RSS 7,368,704 bytes. [Second Linux artifact](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206641295/artifacts/18014472715): 2,553,858 checks, replace p95 upper bound 2.10 ms, peak RSS 7,413,760 bytes. |
-| Pending verification | Windows report pair; macOS sustained runs | [Windows job](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206641295/job/161440574057): first sample step passed at review time; second sample and retained pair not yet verified. The [first macOS soak](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52202114761) was cancelled. |
+| Passed | Two Windows 600-second consistency samples | [Windows report pair](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206641295/artifacts/18014159900): 1,648,272 and 1,747,842 checks, replace p95 upper bound 2.10 ms in both, Win32 peak working sets 13,950,976 and 13,475,840 bytes. Both reports have complete latency sample counts. |
+| Pending verification | macOS sustained runs | The [first macOS soak](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52202114761) was cancelled; the [three-platform run](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52206641295) has no macOS report at review time. |
 | Not implemented | Cross-platform trend/regression gate | [Scheduled workflow](../.github/workflows/stability.yml) records independent samples and retains them for 90 days; it does not enforce a sustained latency/memory trend budget or cover every workload. |
 
 ## Implementation-level checks

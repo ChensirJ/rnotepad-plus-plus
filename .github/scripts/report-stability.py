@@ -9,6 +9,24 @@ import subprocess
 import tempfile
 
 
+def validate_report(result, seconds):
+    """Reject incomplete measurements before publishing a successful report."""
+    if result["schema"] != 1 or result["requested_seconds"] != seconds:
+        raise ValueError("Unexpected soak report schema or requested duration")
+    if not result["elapsed_seconds"] >= seconds or result["cycles"] <= 0:
+        raise ValueError("Soak did not complete the requested duration and workload")
+    cycles = result["cycles"]
+    if result["consistency_checks"] != cycles * 6 or result["peak_rss_bytes"] <= 0:
+        raise ValueError("Incomplete consistency checks or missing peak memory")
+    for operation, multiplier in {"index_read": 1, "replace_all": 1, "undo": 2, "redo": 1}.items():
+        latency = result["latency"][operation]
+        if latency["samples"] != cycles * multiplier:
+            raise ValueError(f"Incomplete latency samples for {operation}")
+        if not (0 < latency["p50_upper_ns"] <= latency["p95_upper_ns"]
+                <= latency["p99_upper_ns"] <= latency["max_ns"]):
+            raise ValueError(f"Invalid latency bounds for {operation}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
@@ -54,6 +72,7 @@ def main():
         commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         rustc=subprocess.check_output(["rustc", "--version"], text=True).strip(),
     )
+    validate_report(result, args.seconds)
     args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
 
