@@ -299,6 +299,8 @@ jobs:
           "$python" .github/scripts/desktop-gui-save.py "$binary" print-pdf
         env:
           TARGET: ${{ matrix.target }}
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
       - name: Performance smoke benchmark
         shell: bash
         run: |
