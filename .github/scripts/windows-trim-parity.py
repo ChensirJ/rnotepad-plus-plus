@@ -1467,6 +1467,12 @@ def main():
                     def capture_action(stem, message, anchor=None, caret=None):
                         reset_document(fixture)
                         if anchor is not None:
+                            if message in (2300, 2301, 2302, 2303):
+                                # Scintilla stores lastXChosen across actions; reset it
+                                # by making a tiny same-line round trip at the target.
+                                send(view, 2160, caret, caret)
+                                send(view, 2304)
+                                send(view, 2306)
                             send(view, 2160, anchor, caret)
                         sentinel = send(view, 2140)  # SCI_GETREADONLY
                         clipboard_before = user.GetClipboardSequenceNumber()
