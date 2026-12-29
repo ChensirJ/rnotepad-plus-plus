@@ -60,6 +60,10 @@ pub struct RNotepadApp {
     macro_recording: EditorMacro,
     recording_macro: bool,
     folded_blocks: HashSet<usize>,
+    #[cfg(windows)]
+    native_plugin_commands: Vec<crate::notepadpp_plugin::PluginCommandInfo>,
+    #[cfg(windows)]
+    native_plugin_status: String,
 }
 
 #[cfg(windows)]
@@ -137,6 +141,50 @@ impl RNotepadApp {
         Ok(())
     }
 
+    #[cfg(windows)]
+    fn scan_native_plugin_commands(&mut self) {
+        let Some(directory) = plugin_directory() else {
+            self.native_plugin_status = "No plugin directory".into();
+            return;
+        };
+        self.native_plugin_commands.clear();
+        let mut loaded = 0usize;
+        let mut errors = Vec::new();
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            self.native_plugin_status = format!("Cannot read {}", directory.display());
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path
+                .extension()
+                .and_then(|value| value.to_str())
+                .is_some_and(|value| value.eq_ignore_ascii_case("dll"))
+            {
+                continue;
+            }
+            match unsafe { crate::notepadpp_plugin::list_commands(&path) } {
+                Ok(commands) => {
+                    loaded += 1;
+                    self.native_plugin_commands.extend(commands);
+                }
+                Err(error) => errors.push(format!("{}: {error}", path.display())),
+            }
+        }
+        self.native_plugin_status = if errors.is_empty() {
+            format!(
+                "{loaded} native plugin(s), {} command(s)",
+                self.native_plugin_commands.len()
+            )
+        } else {
+            format!(
+                "{loaded} native plugin(s), {} command(s); failed: {}",
+                self.native_plugin_commands.len(),
+                errors.join("; ")
+            )
+        };
+    }
+
     fn new_document(&mut self) {
         self.state.new_document();
         #[cfg(windows)]
@@ -202,6 +250,10 @@ impl Default for RNotepadApp {
             macro_recording: EditorMacro::default(),
             recording_macro: false,
             folded_blocks: HashSet::new(),
+            #[cfg(windows)]
+            native_plugin_commands: Vec::new(),
+            #[cfg(windows)]
+            native_plugin_status: String::new(),
         }
     }
 }
@@ -241,6 +293,8 @@ impl RNotepadApp {
 
 impl eframe::App for RNotepadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        let mut pending_native_plugin: Option<(std::path::PathBuf, String)> = None;
         let dark = self.config.theme == "dark";
         if ctx.style().visuals.dark_mode != dark {
             ctx.set_visuals(if dark {
@@ -1591,6 +1645,21 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Plugins").clicked() {
                     self.show_plugins = !self.show_plugins;
                 }
+                #[cfg(windows)]
+                if !self.native_plugin_commands.is_empty() {
+                    ui.menu_button("Native Plugins", |ui| {
+                        for command in &self.native_plugin_commands {
+                            if ui
+                                .button(format!("{}: {}", command.plugin, command.label))
+                                .clicked()
+                            {
+                                pending_native_plugin =
+                                    Some((command.path.clone(), command.label.clone()));
+                                ui.close_menu();
+                            }
+                        }
+                    });
+                }
                 ui.menu_button("Help", |ui| {
                     ui.heading("Getting started");
                     ui.label("Open a file or create a new tab, then type in the editor.");
@@ -1832,6 +1901,28 @@ impl eframe::App for RNotepadApp {
                 }
             });
         });
+        #[cfg(windows)]
+        if let Some((path, label)) = pending_native_plugin.take() {
+            let (anchor, caret) = self.editor_selection(ctx);
+            let document_path = self
+                .state
+                .active_document()
+                .path
+                .as_ref()
+                .map(|path| path.to_string_lossy().into_owned());
+            match unsafe {
+                crate::notepadpp_plugin::run_command_with_document(
+                    &path,
+                    &label,
+                    &mut self.state,
+                    anchor.min(caret)..anchor.max(caret),
+                    document_path.as_deref(),
+                )
+            } {
+                Ok(()) => self.status = format!("Ran native plugin command {label}"),
+                Err(error) => self.status = format!("Native plugin {label}: {error}"),
+            }
+        }
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let doc = self.state.active_document();
             let language = Language::from_path(doc.path.as_deref()).name();
@@ -1868,6 +1959,16 @@ impl eframe::App for RNotepadApp {
                     if let Some(dir) = plugin_directory() {
                         let count = self.plugins.reload_manifests(dir).unwrap_or(0);
                         self.status = format!("Loaded {count} plugin manifest(s)");
+                    }
+                }
+                #[cfg(windows)]
+                {
+                    if ui.button("Scan native plugin DLL commands").clicked() {
+                        self.scan_native_plugin_commands();
+                        self.status = self.native_plugin_status.clone();
+                    }
+                    if !self.native_plugin_status.is_empty() {
+                        ui.label(&self.native_plugin_status);
                     }
                 }
                 for manifest in self.plugins.manifests() {

@@ -4,7 +4,7 @@ use std::{
     cell::RefCell,
     ffi::{c_char, c_void, CStr},
     ops::Range,
-    path::Path,
+    path::{Path, PathBuf},
     ptr, slice,
 };
 
@@ -694,6 +694,68 @@ impl Drop for EditorWindow {
     }
 }
 
+/// One command exported by a Notepad++ Unicode plugin DLL.
+pub struct PluginCommandInfo {
+    pub path: PathBuf,
+    pub plugin: String,
+    pub label: String,
+}
+
+fn func_item_label(item: &FuncItem) -> Option<String> {
+    let length = item.name.iter().position(|&unit| unit == 0)?;
+    Some(String::from_utf16_lossy(&item.name[..length]))
+}
+
+/// Enumerate a plugin DLL's command table without calling any command.
+///
+/// # Safety
+/// The DLL must obey the Notepad++ Unicode ABI. The library is unloaded before
+/// returning, so the returned strings are owned copies.
+pub unsafe fn list_commands(path: impl AsRef<Path>) -> Result<Vec<PluginCommandInfo>, String> {
+    let path = path.as_ref();
+    let library = libloading::Library::new(path).map_err(|err| err.to_string())?;
+    let unicode = library
+        .get::<unsafe extern "C" fn() -> i32>(b"isUnicode\0")
+        .map_err(|err| err.to_string())?;
+    if unicode() == 0 {
+        return Err("Notepad++ plugin must support Unicode".into());
+    }
+    let get_name = library
+        .get::<unsafe extern "C" fn() -> *const u16>(b"getName\0")
+        .map_err(|err| err.to_string())?;
+    let name_ptr = get_name();
+    if name_ptr.is_null() {
+        return Err("Notepad++ plugin returned a null name".into());
+    }
+    let mut length = 0usize;
+    while *name_ptr.add(length) != 0 {
+        length += 1;
+    }
+    let plugin = String::from_utf16_lossy(slice::from_raw_parts(name_ptr, length));
+    let get_commands = library
+        .get::<unsafe extern "C" fn(*mut i32) -> *const FuncItem>(b"getFuncsArray\0")
+        .map_err(|err| err.to_string())?;
+    let mut count = 0;
+    let items = get_commands(&mut count);
+    if items.is_null() || !(0..=4096).contains(&count) {
+        return Err("Invalid Notepad++ command table".into());
+    }
+    let items = slice::from_raw_parts(items, count as usize);
+    let commands = items
+        .iter()
+        .filter_map(|item| {
+            let label = func_item_label(item)?;
+            item.command?;
+            Some(PluginCommandInfo {
+                path: path.to_path_buf(),
+                plugin: plugin.clone(),
+                label,
+            })
+        })
+        .collect();
+    Ok(commands)
+}
+
 /// Load a Notepad++ Unicode DLL and invoke a named command on the active document.
 /// This bridge implements only synchronous `SCI_APPENDTEXT` on the primary view.
 ///
@@ -882,8 +944,7 @@ unsafe fn run_view_command(
     let command = slice::from_raw_parts(items, count as usize)
         .iter()
         .find_map(|item| {
-            let length = item.name.iter().position(|&unit| unit == 0)?;
-            let label = String::from_utf16_lossy(&item.name[..length]);
+            let label = func_item_label(item)?;
             (label == name || label.replace('&', "") == name)
                 .then_some(item.command)
                 .flatten()

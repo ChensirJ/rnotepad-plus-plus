@@ -57,6 +57,14 @@ fn notepadpp_host_metadata_parity() {
 
     let oracle = std::path::PathBuf::from(std::env::var_os("RNP_HOST_METADATA_ORACLE").unwrap());
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_HOST_METADATA_DLL").unwrap());
+    let commands = unsafe {
+        rnotepad_plus_plus::notepadpp_plugin::list_commands(&dll)
+    }
+    .unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0].plugin, "Parity Host");
+    assert_eq!(commands[0].label, "Report parity host metadata");
+    assert_eq!(commands[1].label, "Set parity language rust");
     let document = std::fs::read_to_string(oracle.join("host-metadata-path.txt")).unwrap();
     let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let alpha = fixture.find('α').unwrap();
@@ -525,4 +533,30 @@ fn native_plugin_loader_loads_alternate_fixture() {
     let call = plugin.api.call.unwrap();
     let result = unsafe { call(c"second-tool".as_ptr(), c"{}".as_ptr()) };
     assert!(result.is_null());
+}
+
+#[cfg(not(windows))]
+#[test]
+fn native_notepadpp_command_enumeration_loads_probe_fixture() {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures/notepadpp_probe_rust/target/debug");
+    #[cfg(target_os = "macos")]
+    let file = directory.join("libnotepadpp_probe_fixture.dylib");
+    #[cfg(target_os = "linux")]
+    let file = directory.join("libnotepadpp_probe_fixture.so");
+    if !file.exists() {
+        return;
+    }
+    // The portable enumeration helper is only compiled on Windows x64, so the
+    // cross-platform check loads the fixture through the same ABI shape.
+    let library = unsafe { libloading::Library::new(&file) }.unwrap();
+    let name = unsafe { library.get::<unsafe extern "C" fn() -> *const u16>(b"getName\0") }.unwrap();
+    let mut length = 0usize;
+    unsafe {
+        while *name().add(length) != 0 {
+            length += 1;
+        }
+    }
+    let plugin = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name(), length) });
+    assert_eq!(plugin, "Probe Fixture");
 }

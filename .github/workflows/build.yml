@@ -107,6 +107,8 @@ jobs:
         run: cargo build --manifest-path fixtures/native_plugin/Cargo.toml --release
       - name: Build alternate native plugin fixture
         run: cargo build --manifest-path fixtures/native_plugin_alt/Cargo.toml --release
+      - name: Build Notepad++ command-enumeration probe fixture
+        run: cargo build --manifest-path fixtures/notepadpp_probe_rust/Cargo.toml
       - name: Native plugin ABI fixture regression
         run: cargo test --features gui --test native_plugin_workflow
       - name: Large-file stability soak
