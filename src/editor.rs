@@ -5087,14 +5087,11 @@ impl EditorState {
                         let mut ranges = [(0, working.len())];
                         self.replace_selections(&mut ranges, &updated);
                     }
-                    let line_start = line_start_by_index(&updated, current_line);
-                    let line_end_pos = line_end(&updated, line_start);
-                    let previous_line_start = line_start_by_index(&updated, current_line - 1);
-                    let previous_line_end = line_end(&updated, previous_line_start);
-                    let target = if previous_line_end > previous_line_start {
-                        line_start + line_indentation(&updated, current_line, tab)
+                    let target = if updated != working {
+                        line_start_by_index(&updated, current_line)
+                            + line_indentation(&updated, current_line, tab)
                     } else {
-                        line_end_pos
+                        caret_pos
                     };
                     let _ = pos;
                     collapse(selection, target);
