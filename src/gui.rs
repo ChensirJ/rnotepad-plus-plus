@@ -328,6 +328,7 @@ pub struct RNotepadApp {
     #[cfg(windows)]
     native_plugin_status: String,
     last_reported_status: String,
+    last_reported_view: String,
 }
 
 #[cfg(windows)]
@@ -545,6 +546,7 @@ impl Default for RNotepadApp {
             #[cfg(windows)]
             native_plugin_status: String::new(),
             last_reported_status: String::new(),
+            last_reported_view: String::new(),
         }
     }
 }
@@ -2716,12 +2718,16 @@ impl eframe::App for RNotepadApp {
             if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
                 // Advertise the active document and text length so native GUI
                 // tests can assert view/tab state without decoding status text.
-                eprintln!(
-                    "RNP_GUI_VIEW {} {} {}",
+                let view = format!(
+                    "{} {} {}",
                     self.state.active,
                     self.state.active_document().title,
                     self.state.active_document().text.len()
                 );
+                if self.last_reported_view != view {
+                    self.last_reported_view = view.clone();
+                    eprintln!("RNP_GUI_VIEW {view}");
+                }
             }
             if editable
                 && folded.is_empty()
