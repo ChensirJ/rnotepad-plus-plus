@@ -1166,7 +1166,7 @@ def main():
                     send(frame, 0x0111, 10001)  # IDM_VIEW_GOTO_ANOTHER_VIEW
                     time.sleep(0.3)
                     send(view, 0x0111, 0)
-                    send(frame, 0x0111, 41001)  # IDM_VIEW_SWITCHTO_OTHER_VIEW (approx)
+                    send(frame, 0x0111, 44072)  # IDM_VIEW_SWITCHTO_OTHER_VIEW
                     time.sleep(0.3)
                     send(frame, 0x0111, 41003)  # IDM_FILE_CLOSE
                     user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
