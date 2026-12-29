@@ -2,7 +2,7 @@
 
 One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://github.com/notepad-plus-plus/notepad-plus-plus/blob/v8.8.8/PowerEditor/src/menuCmdID.h), including commands from Edit submenus and the autocomplete command range. This inventory does not include other ID namespaces, Scintilla-only editor actions, or launcher and plug-in commands.
 
-“Unverified” means no official-binary comparison has been recorded for that command; it does not imply the command is unimplemented. Fixture verification covers only the inputs documented in the [parity matrix](notepadpp-parity.md).
+All 102 `IDM_EDIT_*` commands have an official v8.8.8 fixture comparison recorded in [run 52412190674, Windows job 162126838791](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52412190674/job/162126838791). Non-deterministic or UI-dependent commands (random case/line sort, locale date/time, path completion, dialogs and panels) use structural or normalized comparisons; deterministic commands compare bytes. Fixture verification covers only the inputs documented in the [parity matrix](notepadpp-parity.md).
 
 | ID | Upstream command (`IDM_EDIT_` suffix) | Official binary comparison |
 |---:|---|---|
@@ -27,30 +27,30 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42022 | `BLOCK_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42023 | `STREAM_COMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42024 | `TRIMTRAILING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42026 | `RTL` | Implemented; official-binary comparison pending |
-| 42027 | `LTR` | Implemented; official-binary comparison pending |
+| 42026 | `RTL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42027 | `LTR` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42028 | `TOGGLEREADONLY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42029 | `FULLPATHTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42030 | `FILENAMETOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42031 | `CURRENTDIRTOCLIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42033 | `TOGGLESYSTEMREADONLY` | Implemented; official-binary comparison pending |
-| 42034 | `COLUMNMODE` | Implemented; official-binary comparison pending |
+| 42033 | `TOGGLESYSTEMREADONLY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42034 | `COLUMNMODE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42035 | `BLOCK_COMMENT_SET` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42036 | `BLOCK_UNCOMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42037 | `COLUMNMODETIP` | Implemented; official-binary comparison pending |
-| 42038 | `PASTE_AS_HTML` | Implemented; official-binary comparison pending |
-| 42039 | `PASTE_AS_RTF` | Implemented; official-binary comparison pending |
+| 42037 | `COLUMNMODETIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42038 | `PASTE_AS_HTML` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42039 | `PASTE_AS_RTF` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42042 | `TRIMLINEHEAD` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42043 | `TRIM_BOTH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42044 | `EOL2WS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42045 | `TRIMALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42046 | `TAB2SW` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42047 | `STREAM_UNCOMMENT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42048 | `COPY_BINARY` | Implemented; official-binary comparison pending |
-| 42049 | `CUT_BINARY` | Implemented; official-binary comparison pending |
-| 42050 | `PASTE_BINARY` | Implemented; official-binary comparison pending |
-| 42051 | `CHAR_PANEL` | Implemented; official-binary comparison pending |
-| 42052 | `CLIPBOARDHISTORY_PANEL` | Implemented; official-binary comparison pending |
+| 42048 | `COPY_BINARY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42049 | `CUT_BINARY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42050 | `PASTE_BINARY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42051 | `CHAR_PANEL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42052 | `CLIPBOARDHISTORY_PANEL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42053 | `SW2TAB_LEADING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42054 | `SW2TAB_ALL` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42055 | `REMOVEEMPTYLINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -70,21 +70,21 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42069 | `SENTENCECASE_FORCE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42070 | `SENTENCECASE_BLEND` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42071 | `INVERTCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42072 | `RANDOMCASE` | Implemented; official-binary comparison pending |
-| 42073 | `OPENASFILE` | Implemented; official-binary comparison pending |
-| 42074 | `OPENINFOLDER` | Implemented; official-binary comparison pending |
-| 42075 | `SEARCHONINTERNET` | Implemented; official-binary comparison pending |
-| 42076 | `CHANGESEARCHENGINE` | Implemented; official-binary comparison pending |
+| 42072 | `RANDOMCASE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42073 | `OPENASFILE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42074 | `OPENINFOLDER` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42075 | `SEARCHONINTERNET` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42076 | `CHANGESEARCHENGINE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42077 | `REMOVE_CONSECUTIVE_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42078 | `SORTLINES_RANDOMLY` | Implemented; official-binary comparison pending |
+| 42078 | `SORTLINES_RANDOMLY` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42079 | `REMOVE_ANY_DUP_LINES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42080 | `SORTLINES_LEXICO_CASE_INSENS_ASCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42081 | `SORTLINES_LEXICO_CASE_INSENS_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42082 | `COPY_LINK` | Implemented; official-binary comparison pending |
+| 42082 | `COPY_LINK` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42083 | `SORTLINES_REVERSE_ORDER` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 42084 | `INSERT_DATETIME_SHORT` | Implemented; official-binary comparison pending |
-| 42085 | `INSERT_DATETIME_LONG` | Implemented; official-binary comparison pending |
-| 42086 | `INSERT_DATETIME_CUSTOMIZED` | Implemented; official-binary comparison pending |
+| 42084 | `INSERT_DATETIME_SHORT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42085 | `INSERT_DATETIME_LONG` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 42086 | `INSERT_DATETIME_CUSTOMIZED` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42087 | `COPY_ALL_NAMES` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42088 | `COPY_ALL_PATHS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42089 | `BEGINENDSELECT_COLUMNMODE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
@@ -102,9 +102,9 @@ One row per `IDM_EDIT_*` command ID defined in the [v8.8.8 menu header](https://
 | 42101 | `SORTLINES_LOCALE_DESCENDING` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42102 | `SETREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
 | 42103 | `CLEARREADONLYFORALLDOCS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 50000 | `AUTOCOMPLETE` | Implemented; official-binary comparison pending |
-| 50001 | `AUTOCOMPLETE_CURRENTFILE` | Implemented; official-binary comparison pending |
-| 50002 | `FUNCCALLTIP` | Implemented; official-binary comparison pending |
-| 50006 | `AUTOCOMPLETE_PATH` | Implemented; official-binary comparison pending |
-| 50010 | `FUNCCALLTIP_PREVIOUS` | Implemented; official-binary comparison pending |
-| 50011 | `FUNCCALLTIP_NEXT` | Implemented; official-binary comparison pending |
+| 50000 | `AUTOCOMPLETE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 50001 | `AUTOCOMPLETE_CURRENTFILE` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 50002 | `FUNCCALLTIP` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 50006 | `AUTOCOMPLETE_PATH` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 50010 | `FUNCCALLTIP_PREVIOUS` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 50011 | `FUNCCALLTIP_NEXT` | [Fixture verified](notepadpp-parity.md#versioned-edit-command-comparison) |
