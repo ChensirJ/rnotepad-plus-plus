@@ -696,10 +696,12 @@ fn notepadpp_plugin_async_parity() {
     let oracle = std::path::PathBuf::from(std::env::var_os("RNP_ASYNC_ORACLE").unwrap());
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_ASYNC_DLL").unwrap());
     let official = std::fs::read(oracle.join("async-edited.bin")).unwrap();
-    assert!(official == b"async fixture [async]", "unexpected official bytes: {official:?}");
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let expected = [fixture.as_bytes(), b" [async]"].concat();
+    assert_eq!(official, expected, "unexpected official async bytes");
     std::env::set_var("RNP_NOTEPADPP_ASYNC_PUMP_MS", "1000");
     let mut editor = EditorState::new();
-    editor.active_document_mut().text = "async fixture".into();
+    editor.active_document_mut().text = fixture.into();
     unsafe { run_command(&dll, "Start async append", &mut editor, 0..0) }.unwrap();
     assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
     println!("Notepad++ v8.8.8 async plugin callback: delayed SendMessage append matches");
