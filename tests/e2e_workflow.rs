@@ -3726,9 +3726,9 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(
         format!(
             "{},{},{}",
-            editor.active_document().bookmarks.contains(&1),
-            editor.active_document().bookmarks.contains(&2),
-            editor.active_document().bookmarks.contains(&4)
+            u8::from(editor.active_document().bookmarks.contains(&1)),
+            u8::from(editor.active_document().bookmarks.contains(&2)),
+            u8::from(editor.active_document().bookmarks.contains(&4))
         ),
         map["bookmark_markers"]
     );
