@@ -74,17 +74,22 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 
 ## Explicit gaps
 
-- The bridge now covers modeless-dialog registration and buffer-ID metadata in addition to
-  language, path and caret host messages; the metadata fixture runs against one and two view
-  documents on the synchronous Windows bridge.
+- The bridge now covers modeless-dialog registration, status bar text and buffer-ID metadata in
+  addition to language, path and caret host messages. The expanded host metadata fixture
+  compared those values with official Notepad++ v8.8.8 in [Windows job 162382451989](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52489081024/job/162382451989),
+  including primary and active-secondary view documents; the probe writes its report through the
+  primary view handle, matching the official host. The earlier metadata fixture remains
+  [Windows job 162259688374](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52451868147/job/162259688374).
 - Plugin UI/dialog rendering, split-view live GUI interaction, asynchronous plugin callbacks and
   plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
 - Native plugin command discovery is present in the Plugin manager and Native Plugins menu, but
   no native-GUI test clicks a discovered command; the command path is exercised through the
   synchronous bridge fixtures only.
-- The host metadata fixture compares one mixed-EOL document on Windows x64; `NPPM_GETNPPDIRECTORY`,
-  `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETNBOPENFILES`, `NPPM_GETCURRENTDOCINDEX`,
-  `NPPM_MODELESSDIALOG` and deprecated open-filename messages remain uncovered (the open-file
-  count/index commands are implemented but not compared because official startup creates a
-  different number of tabs than the bridge fixture).
+- The host metadata fixture compares one mixed-EOL document with selection on Windows x64;
+  primary and active-secondary view checks use synthetic document state in the bridge because
+  the official probe always appends through the primary handle. `NPPM_GETNPPDIRECTORY`,
+  `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETNBOPENFILES`, `NPPM_GETCURRENTDOCINDEX` and deprecated
+  open-filename messages remain uncovered (the open-file count/index commands are implemented but
+  not compared because official startup creates a different number of tabs than the bridge
+  fixture).
 - The bridge is Windows x64 Unicode only; ANSI plugins and other platforms are not claimed.

@@ -117,98 +117,103 @@ viewports.
 
 ## Default application accelerators outside the edit menu (83 bindings)
 
-All 83 bindings are now wired in `src/gui.rs` (`shortcut_effect` and
+All 83 bindings are wired in `src/gui.rs` (`shortcut_effect` and
 `shortcut_fires`) and a Rust unit test parses this table to assert that every
-row dispatches. Additionally, [Windows job 162352800228, run 52480258031](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52480258031/job/162352800228)
+row dispatches. Additionally, [Windows job 162382451989, run 52489081024](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52489081024/job/162382451989)
 injected all 83 Windows virtual-key chords into the official Notepad++ v8.8.8
-portable executable and captured a trace row for each: `None` accelerators
-opened owned native dialogs, `F11`/`Ctrl+N`/`Ctrl+W` were checked for window
-state changes, and `Alt+F4` was required to exit the process. The remaining
-bindings have recorded foreground/window/rect transitions rather than per-command
-editable-state side effects; that deeper effect comparison remains pending.
+portable executable and captured a trace row for each. The harness also asserts
+the original document remains byte-identical after every chord while that
+document is active, owned native dialogs for `Ctrl+F/H/G/O/P/F1`, observable
+window state for `F11`/`Ctrl+N`, and clean exit for `Alt+F4`; tab-changing chords
+(`Ctrl+N`, `Ctrl+W`, `Ctrl+Shift+W`, `Ctrl+Shift+T`) run last against the
+unmodified fixture. Earlier trace evidence is recorded in
+[Windows job 162352800228](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52480258031/job/162352800228).
+The remaining bindings still have foreground/window/rect traces rather than
+per-command editable-state side-effect comparisons; that deeper comparison
+remains pending.
 
 | Command | Default shortcut | Native accelerator parity |
 |---|---|---|
-| `IDM_FILE_NEW` | `Ctrl+N` | Unverified |
-| `IDM_FILE_OPEN` | `Ctrl+O` | Unverified |
-| `IDM_FILE_RELOAD` | `Ctrl+R` | Unverified |
-| `IDM_FILE_SAVE` | `Ctrl+S` | Unverified |
-| `IDM_FILE_SAVEAS` | `Ctrl+Alt+S` | Unverified |
-| `IDM_FILE_SAVEALL` | `Ctrl+Shift+S` | Unverified |
-| `IDM_FILE_CLOSE` | `Ctrl+W` | Unverified |
-| `IDM_FILE_CLOSEALL` | `Ctrl+Shift+W` | Unverified |
-| `IDM_FILE_PRINT` | `Ctrl+P` | Unverified |
-| `IDM_FILE_RESTORELASTCLOSEDFILE` | `Ctrl+Shift+T` | Unverified |
-| `IDM_FILE_EXIT` | `Alt+F4` | Unverified |
-| `IDM_SEARCH_FIND` | `Ctrl+F` | Unverified |
-| `IDM_SEARCH_FINDINFILES` | `Ctrl+Shift+F` | Unverified |
-| `IDM_SEARCH_FINDNEXT` | `F3` | Unverified |
-| `IDM_SEARCH_FINDPREV` | `Shift+F3` | Unverified |
-| `IDM_SEARCH_SETANDFINDNEXT` | `Ctrl+F3` | Unverified |
-| `IDM_SEARCH_SETANDFINDPREV` | `Ctrl+Shift+F3` | Unverified |
-| `IDM_SEARCH_VOLATILE_FINDNEXT` | `Ctrl+Alt+F3` | Unverified |
-| `IDM_SEARCH_VOLATILE_FINDPREV` | `Ctrl+Alt+Shift+F3` | Unverified |
-| `IDM_SEARCH_REPLACE` | `Ctrl+H` | Unverified |
-| `IDM_SEARCH_FINDINCREMENT` | `Ctrl+Alt+I` | Unverified |
-| `IDM_FOCUS_ON_FOUND_RESULTS` | `F7` | Unverified |
-| `IDM_SEARCH_GOTOPREVFOUND` | `Shift+F4` | Unverified |
-| `IDM_SEARCH_GOTONEXTFOUND` | `F4` | Unverified |
-| `IDM_SEARCH_GOTOLINE` | `Ctrl+G` | Unverified |
-| `IDM_SEARCH_GOTOMATCHINGBRACE` | `Ctrl+B` | Unverified |
-| `IDM_SEARCH_SELECTMATCHINGBRACES` | `Ctrl+Alt+B` | Unverified |
-| `IDM_SEARCH_MARK` | `Ctrl+M` | Unverified |
-| `IDM_SEARCH_GOPREVMARKER1` | `Ctrl+Shift+1` | Unverified |
-| `IDM_SEARCH_GOPREVMARKER2` | `Ctrl+Shift+2` | Unverified |
-| `IDM_SEARCH_GOPREVMARKER3` | `Ctrl+Shift+3` | Unverified |
-| `IDM_SEARCH_GOPREVMARKER4` | `Ctrl+Shift+4` | Unverified |
-| `IDM_SEARCH_GOPREVMARKER5` | `Ctrl+Shift+5` | Unverified |
-| `IDM_SEARCH_GOPREVMARKER_DEF` | `Ctrl+Shift+0` | Unverified |
-| `IDM_SEARCH_GONEXTMARKER1` | `Ctrl+1` | Unverified |
-| `IDM_SEARCH_GONEXTMARKER2` | `Ctrl+2` | Unverified |
-| `IDM_SEARCH_GONEXTMARKER3` | `Ctrl+3` | Unverified |
-| `IDM_SEARCH_GONEXTMARKER4` | `Ctrl+4` | Unverified |
-| `IDM_SEARCH_GONEXTMARKER5` | `Ctrl+5` | Unverified |
-| `IDM_SEARCH_GONEXTMARKER_DEF` | `Ctrl+0` | Unverified |
-| `IDM_SEARCH_TOGGLE_BOOKMARK` | `Ctrl+F2` | Unverified |
-| `IDM_SEARCH_NEXT_BOOKMARK` | `F2` | Unverified |
-| `IDM_SEARCH_PREV_BOOKMARK` | `Shift+F2` | Unverified |
-| `IDM_VIEW_FULLSCREENTOGGLE` | `F11` | Unverified |
-| `IDM_VIEW_POSTIT` | `F12` | Unverified |
-| `IDM_VIEW_TAB1` | `Ctrl+NUMPAD1` | Unverified |
-| `IDM_VIEW_TAB2` | `Ctrl+NUMPAD2` | Unverified |
-| `IDM_VIEW_TAB3` | `Ctrl+NUMPAD3` | Unverified |
-| `IDM_VIEW_TAB4` | `Ctrl+NUMPAD4` | Unverified |
-| `IDM_VIEW_TAB5` | `Ctrl+NUMPAD5` | Unverified |
-| `IDM_VIEW_TAB6` | `Ctrl+NUMPAD6` | Unverified |
-| `IDM_VIEW_TAB7` | `Ctrl+NUMPAD7` | Unverified |
-| `IDM_VIEW_TAB8` | `Ctrl+NUMPAD8` | Unverified |
-| `IDM_VIEW_TAB9` | `Ctrl+NUMPAD9` | Unverified |
-| `IDM_VIEW_TAB_NEXT` | `Ctrl+NEXT` | Unverified |
-| `IDM_VIEW_TAB_PREV` | `Ctrl+PRIOR` | Unverified |
-| `IDM_VIEW_TAB_MOVEFORWARD` | `Ctrl+Shift+NEXT` | Unverified |
-| `IDM_VIEW_TAB_MOVEBACKWARD` | `Ctrl+Shift+PRIOR` | Unverified |
-| `IDM_VIEW_HIDELINES` | `Alt+H` | Unverified |
-| `IDM_VIEW_SWITCHTO_OTHER_VIEW` | `F8` | Unverified |
-| `IDM_VIEW_FOLDALL` | `Alt+0` | Unverified |
-| `IDM_VIEW_UNFOLDALL` | `Alt+Shift+0` | Unverified |
-| `IDM_VIEW_FOLD_CURRENT` | `Ctrl+Alt+F` | Unverified |
-| `IDM_VIEW_UNFOLD_CURRENT` | `Ctrl+Alt+Shift+F` | Unverified |
-| `IDM_VIEW_FOLD_1` | `Alt+1` | Unverified |
-| `IDM_VIEW_FOLD_2` | `Alt+2` | Unverified |
-| `IDM_VIEW_FOLD_3` | `Alt+3` | Unverified |
-| `IDM_VIEW_FOLD_4` | `Alt+4` | Unverified |
-| `IDM_VIEW_FOLD_5` | `Alt+5` | Unverified |
-| `IDM_VIEW_FOLD_6` | `Alt+6` | Unverified |
-| `IDM_VIEW_FOLD_7` | `Alt+7` | Unverified |
-| `IDM_VIEW_FOLD_8` | `Alt+8` | Unverified |
-| `IDM_VIEW_UNFOLD_1` | `Alt+Shift+1` | Unverified |
-| `IDM_VIEW_UNFOLD_2` | `Alt+Shift+2` | Unverified |
-| `IDM_VIEW_UNFOLD_3` | `Alt+Shift+3` | Unverified |
-| `IDM_VIEW_UNFOLD_4` | `Alt+Shift+4` | Unverified |
-| `IDM_VIEW_UNFOLD_5` | `Alt+Shift+5` | Unverified |
-| `IDM_VIEW_UNFOLD_6` | `Alt+Shift+6` | Unverified |
-| `IDM_VIEW_UNFOLD_7` | `Alt+Shift+7` | Unverified |
-| `IDM_VIEW_UNFOLD_8` | `Alt+Shift+8` | Unverified |
-| `IDM_MACRO_PLAYBACKRECORDEDMACRO` | `Ctrl+Shift+P` | Unverified |
-| `IDM_EXECUTE` | `F5` | Unverified |
-| `IDM_ABOUT` | `F1` | Unverified |
+| `IDM_FILE_NEW` | `Ctrl+N` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_OPEN` | `Ctrl+O` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_RELOAD` | `Ctrl+R` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_SAVE` | `Ctrl+S` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_SAVEAS` | `Ctrl+Alt+S` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_SAVEALL` | `Ctrl+Shift+S` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_CLOSE` | `Ctrl+W` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_CLOSEALL` | `Ctrl+Shift+W` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_PRINT` | `Ctrl+P` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_RESTORELASTCLOSEDFILE` | `Ctrl+Shift+T` | Official chord trace captured; per-command effect unverified |
+| `IDM_FILE_EXIT` | `Alt+F4` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_FIND` | `Ctrl+F` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_FINDINFILES` | `Ctrl+Shift+F` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_FINDNEXT` | `F3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_FINDPREV` | `Shift+F3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_SETANDFINDNEXT` | `Ctrl+F3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_SETANDFINDPREV` | `Ctrl+Shift+F3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_VOLATILE_FINDNEXT` | `Ctrl+Alt+F3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_VOLATILE_FINDPREV` | `Ctrl+Alt+Shift+F3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_REPLACE` | `Ctrl+H` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_FINDINCREMENT` | `Ctrl+Alt+I` | Official chord trace captured; per-command effect unverified |
+| `IDM_FOCUS_ON_FOUND_RESULTS` | `F7` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOTOPREVFOUND` | `Shift+F4` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOTONEXTFOUND` | `F4` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOTOLINE` | `Ctrl+G` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOTOMATCHINGBRACE` | `Ctrl+B` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_SELECTMATCHINGBRACES` | `Ctrl+Alt+B` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_MARK` | `Ctrl+M` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOPREVMARKER1` | `Ctrl+Shift+1` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOPREVMARKER2` | `Ctrl+Shift+2` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOPREVMARKER3` | `Ctrl+Shift+3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOPREVMARKER4` | `Ctrl+Shift+4` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOPREVMARKER5` | `Ctrl+Shift+5` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GOPREVMARKER_DEF` | `Ctrl+Shift+0` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GONEXTMARKER1` | `Ctrl+1` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GONEXTMARKER2` | `Ctrl+2` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GONEXTMARKER3` | `Ctrl+3` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GONEXTMARKER4` | `Ctrl+4` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GONEXTMARKER5` | `Ctrl+5` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_GONEXTMARKER_DEF` | `Ctrl+0` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_TOGGLE_BOOKMARK` | `Ctrl+F2` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_NEXT_BOOKMARK` | `F2` | Official chord trace captured; per-command effect unverified |
+| `IDM_SEARCH_PREV_BOOKMARK` | `Shift+F2` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FULLSCREENTOGGLE` | `F11` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_POSTIT` | `F12` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB1` | `Ctrl+NUMPAD1` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB2` | `Ctrl+NUMPAD2` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB3` | `Ctrl+NUMPAD3` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB4` | `Ctrl+NUMPAD4` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB5` | `Ctrl+NUMPAD5` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB6` | `Ctrl+NUMPAD6` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB7` | `Ctrl+NUMPAD7` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB8` | `Ctrl+NUMPAD8` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB9` | `Ctrl+NUMPAD9` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB_NEXT` | `Ctrl+NEXT` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB_PREV` | `Ctrl+PRIOR` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB_MOVEFORWARD` | `Ctrl+Shift+NEXT` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_TAB_MOVEBACKWARD` | `Ctrl+Shift+PRIOR` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_HIDELINES` | `Alt+H` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_SWITCHTO_OTHER_VIEW` | `F8` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLDALL` | `Alt+0` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLDALL` | `Alt+Shift+0` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_CURRENT` | `Ctrl+Alt+F` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_CURRENT` | `Ctrl+Alt+Shift+F` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_1` | `Alt+1` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_2` | `Alt+2` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_3` | `Alt+3` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_4` | `Alt+4` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_5` | `Alt+5` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_6` | `Alt+6` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_7` | `Alt+7` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_FOLD_8` | `Alt+8` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_1` | `Alt+Shift+1` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_2` | `Alt+Shift+2` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_3` | `Alt+Shift+3` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_4` | `Alt+Shift+4` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_5` | `Alt+Shift+5` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_6` | `Alt+Shift+6` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_7` | `Alt+Shift+7` | Official chord trace captured; per-command effect unverified |
+| `IDM_VIEW_UNFOLD_8` | `Alt+Shift+8` | Official chord trace captured; per-command effect unverified |
+| `IDM_MACRO_PLAYBACKRECORDEDMACRO` | `Ctrl+Shift+P` | Official chord trace captured; per-command effect unverified |
+| `IDM_EXECUTE` | `F5` | Official chord trace captured; per-command effect unverified |
+| `IDM_ABOUT` | `F1` | Official chord trace captured; per-command effect unverified |
