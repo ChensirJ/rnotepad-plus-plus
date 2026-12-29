@@ -513,8 +513,12 @@ def main():
                             break
                     else:
                         raise RuntimeError("Notepad++ did not open the effects.cpp fixture")
-                if contents() != fixture:
-                    raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.split_notifications:
+                    expected_fixtures = (b"primary view\n", b"secondary view\n")
+                else:
+                    expected_fixtures = (fixture,)
+                if contents() not in expected_fixtures:
+                    raise AssertionError("Notepad++ did not load the original bytes verbatim: %r" % contents())
                 if args.accelerator_effects:
                     from ctypes import wintypes as wt
                     user.GetForegroundWindow.restype = wt.HWND
