@@ -61,7 +61,7 @@ static void reportHostMetadata() {
     const bool sameBuffer = currentBuffer != 0 && currentBuffer == bufferFromPos;
     const bool samePath = bufferPathLength > 0 &&
                           toUtf8(bufferPath) == fullPath;
-    constexpr HWND fakeDialog = reinterpret_cast<HWND>(static_cast<uintptr_t>(0x1234));
+    const HWND fakeDialog = reinterpret_cast<HWND>(static_cast<uintptr_t>(0x1234));
     const auto addOne = SendMessageW(host._nppHandle, NPPM_MODELESSDIALOG, 0,
                                     reinterpret_cast<LPARAM>(fakeDialog)) != 0;
     const auto addAgain = SendMessageW(host._nppHandle, NPPM_MODELESSDIALOG, 0,
