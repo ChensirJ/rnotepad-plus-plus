@@ -486,7 +486,10 @@ def main():
                             if args.accelerator_effects and length in (len(fixture), len(b"peer A\n"), len(b"peer B longer\n")):
                                 view = candidate
                                 break
-                            if not args.accelerator_effects and length == len(fixture):
+                            if args.split_notifications and length in (len(fixture), len(b"secondary view\n")):
+                                view = candidate
+                                break
+                            if not args.accelerator_effects and not args.split_notifications and length == len(fixture):
                                 view = candidate
                                 break
                         if view is not None:
