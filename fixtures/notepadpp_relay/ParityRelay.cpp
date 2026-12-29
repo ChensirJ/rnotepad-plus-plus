@@ -35,7 +35,9 @@ FuncItem *getFuncsArray(int *count) {
 }
 void beNotified(SCNotification *) {}
 LRESULT messageProc(UINT Message, WPARAM wParam, LPARAM lParam) {
-    if (Message != 0x8001 || !lParam) return TRUE;
+    // Notepad++ forwards the host message id (NPPM_MSGTOPLUGIN 2071), while
+    // CommunicationInfo carries the plugin-private internalMsg.
+    if (Message != NPPM_MSGTOPLUGIN || !lParam) return TRUE;
     const auto *communication = reinterpret_cast<const CommunicationInfo *>(lParam);
     const auto *payload = reinterpret_cast<const Payload *>(communication->info);
     std::wstring report = L"\n<relay target msg=" + std::to_wstring(communication->internalMsg) +

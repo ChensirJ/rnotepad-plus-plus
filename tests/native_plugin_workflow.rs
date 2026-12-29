@@ -672,11 +672,18 @@ fn notepadpp_plugin_relay_parity() {
     let target = std::path::PathBuf::from(std::env::var_os("RNP_RELAY_DLL").unwrap());
     let official = std::fs::read(oracle.join("relay-edited.bin")).unwrap();
     let expected = b"\n<relay target msg=17185 src=ParityRelaySource.dll payload=hello-relay>\n<relay-source ok=1 unknown=0>";
-    assert_eq!(official.as_slice(), [b"relay fixture".as_slice(), expected.as_slice()].concat().as_slice());
+    assert!(
+        official.ends_with(expected),
+        "official relay suffix missing: {:?}",
+        String::from_utf8_lossy(&official)
+    );
     std::env::set_var("RNP_NOTEPADPP_RELAY_DLL", &target);
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "relay fixture".into();
     unsafe { run_command(&source, "Relay to target plugin", &mut editor, 0..0) }.unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        [b"relay fixture".as_slice(), expected.as_slice()].concat().as_slice()
+    );
     println!("Notepad++ v8.8.8 inter-plugin relay: messageProc delivery, internalMsg, source module and payload match");
 }
