@@ -513,6 +513,7 @@ def main():
                             "windows": sorted((kind, caption) for _, kind, caption in rows),
                             "frame": window_text(frame),
                             "rect": (rect.left, rect.top, rect.right, rect.bottom) if alive else None,
+                            "bytes": contents() if alive else b"",
                         }
 
                     def press(vk, ctrl=False, alt=False, shift=False):
@@ -690,6 +691,10 @@ def main():
                             break
                         if not after["alive"]:
                             raise AssertionError(f"Accelerator {label} exited Notepad++")
+                        if after["bytes"] != fixture:
+                            raise AssertionError(
+                                f"{label} changed the original non-edit accelerator document: "
+                                f"{after['bytes']!r}")
                         if label in dialog_keys:
                             if after["windows"] == before["windows"] or not after["foreground_owned"]:
                                 raise AssertionError(
