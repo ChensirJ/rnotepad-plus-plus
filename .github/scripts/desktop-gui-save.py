@@ -669,6 +669,30 @@ def windows_input(process, log, mode):
                 print(f"win32 GUI (open-tabs): Save {name}: {peer} {result}; bytes={actual.hex()}", flush=True)
             print(f"win32 GUI (open-tabs): {name} active, saved bytes match, other file unchanged")
         return
+    if mode == "split-view":
+        click(*locator(b"RNP_GUI_SPLIT"))
+        click(*locator(b"RNP_GUI_SPLIT_MOVE"))
+        wait_for_gui_log(process, log, rb"^RNP_GUI_SECONDARY_TAB document\.txt \d+ \d+\r?$",
+                         "document tab in secondary view")
+        offset = log.stat().st_size
+        click(*locator(b"RNP_GUI_SECONDARY_EDITOR"))
+        press(ord("A"), 0x11)
+        type_letters("split-edit")
+        wait_for_gui_log(process, log,
+                         rb"^RNP_GUI_SECONDARY_VIEW 1 document\.txt 10\r?$",
+                         "secondary view edit", offset=offset)
+        offset = log.stat().st_size
+        click(*locator(b"RNP_GUI_SECONDARY_SAVE"))
+        expect_action(process, log, b"RNP_GUI_SECONDARY_SAVED",
+                      "secondary view Save", offset=offset)
+        actual = (log.parent / "document.txt").read_bytes()
+        if actual != b"split-edit":
+            raise AssertionError(f"Split view Save mismatch: expected b'split-edit', got {actual!r}")
+        click(*locator(b"RNP_GUI_SWITCH"))
+        expect_action(process, log, b"RNP_GUI_STATUS Active view 0",
+                      "switch back to primary view")
+        print("win32 GUI (split-view): secondary view edited and saved independently", flush=True)
+        return
     if mode == "native-plugin":
         # Install the CI-built fixture into the temporary HOME plugin directory.
         plugins_dir = log.parent / ".rnotepad-plus-plus" / "plugins"
@@ -728,7 +752,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo", "print-pdf", "native-plugin"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo", "print-pdf", "native-plugin", "split-view"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -763,7 +787,7 @@ def main():
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
-                    if mode in ("open-tabs", "undo-redo", "native-plugin"):
+                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view"):
                         return 0
                     if mode == "print-pdf" and os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
                         deadline = time.monotonic() + 10

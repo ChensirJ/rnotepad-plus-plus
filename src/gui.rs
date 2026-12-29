@@ -329,6 +329,9 @@ pub struct RNotepadApp {
     native_plugin_status: String,
     last_reported_status: String,
     last_reported_view: String,
+    split_view: bool,
+    secondary_state: EditorState,
+    active_pane: usize,
 }
 
 #[cfg(windows)]
@@ -478,6 +481,66 @@ impl RNotepadApp {
         }
     }
 
+    fn toggle_split_view(&mut self) -> bool {
+        self.split_view = !self.split_view;
+        if !self.split_view {
+            self.active_pane = 0;
+        }
+        self.split_view
+    }
+
+    /// Move the active document from one view to the other and make it
+    /// active there (`IDM_VIEW_GOTO_ANOTHER_VIEW`).
+    fn move_active_document_to_other_view(&mut self) -> bool {
+        let from_secondary = self.active_pane == 1;
+        let document = if from_secondary {
+            let active = self
+                .secondary_state
+                .active
+                .min(self.secondary_state.documents.len().saturating_sub(1));
+            let document = self.secondary_state.documents.remove(active);
+            if self.secondary_state.documents.is_empty() {
+                self.secondary_state.documents.push(crate::editor::Document::new("Untitled"));
+                self.secondary_state.active = 0;
+            } else if self.secondary_state.active >= self.secondary_state.documents.len() {
+                self.secondary_state.active = self.secondary_state.documents.len() - 1;
+            }
+            document
+        } else {
+            let active = self
+                .state
+                .active
+                .min(self.state.documents.len().saturating_sub(1));
+            let document = self.state.documents.remove(active);
+            if self.state.documents.is_empty() {
+                self.state.documents.push(crate::editor::Document::new("Untitled"));
+                self.state.active = 0;
+            } else if self.state.active >= self.state.documents.len() {
+                self.state.active = self.state.documents.len() - 1;
+            }
+            document
+        };
+        let to = if from_secondary {
+            &mut self.state
+        } else {
+            &mut self.secondary_state
+        };
+        to.documents.push(document);
+        to.active = to.documents.len() - 1;
+        self.active_pane = if from_secondary { 0 } else { 1 };
+        self.split_view = true;
+        true
+    }
+
+    fn switch_view(&mut self) -> usize {
+        if !self.split_view {
+            self.split_view = true;
+            return self.active_pane;
+        }
+        self.active_pane = 1 - self.active_pane;
+        self.active_pane
+    }
+
     fn new_document(&mut self) {
         self.state.new_document();
         #[cfg(windows)]
@@ -547,6 +610,9 @@ impl Default for RNotepadApp {
             native_plugin_status: String::new(),
             last_reported_status: String::new(),
             last_reported_view: String::new(),
+            split_view: false,
+            secondary_state: EditorState::new(),
+            active_pane: 0,
         }
     }
 }
@@ -1263,7 +1329,10 @@ impl eframe::App for RNotepadApp {
                     self.status = if moved { "Moved tab backward".into() } else { "Tab is first".into() };
                 }
                 E::HideLines => self.status = "Hide lines toggle".into(),
-                E::SwitchView => self.status = "Switch to other view".into(),
+                E::SwitchView => {
+                    let active = self.switch_view();
+                    self.status = format!("Active view {active}");
+                }
                 E::FoldAll => {
                     let count = self.state.fold_all();
                     self.status = format!("Folded {count} block(s)");
@@ -2145,6 +2214,32 @@ impl eframe::App for RNotepadApp {
                 if plugins_button.clicked() {
                     self.show_plugins = !self.show_plugins;
                 }
+                if report_gui_test {
+                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                        let split_label = if self.split_view { "Close Split" } else { "Split View" };
+                        let split_resp = ui.button(split_label);
+                        let point = (split_resp.rect.center() + offset) * scale;
+                        eprintln!("RNP_GUI_SPLIT {:.0} {:.0}", point.x, point.y);
+                        let move_resp = ui.button("Move to Other View");
+                        let move_point = (move_resp.rect.center() + offset) * scale;
+                        eprintln!("RNP_GUI_SPLIT_MOVE {:.0} {:.0}", move_point.x, move_point.y);
+                        let switch_resp = ui.button("Switch View");
+                        let switch_point = (switch_resp.rect.center() + offset) * scale;
+                        eprintln!("RNP_GUI_SWITCH {:.0} {:.0}", switch_point.x, switch_point.y);
+                        if move_resp.clicked() {
+                            self.move_active_document_to_other_view();
+                            self.status = "Moved document to other view".into();
+                        }
+                        if switch_resp.clicked() {
+                            let active = self.switch_view();
+                            self.status = format!("Active view {active}");
+                        }
+                        if split_resp.clicked() {
+                            let split = self.toggle_split_view();
+                            self.status = if split { "Split view opened".into() } else { "Split view closed".into() };
+                        }
+                    }
+                }
                 #[cfg(windows)]
                 if !self.native_plugin_commands.is_empty() {
                     ui.menu_button("Native Plugins", |ui| {
@@ -2555,6 +2650,78 @@ impl eframe::App for RNotepadApp {
                     }
                 }
             });
+        }
+        if self.split_view {
+            egui::SidePanel::right("secondary-view")
+                .resizable(true)
+                .default_width(360.0)
+                .show(ctx, |ui| {
+                    let report_gui_test = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
+                    let transform = report_gui_test.then(|| gui_test_coordinates(ctx)).flatten();
+                    ui.horizontal(|ui| {
+                        ui.heading(format!("Secondary view (active {})", if self.active_pane == 1 { "yes" } else { "no" }));
+                        if ui.button("Move to Other View (secondary)").clicked() {
+                            self.move_active_document_to_other_view();
+                            self.status = "Moved document to other view".into();
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        for (index, doc) in self.secondary_state.documents.iter().enumerate() {
+                            let label = if doc.dirty { format!("{} *", doc.title) } else { doc.title.clone() };
+                            let tab = ui.selectable_label(index == self.secondary_state.active, label);
+                            if let Some((offset, scale)) = transform {
+                                let point = (tab.rect.center() + offset) * scale;
+                                eprintln!("RNP_GUI_SECONDARY_TAB {} {:.0} {:.0}", doc.title, point.x, point.y);
+                            }
+                            if tab.clicked() {
+                                self.secondary_state.active = index;
+                                self.active_pane = 1;
+                            }
+                        }
+                    });
+                    let save = ui.button("Save Secondary");
+                    if let Some((offset, scale)) = transform {
+                        let point = (save.rect.center() + offset) * scale;
+                        eprintln!("RNP_GUI_SECONDARY_SAVE {:.0} {:.0}", point.x, point.y);
+                    }
+                    if save.clicked() {
+                        self.status = match self.secondary_state.active_document_mut().save() {
+                            Ok(()) => {
+                                if report_gui_test {
+                                    eprintln!("RNP_GUI_SECONDARY_SAVED");
+                                }
+                                "Saved secondary view".into()
+                            }
+                            Err(error) => error.to_string(),
+                        };
+                    }
+                    let secondary_id = egui::Id::new(("secondary-document-editor", self.secondary_state.active));
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        let response = ui.add(
+                            egui::TextEdit::multiline(&mut self.secondary_state.active_document_mut().text)
+                                .id(secondary_id)
+                                .desired_width(f32::INFINITY)
+                                .desired_rows(24),
+                        );
+                        if let Some((offset, scale)) = transform {
+                            let point = (response.rect.center() + offset) * scale;
+                            eprintln!("RNP_GUI_SECONDARY_EDITOR {:.0} {:.0}", point.x, point.y);
+                        }
+                        if response.clicked() || response.changed() {
+                            self.active_pane = 1;
+                        }
+                        if response.changed() {
+                            self.secondary_state.active_document_mut().dirty = true;
+                            if report_gui_test {
+                                eprintln!(
+                                    "RNP_GUI_SECONDARY_VIEW 1 {} {}",
+                                    self.secondary_state.active_document().title,
+                                    self.secondary_state.active_document().text.len()
+                                );
+                            }
+                        }
+                    });
+                });
         }
         egui::CentralPanel::default().show(ctx, |ui| {
             let report_tabs = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
