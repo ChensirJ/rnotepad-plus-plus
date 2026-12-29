@@ -305,9 +305,14 @@ if mode == "print-pdf" {
         fail("Expected a replace mode and four window-relative control coordinates")
     }
     clickControl(0) // Find
+    Thread.sleep(forTimeInterval: 0.2)
     for code: CGKeyCode in [45, 14, 14, 2, 37, 14] { key(code) } // needle
+    Thread.sleep(forTimeInterval: 0.25)
     clickControl(2) // Replace
+    Thread.sleep(forTimeInterval: 0.2)
     for code: CGKeyCode in [35, 0, 17, 8, 4] { key(code) } // patch
+    Thread.sleep(forTimeInterval: 0.25)
     clickControl(mode == "miss-replace" ? 2 : 4)
+    Thread.sleep(forTimeInterval: 0.2)
     clickControl(mode == "miss-save" ? 0 : 6)
 }

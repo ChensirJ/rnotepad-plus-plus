@@ -2944,6 +2944,10 @@ fn remaining_edit_commands_match_notepadpp() {
         format_locale_datetime, ClipboardHistoryEntry, DateTimeParts,
     };
     let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    // Only the dedicated --remaining-commands run produces these fixtures.
+    // Other parity runs set RNP_NOTEPADPP_ORACLE for older fixtures, so skip
+    // oracle comparisons there instead of failing on absent files.
+    let oracle = oracle.filter(|root| root.join("paste-html-edited.bin").exists());
     let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let fixture_bytes = fixture.as_bytes();
     let start = fixture.find("  keep").unwrap();
