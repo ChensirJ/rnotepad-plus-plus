@@ -5066,25 +5066,31 @@ impl EditorState {
             }
             ScintillaAction::NewLine => {
                 let (start, end) = selection_range((anchor, caret));
-                let line = line_at(&text, caret);
-                let ls = line_start_by_index(&text, line);
-                let indent_end = {
-                    let le = line_end(&text, ls);
-                    let mut index = ls;
-                    while index < le {
-                        let ch = text[index..].chars().next().unwrap();
-                        if ch != ' ' && ch != '\t' {
-                            break;
-                        }
-                        index += ch.len_utf8();
-                    }
-                    index
-                };
-                let indent = &text[ls..indent_end];
-                let replacement = format!("{eol}{indent}");
                 let mut ranges = [(start, end)];
-                self.replace_selections(&mut ranges, &replacement);
-                collapse(selection, start + replacement.len());
+                self.replace_selections(&mut ranges, &eol);
+                let caret_pos = start + eol.len();
+                let working = self.active_document().text.clone();
+                let current_line = line_at(&working, caret_pos);
+                let mut previous_line = current_line as isize - 1;
+                while previous_line >= 0 {
+                    let ls = line_start_by_index(&working, previous_line as usize);
+                    if line_end(&working, ls) > ls {
+                        break;
+                    }
+                    previous_line -= 1;
+                }
+                if previous_line >= 0 {
+                    let indent = line_indentation(&working, previous_line as usize, tab);
+                    let mut updated = working.clone();
+                    let pos = set_line_indentation(&mut updated, current_line, indent, tab, true);
+                    if updated != working {
+                        let mut ranges = [(0, working.len())];
+                        self.replace_selections(&mut ranges, &updated);
+                    }
+                    collapse(selection, pos);
+                } else {
+                    collapse(selection, caret_pos);
+                }
             }
             ScintillaAction::Tab | ScintillaAction::BackTab => {
                 let forwards = action == ScintillaAction::Tab;
