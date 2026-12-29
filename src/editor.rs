@@ -1,6 +1,7 @@
 use crate::auto_completion::{AutocompleteConfig, CallTip, CompletionList, FunctionCallContext};
 use crate::language::Language;
 use encoding_rs::WINDOWS_1252;
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -55,6 +56,10 @@ pub struct Document {
     /// Explicit language override (NPPM_SETCURRENTLANGTYPE); `None` derives
     /// the language from the file extension.
     pub language: Option<Language>,
+    /// Zero-based bookmark lines (Notepad++ MARK_BOOKMARK).
+    pub bookmarks: Vec<usize>,
+    /// Zero-based header lines of collapsed code folds.
+    pub folded_headers: HashSet<usize>,
 }
 impl Document {
     pub fn new(title: impl Into<String>) -> Self {
@@ -69,6 +74,8 @@ impl Document {
             encoding: "UTF-8".into(),
             newline: "LF".into(),
             language: None,
+            bookmarks: Vec::new(),
+            folded_headers: HashSet::new(),
         }
     }
 
@@ -147,6 +154,8 @@ impl Document {
             rtl: false,
             encoding: encoding.into(),
             language: None,
+            bookmarks: Vec::new(),
+            folded_headers: HashSet::new(),
         })
     }
     pub fn save(&mut self) -> io::Result<()> {
@@ -1472,6 +1481,275 @@ impl EditorState {
             }
         }
         ranges
+    }
+
+    /// Fold headers with their last child line, matching Notepad++'s
+    /// `SCI_GETFOLDLEVEL` header/child relationship for the brace fixture.
+    pub fn fold_headers(&self) -> Vec<(usize, usize, usize)> {
+        let ranges = self.foldable_line_ranges();
+        ranges
+            .iter()
+            .map(|&(start, end)| {
+                let depth = ranges
+                    .iter()
+                    .filter(|&&(other_start, other_end)| {
+                        other_start < start && start <= other_end
+                    })
+                    .count()
+                    + 1;
+                (start, end, depth)
+            })
+            .collect()
+    }
+
+    pub fn line_index_at(&self, caret: usize) -> usize {
+        let text = &self.active_document().text;
+        text[..caret.min(text.len())]
+            .bytes()
+            .filter(|byte| *byte == b'\n')
+            .count()
+    }
+
+    pub fn line_start_offset(&self, line: usize) -> usize {
+        let text = &self.active_document().text;
+        text.split_inclusive('\n')
+            .take(line)
+            .map(str::len)
+            .sum::<usize>()
+            .min(text.len())
+    }
+
+    pub fn toggle_bookmark_at(&mut self, caret: usize) -> (usize, bool) {
+        let line = self.line_index_at(caret);
+        let doc = self.active_document_mut();
+        if let Some(index) = doc.bookmarks.iter().position(|bookmark| *bookmark == line) {
+            doc.bookmarks.remove(index);
+            (line, false)
+        } else {
+            doc.bookmarks.push(line);
+            doc.bookmarks.sort_unstable();
+            (line, true)
+        }
+    }
+
+    /// Move to the next/previous bookmark with Notepad++ wrap-around
+    /// (`bookmarkNext` scanning from line+1 / line-1 and retrying from the
+    /// document edge).
+    pub fn bookmark_step(&self, caret: usize, forward: bool) -> Option<usize> {
+        let doc = self.active_document();
+        if doc.bookmarks.is_empty() {
+            return None;
+        }
+        let line = self.line_index_at(caret);
+        let target = if forward {
+            doc.bookmarks
+                .iter()
+                .copied()
+                .find(|bookmark| *bookmark > line)
+                .or_else(|| doc.bookmarks.first().copied())
+        } else {
+            doc.bookmarks
+                .iter()
+                .copied()
+                .filter(|bookmark| *bookmark < line)
+                .next_back()
+                .or_else(|| doc.bookmarks.last().copied())
+        }?;
+        Some(self.line_start_offset(target))
+    }
+
+    /// Scintilla `SCI_BRACEMATCH`: the character before the caret has
+    /// priority; otherwise the character at the caret is used. Only matching
+    /// pairs `()`, `[]`, `{}`, `<>` are counted, ignoring nesting of other
+    /// pair types, matching `Document::BraceMatch`.
+    pub fn matching_brace_byte(&self, caret: usize) -> Option<(usize, usize)> {
+        let bytes = self.active_document().text.as_bytes();
+        let caret = caret.min(bytes.len());
+        let pair = |ch: u8| match ch {
+            b'(' => Some((b'(', b')', 1isize)),
+            b')' => Some((b')', b'(', -1)),
+            b'[' => Some((b'[', b']', 1)),
+            b']' => Some((b']', b'[', -1)),
+            b'{' => Some((b'{', b'}', 1)),
+            b'}' => Some((b'}', b'{', -1)),
+            b'<' => Some((b'<', b'>', 1)),
+            b'>' => Some((b'>', b'<', -1)),
+            _ => None,
+        };
+        let position = if caret > 0 && pair(bytes[caret - 1]).is_some() {
+            caret - 1
+        } else if caret < bytes.len() && pair(bytes[caret]).is_some() {
+            caret
+        } else {
+            return None;
+        };
+        let (open, close, direction) = pair(bytes[position])?;
+        let mut depth = 1isize;
+        let mut index = position as isize + direction;
+        while index >= 0 && (index as usize) < bytes.len() {
+            let ch = bytes[index as usize];
+            if ch == open || ch == close {
+                depth += if ch == open { 1 } else { -1 };
+                if depth == 0 {
+                    return Some((position, index as usize));
+                }
+            }
+            index += direction;
+        }
+        None
+    }
+
+    /// Ctrl+B: move the caret to the matching brace.
+    pub fn goto_matching_brace(&self, caret: usize) -> Option<usize> {
+        self.matching_brace_byte(caret).map(|(_, opposite)| opposite)
+    }
+
+    /// Ctrl+Alt+B: select both braces inclusively.
+    pub fn select_matching_braces(&self, caret: usize) -> Option<(usize, usize)> {
+        self.matching_brace_byte(caret).map(|(at, opposite)| {
+            let start = at.min(opposite);
+            let end = at.max(opposite) + 1;
+            (start, end)
+        })
+    }
+
+    pub fn fold_all(&mut self) -> usize {
+        let headers: Vec<usize> = self.fold_headers().into_iter().map(|(start, _, _)| start).collect();
+        let doc = self.active_document_mut();
+        doc.folded_headers = headers.iter().copied().collect();
+        headers.len()
+    }
+
+    pub fn unfold_all(&mut self) -> usize {
+        let count = self.active_document().folded_headers.len();
+        self.active_document_mut().folded_headers.clear();
+        count
+    }
+
+    pub fn header_containing(&self, line: usize) -> Option<usize> {
+        let headers = self.fold_headers();
+        headers
+            .iter()
+            .filter(|&&(start, end, _)| start <= line && line <= end)
+            .max_by_key(|&&(start, _, _)| start)
+            .map(|&(start, _, _)| start)
+    }
+
+    /// Ctrl+Alt+F: collapse the fold header for the caret line (or its
+    /// enclosing header).
+    pub fn fold_at(&mut self, caret: usize) -> Option<usize> {
+        let line = self.line_index_at(caret);
+        let header = self.header_containing(line)?;
+        self.active_document_mut().folded_headers.insert(header);
+        Some(header)
+    }
+
+    /// Ctrl+Alt+Shift+F: expand the fold header for the caret line.
+    pub fn unfold_at(&mut self, caret: usize) -> Option<usize> {
+        let line = self.line_index_at(caret);
+        let header = self.header_containing(line)?;
+        self.active_document_mut().folded_headers.remove(&header);
+        Some(header)
+    }
+
+    /// Fold/unfold all headers at a one-based nesting depth.
+    pub fn fold_level(&mut self, level: usize, collapse: bool) -> usize {
+        let headers: Vec<(usize, usize)> = self
+            .fold_headers()
+            .into_iter()
+            .filter(|&(_, _, depth)| depth == level)
+            .map(|(start, end, _)| (start, end))
+            .collect();
+        let mut count = 0usize;
+        for (start, _) in headers {
+            if collapse {
+                self.active_document_mut().folded_headers.insert(start);
+                count += 1;
+            } else {
+                self.active_document_mut().folded_headers.remove(&start);
+                count += 1;
+            }
+        }
+        count
+    }
+
+    pub fn line_is_hidden(&self, line: usize, folded: &HashSet<usize>) -> bool {
+        self.fold_headers().iter().any(|&(start, end, _)| {
+            folded.contains(&start) && line > start && line <= end
+        })
+    }
+
+    pub fn select_document(&mut self, index: usize) -> bool {
+        if index < self.documents.len() {
+            self.active = index;
+            true
+        } else if self.documents.len() > 1 {
+            self.active = self.documents.len() - 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn step_document(&mut self, forward: bool) -> bool {
+        if self.documents.len() <= 1 {
+            return false;
+        }
+        self.active = if forward {
+            (self.active + 1) % self.documents.len()
+        } else {
+            (self.active + self.documents.len() - 1) % self.documents.len()
+        };
+        true
+    }
+
+    /// Ctrl+Shift+Next / Ctrl+Shift+Prior: swap the active tab with its
+    /// neighbor and keep it active, as `IDM_VIEW_TAB_MOVEFORWARD/BACKWARD`.
+    pub fn move_active_tab(&mut self, forward: bool) -> bool {
+        let current = self.active;
+        let target = if forward {
+            if current + 1 >= self.documents.len() {
+                return false;
+            }
+            current + 1
+        } else {
+            if current == 0 {
+                return false;
+            }
+            current - 1
+        };
+        self.documents.swap(current, target);
+        self.active = target;
+        true
+    }
+
+    /// Close every document and leave one empty untitled tab
+    /// (`IDM_FILE_CLOSEALL`).
+    pub fn close_all_documents(&mut self) {
+        self.selection_mark = None;
+        self.column_mark = None;
+        self.undo.clear();
+        self.redo.clear();
+        self.documents.clear();
+        self.documents.push(Document::new("Untitled"));
+        self.active = 0;
+    }
+
+    /// Reload the active document from its file, preserving the caret when
+    /// still valid (`IDM_FILE_RELOAD`).
+    pub fn reload_active_document(&mut self, caret: usize) -> io::Result<bool> {
+        let Some(path) = self.active_document().path.clone() else {
+            return Ok(false);
+        };
+        let mut fresh = Document::open(path)?;
+        fresh.language = self.active_document().language;
+        self.save_undo();
+        let doc = self.active_document_mut();
+        *doc = fresh;
+        doc.dirty = false;
+        let caret = caret.min(doc.text.len());
+        self.selection_mark = Some((caret, caret));
+        Ok(true)
     }
 
     pub fn copy_selection(&self, anchor: usize, caret: usize) -> Option<&str> {

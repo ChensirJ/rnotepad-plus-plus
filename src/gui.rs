@@ -187,15 +187,6 @@ fn shortcut_effect(
     Some(effect)
 }
 
-fn current_line_number(cursor_set: &CursorSet, text: &str) -> usize {
-    let position = cursor_set.positions.first().map_or(0, |(_, p)| *p);
-    text[..position.min(text.len())]
-        .bytes()
-        .filter(|byte| *byte == b'\n')
-        .count()
-        + 1
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum AcceleratorKey {
     Char(char),
@@ -330,10 +321,8 @@ pub struct RNotepadApp {
     cursor_set: CursorSet,
     show_plugins: bool,
     vim_insert: bool,
-    bookmarks: Vec<usize>,
     macro_recording: EditorMacro,
     recording_macro: bool,
-    folded_blocks: HashSet<usize>,
     #[cfg(windows)]
     native_plugin_commands: Vec<crate::notepadpp_plugin::PluginCommandInfo>,
     #[cfg(windows)]
@@ -521,10 +510,8 @@ impl Default for RNotepadApp {
             cursor_set: CursorSet::default(),
             show_plugins: false,
             vim_insert: true,
-            bookmarks: Vec::new(),
             macro_recording: EditorMacro::default(),
             recording_macro: false,
-            folded_blocks: HashSet::new(),
             #[cfg(windows)]
             native_plugin_commands: Vec::new(),
             #[cfg(windows)]
@@ -538,7 +525,7 @@ impl RNotepadApp {
         let id = egui::Id::new(("document-editor", self.state.active));
         egui::TextEdit::load_state(ctx, id)
             .and_then(|state| state.cursor.char_range())
-            .filter(|_| self.folded_blocks.is_empty())
+            .filter(|_| self.state.active_document().folded_headers.is_empty())
             .map_or_else(
                 || (0, 0),
                 |range| {
@@ -1039,7 +1026,6 @@ impl eframe::App for RNotepadApp {
             (AcceleratorKey::Char('W'), true, false, true),
             (AcceleratorKey::Char('P'), true, false, false),
             (AcceleratorKey::Char('T'), true, false, true),
-            (AcceleratorKey::Char('T'), true, false, true),
             (AcceleratorKey::F1, false, false, false),
             (AcceleratorKey::F3, false, false, false),
             (AcceleratorKey::F3, false, false, true),
@@ -1126,10 +1112,15 @@ impl eframe::App for RNotepadApp {
                 }
                 E::OpenDocument => self.status = "Open uses the native file dialog".into(),
                 E::ReloadDocument => {
-                    if let Some(path) = self.state.active_document().path.clone() {
-                        let _ = self.state.open_document(&path);
-                    }
-                    self.status = "Reloaded from disk".into();
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    self.status = match self.state.reload_active_document(caret) {
+                        Ok(true) => {
+                            self.set_editor_caret(ctx, caret);
+                            "Reloaded from disk".into()
+                        }
+                        Ok(false) => "Reload skipped for untitled document".into(),
+                        Err(error) => error.to_string(),
+                    };
                 }
                 E::SaveAs => self.status = "Save As uses the native file dialog".into(),
                 E::SaveAll => {
@@ -1143,7 +1134,8 @@ impl eframe::App for RNotepadApp {
                 }
                 E::Close => { self.close_active_document(); self.status = "Closed document".into(); }
                 E::CloseAll => {
-                    while self.state.documents.len() > 1 { self.close_active_document(); }
+                    self.state.close_all_documents();
+                    self.cursor_set = CursorSet::default();
                     self.status = "Closed all documents".into();
                 }
                 E::Print => self.status = "Print".into(),
@@ -1169,85 +1161,109 @@ impl eframe::App for RNotepadApp {
                 E::PreviousFound => self.status = "Go to previous search result".into(),
                 E::NextFound => self.status = "Go to next search result".into(),
                 E::GoToLine => self.status = "Go to Line panel".into(),
-                E::MatchingBrace => self.status = "Go to matching brace".into(),
-                E::SelectMatchingBraces => self.status = "Select matching braces".into(),
+                E::MatchingBrace => {
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    if let Some(target) = self.state.goto_matching_brace(caret) {
+                        self.cursor_set.positions = vec![(target, target)];
+                        self.set_editor_caret(ctx, target);
+                        self.status = format!("Moved to matching brace at byte {target}");
+                    } else {
+                        self.status = "No matching brace".into();
+                    }
+                }
+                E::SelectMatchingBraces => {
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    if let Some((start, end)) = self.state.select_matching_braces(caret) {
+                        self.cursor_set.positions = vec![(start, end)];
+                        self.set_editor_caret(ctx, start);
+                        self.status = format!("Selected matching braces at {start}..{end}");
+                    } else {
+                        self.status = "No matching braces".into();
+                    }
+                }
                 E::Mark => self.status = "Toggled find mark".into(),
                 E::PreviousMarker(label) => self.status = format!("Previous style marker {label}"),
                 E::NextMarker(label) => self.status = format!("Next style marker {label}"),
                 E::ToggleBookmark => {
-                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text);
-                    if let Some(index) = self.bookmarks.iter().position(|bookmark| *bookmark == line) {
-                        self.bookmarks.remove(index);
-                    } else {
-                        self.bookmarks.push(line);
-                        self.bookmarks.sort_unstable();
-                    }
-                    self.status = format!("Toggled bookmark on line {line}");
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    let (line, added) = self.state.toggle_bookmark_at(caret);
+                    let verb = if added { "Added" } else { "Removed" };
+                    self.status = format!("{verb} bookmark on line {}", line + 1);
                 }
                 E::NextBookmark => {
-                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text);
-                    if let Some(next) = self.bookmarks.iter().copied()
-                        .find(|bookmark| *bookmark > line)
-                        .or_else(|| self.bookmarks.first().copied())
-                    {
-                        let offset = self.state.active_document().text.lines().take(next - 1)
-                            .map(|line| line.len() + 1).sum();
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    if let Some(offset) = self.state.bookmark_step(caret, true) {
                         self.cursor_set.positions = vec![(offset, offset)];
-                        self.status = format!("Moved to next bookmark line {next}");
+                        self.set_editor_caret(ctx, offset);
+                        self.status = format!("Moved to next bookmark at byte {offset}");
+                    } else {
+                        self.status = "No bookmarks".into();
                     }
                 }
                 E::PreviousBookmark => {
-                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text);
-                    if let Some(previous) = self.bookmarks.iter().copied()
-                        .filter(|bookmark| *bookmark < line).next_back()
-                    {
-                        let offset = self.state.active_document().text.lines().take(previous - 1)
-                            .map(|line| line.len() + 1).sum();
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    if let Some(offset) = self.state.bookmark_step(caret, false) {
                         self.cursor_set.positions = vec![(offset, offset)];
-                        self.status = format!("Moved to previous bookmark line {previous}");
+                        self.set_editor_caret(ctx, offset);
+                        self.status = format!("Moved to previous bookmark at byte {offset}");
+                    } else {
+                        self.status = "No bookmarks".into();
                     }
                 }
                 E::FullScreen => self.status = "Full screen toggle".into(),
                 E::PostIt => self.status = "Post-it toggle".into(),
                 E::SelectTab(number) => {
-                    if number <= self.state.documents.len() {
-                        self.state.active = number - 1;
-                    }
+                    self.state.select_document(number.saturating_sub(1));
                     self.status = format!("Tab {number}");
                 }
                 E::NextTab => {
-                    if self.state.documents.len() > 1 {
-                        self.state.active = (self.state.active + 1) % self.state.documents.len();
-                    }
+                    self.state.step_document(true);
                     self.status = "Next tab".into();
                 }
                 E::PreviousTab => {
-                    if self.state.documents.len() > 1 {
-                        self.state.active = (self.state.active + self.state.documents.len() - 1) % self.state.documents.len();
-                    }
+                    self.state.step_document(false);
                     self.status = "Previous tab".into();
                 }
-                E::MoveTabForward => self.status = "Move tab forward".into(),
-                E::MoveTabBackward => self.status = "Move tab backward".into(),
+                E::MoveTabForward => {
+                    let moved = self.state.move_active_tab(true);
+                    self.status = if moved { "Moved tab forward".into() } else { "Tab is last".into() };
+                }
+                E::MoveTabBackward => {
+                    let moved = self.state.move_active_tab(false);
+                    self.status = if moved { "Moved tab backward".into() } else { "Tab is first".into() };
+                }
                 E::HideLines => self.status = "Hide lines toggle".into(),
                 E::SwitchView => self.status = "Switch to other view".into(),
                 E::FoldAll => {
-                    self.folded_blocks = self.state.foldable_line_ranges().into_iter().map(|(start, _)| start).collect();
-                    self.status = "Fold all".into();
+                    let count = self.state.fold_all();
+                    self.status = format!("Folded {count} block(s)");
                 }
-                E::UnfoldAll => { self.folded_blocks.clear(); self.status = "Unfold all".into(); }
+                E::UnfoldAll => {
+                    let count = self.state.unfold_all();
+                    self.status = format!("Unfolded {count} block(s)");
+                }
                 E::FoldCurrent => {
-                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text).saturating_sub(1);
-                    if self.folded_blocks.contains(&line) {
-                        self.folded_blocks.remove(&line);
-                    } else {
-                        self.folded_blocks.insert(line);
-                    }
-                    self.status = format!("Folded line {}", line + 1);
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    self.status = match self.state.fold_at(caret) {
+                        Some(header) => format!("Folded line {}", header + 1),
+                        None => "No foldable block at caret".into(),
+                    };
                 }
-                E::UnfoldCurrent => { self.folded_blocks.clear(); self.status = "Unfold current".into(); }
-                E::FoldLevel(level) => self.status = format!("Fold level {level}"),
-                E::UnfoldLevel(level) => self.status = format!("Unfold level {level}"),
+                E::UnfoldCurrent => {
+                    let caret = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
+                    self.status = match self.state.unfold_at(caret) {
+                        Some(header) => format!("Unfolded line {}", header + 1),
+                        None => "No folded block at caret".into(),
+                    };
+                }
+                E::FoldLevel(level) => {
+                    let count = self.state.fold_level(level, true);
+                    self.status = format!("Folded {count} block(s) at level {level}");
+                }
+                E::UnfoldLevel(level) => {
+                    let count = self.state.fold_level(level, false);
+                    self.status = format!("Unfolded {count} block(s) at level {level}");
+                }
                 E::MacroPlayback => {
                     self.macro_recording.replay(&mut self.state, &mut self.cursor_set);
                     self.status = "Replayed recorded macro".into();
@@ -1648,7 +1664,7 @@ impl eframe::App for RNotepadApp {
                                 let id = egui::Id::new(("document-editor", self.state.active));
                                 let (anchor, caret) = egui::TextEdit::load_state(ctx, id)
                                     .and_then(|state| state.cursor.char_range())
-                                    .filter(|_| self.folded_blocks.is_empty())
+                                    .filter(|_| self.state.active_document().folded_headers.is_empty())
                                     .map_or_else(
                                         || (0, 0),
                                         |range| {
@@ -2533,7 +2549,7 @@ impl eframe::App for RNotepadApp {
                 ui.menu_button("Code Folds", |ui| {
                     let ranges = self.state.foldable_line_ranges();
                     for (start, end) in ranges {
-                        let folded = self.folded_blocks.contains(&start);
+                        let folded = self.state.active_document().folded_headers.contains(&start);
                         if ui
                             .button(format!(
                                 "{} {}-{}",
@@ -2543,10 +2559,11 @@ impl eframe::App for RNotepadApp {
                             ))
                             .clicked()
                         {
+                            let doc = self.state.active_document_mut();
                             if folded {
-                                self.folded_blocks.remove(&start);
+                                doc.folded_headers.remove(&start);
                             } else {
-                                self.folded_blocks.insert(start);
+                                doc.folded_headers.insert(start);
                             }
                         }
                     }
@@ -2602,7 +2619,7 @@ impl eframe::App for RNotepadApp {
             ui.separator();
             let font_size = self.config.font_size;
             let language = Language::from_path(self.state.active_document().path.as_deref());
-            let folded = self.folded_blocks.clone();
+            let folded = self.state.active_document().folded_headers.clone();
             let source_text = self.state.active_document().text.clone();
             let mut visible_lines = Vec::new();
             let display_text = if folded.is_empty() {

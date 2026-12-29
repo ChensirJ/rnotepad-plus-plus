@@ -72,6 +72,7 @@ def main():
     mode.add_argument("--scintilla-actions", action="store_true")
     mode.add_argument("--host-metadata", action="store_true")
     mode.add_argument("--non-edit-accelerators", action="store_true")
+    mode.add_argument("--accelerator-effects", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -283,6 +284,9 @@ def main():
             fixture = "αlpha ΑLPHA xαlpha αlpha_\r\n(αlpha)\n".encode()
         if args.read_only:
             fixture = b"read only fixture\r\nsecond line\n"
+        if args.accelerator_effects:
+            fixture = b"int main() {\n  if (x) {\n    y();\n  }\n  z();\n}\n"
+            document = document_dir / "effects.cpp"
         document.write_bytes(fixture)
         if args.remaining_commands:
             # Disable DirectWrite so RTL/LTR (WS_EX_LAYOUTRTL) actually applies
@@ -328,7 +332,7 @@ def main():
             plugin_fixtures = [("views", "ParityViews")]
         elif args.host_metadata:
             plugin_fixtures = [("host", "ParityHost")]
-        elif args.non_edit_accelerators:
+        elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
@@ -428,6 +432,12 @@ def main():
             peer = document_dir / "前 α.txt"
             peer.write_bytes(b"peer\n")
             startup_files.insert(0, str(peer))
+        if args.accelerator_effects:
+            peer_a = document_dir / "peer_a.txt"
+            peer_b = document_dir / "peer_b.txt"
+            peer_a.write_bytes(b"peer A\n")
+            peer_b.write_bytes(b"peer B longer\n")
+            startup_files = [str(peer_a), str(document), str(peer_b)]
         if args.dual_view:
             primary = document_dir / "primary.txt"
             primary.write_bytes("Primary α\r\nA".encode())
@@ -459,6 +469,169 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.accelerator_effects:
+                    from ctypes import wintypes as wt
+                    user.GetForegroundWindow.restype = wt.HWND
+                    user.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, c.c_int]
+                    user.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, c.c_int]
+                    user.GetWindowThreadProcessId.argtypes = [wt.HWND, c.POINTER(wt.DWORD)]
+                    user.GetClientRect.argtypes = [wt.HWND, c.POINTER(wt.RECT)]
+                    user.ClientToScreen.argtypes = [wt.HWND, c.POINTER(wt.POINT)]
+                    user.SetCursorPos.argtypes = [c.c_int, c.c_int]
+                    user.keybd_event.argtypes = [wt.BYTE, wt.BYTE, wt.DWORD, c.c_size_t]
+
+                    subprocess.run([
+                        "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                        "$ws = New-Object -ComObject WScript.Shell; "
+                        f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
+                    ], check=True, timeout=20)
+                    client = wt.RECT()
+                    user.GetClientRect(frame, c.byref(client))
+                    point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
+                    user.ClientToScreen(frame, c.byref(point))
+                    user.SetCursorPos(point.x, point.y)
+                    user.mouse_event(2, 0, 0, 0, 0)
+                    time.sleep(0.05)
+                    user.mouse_event(4, 0, 0, 0, 0)
+                    time.sleep(0.2)
+
+                    def press(vk, ctrl=False, alt=False, shift=False):
+                        mods = []
+                        if ctrl:
+                            mods.append(0x11)
+                        if alt:
+                            mods.append(0x12)
+                        if shift:
+                            mods.append(0x10)
+                        for code in mods:
+                            user.keybd_event(code, 0, 0, 0)
+                        user.keybd_event(vk, 0, 0, 0)
+                        time.sleep(0.03)
+                        user.keybd_event(vk, 0, 2, 0)
+                        for code in reversed(mods):
+                            user.keybd_event(code, 0, 2, 0)
+                        time.sleep(0.25)
+
+                    def marker(line):
+                        return 1 if (send(view, 2046, line) & (1 << 20)) else 0  # SCI_MARKERGET
+
+                    def expanded(line):
+                        return 1 if send(view, 2230, line) else 0  # SCI_GETFOLDEXPANDED
+
+                    def caret_pos():
+                        return send(view, 2008)  # SCI_GETCURRENTPOS
+
+                    def caret_line():
+                        return send(view, 2166, caret_pos())  # SCI_LINEFROMPOSITION
+
+                    def goto_line(line):
+                        send(view, 2024, line)  # SCI_GOTOLINE
+                        time.sleep(0.05)
+
+                    lines = []
+                    goto_line(2)
+                    press(0x71, ctrl=True)  # Ctrl+F2 toggle bookmark
+                    lines.append(("bookmark_add", str(marker(2))))
+                    press(0x71, ctrl=True)
+                    lines.append(("bookmark_remove", str(marker(2))))
+                    goto_line(1)
+                    press(0x71, ctrl=True)
+                    goto_line(4)
+                    press(0x71, ctrl=True)
+                    goto_line(0)
+                    press(0x71)  # F2 next bookmark
+                    lines.append(("bookmark_next_1", str(caret_line())))
+                    press(0x71)
+                    lines.append(("bookmark_next_2", str(caret_line())))
+                    press(0x71)
+                    lines.append(("bookmark_next_wrap", str(caret_line())))
+                    press(0x71, shift=True)
+                    lines.append(("bookmark_prev_wrap", str(caret_line())))
+
+                    fixture_text = fixture.decode()
+                    open_paren = fixture_text.index("(")
+                    close_paren = fixture_text.index(")")
+                    goto_pos = open_paren + 1
+                    send(view, 2025, goto_pos)  # SCI_GOTOPOS after '('
+                    press(0x42, ctrl=True)  # Ctrl+B
+                    lines.append(("brace_caret", f"{send(view, 2009)},{caret_pos()}"))
+                    send(view, 2025, goto_pos)
+                    press(0x42, ctrl=True, alt=True)  # Ctrl+Alt+B
+                    lines.append(("brace_select", f"{send(view, 2143)},{send(view, 2145)}"))
+                    lines.append(("brace_expected", f"{open_paren},{close_paren}"))
+
+                    goto_line(0)
+                    press(0x30, alt=True)  # Alt+0 fold all
+                    lines.append(("fold_all", f"{expanded(0)},{expanded(1)}"))
+                    press(0x30, alt=True, shift=True)
+                    lines.append(("unfold_all", f"{expanded(0)},{expanded(1)}"))
+                    goto_line(1)
+                    press(0x46, ctrl=True, alt=True)  # Ctrl+Alt+F
+                    lines.append(("fold_current", str(expanded(1))))
+                    press(0x46, ctrl=True, alt=True, shift=True)
+                    lines.append(("unfold_current", str(expanded(1))))
+                    goto_line(0)
+                    press(0x31, alt=True)
+                    lines.append(("fold_level1", str(expanded(0))))
+                    press(0x31, alt=True, shift=True)
+                    lines.append(("unfold_level1", str(expanded(0))))
+                    press(0x32, alt=True)
+                    lines.append(("fold_level2", str(expanded(1))))
+                    press(0x32, alt=True, shift=True)
+                    lines.append(("unfold_level2", str(expanded(1))))
+
+                    # Locate the effects.cpp tab by length (peer tabs are
+                    # distinct lengths) and activate it via NPPM_ACTIVATEDOC.
+                    effects_index = None
+                    for index in range(3):
+                        send(frame, 1052, 0, index)  # NPPM_ACTIVATEDOC main view
+                        time.sleep(0.1)
+                        if send(view, 2006) == len(fixture):
+                            effects_index = index
+                            break
+                    if effects_index is None:
+                        raise RuntimeError("Did not locate effects.cpp startup tab")
+                    send(frame, 1052, 0, effects_index)
+                    time.sleep(0.1)
+                    lines.append(("start_len", str(send(view, 2006))))
+                    lines.append(("tab_select_eff_len", str(send(view, 2006))))
+                    numpad = [0x63, 0x60, 0x62][effects_index]  # by 1-based tab index
+                    press(numpad, ctrl=True)
+                    press(0x22, ctrl=True)  # Ctrl+Next wraps at last tab
+                    lines.append(("tab_next_len", str(send(view, 2006))))
+                    press(0x22, ctrl=True)
+                    lines.append(("tab_next2_len", str(send(view, 2006))))
+                    press(0x21, ctrl=True)  # Ctrl+Prior back
+                    lines.append(("tab_prev_len", str(send(view, 2006))))
+                    press(0x22, ctrl=True, shift=True)  # move tab forward
+                    lines.append(("tab_move_width", str(send(view, 2006))))
+                    press(0x61, ctrl=True)  # Ctrl+Numpad1 selects first tab
+                    lines.append(("tab_first_after_move_len", str(send(view, 2006))))
+                    send(frame, 1052, 0, effects_index)
+                    press(0x22, ctrl=True)
+                    press(0x21, ctrl=True)
+                    lines.append(("tab_restore_len", str(send(view, 2006))))
+
+                    # Reload from disk after replacing the file.
+                    send(frame, 1052, 0, effects_index)
+                    time.sleep(0.1)
+                    updated = b"int main() {\n  return 0;\n}\n"
+                    document.write_bytes(updated)
+                    press(0x52, ctrl=True)  # Ctrl+R
+                    time.sleep(0.2)
+                    lines.append(("reload_len", str(send(view, 2006))))
+                    lines.append(("reload_text", contents().decode()))
+                    trace = root / "accelerator-effects.txt"
+                    trace.write_text(
+                        "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",
+                        encoding="utf-8", newline="\n")
+                    print(f"Notepad++ v8.8.8 accelerator effects captured: {len(lines)}", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--features", "gui", "--test", "e2e_workflow",
+                        "non_edit_accelerator_effects_match_notepadpp", "--", "--exact", "--nocapture",
+                    ], env={**os.environ, "RNP_ACCEL_EFFECT_ORACLE": str(root)},
+                        check=True, timeout=120)
+                    return
                 if args.non_edit_accelerators:
                     # Real Windows keyboard accelerator delivery against the
                     # official v8.8.8 executable.

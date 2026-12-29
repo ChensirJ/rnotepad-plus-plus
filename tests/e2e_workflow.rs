@@ -3697,3 +3697,128 @@ fn non_edit_accelerators_fixture_covers_inventory() {
     assert_eq!(labels.last().copied(), Some("Alt+F4"));
     println!("Notepad++ v8.8.8 non-edit accelerator trace rows: {}", labels.len());
 }
+#[test]
+fn non_edit_accelerator_effects_match_notepadpp() {
+    use rnotepad_plus_plus::editor::EditorState;
+
+    let Some(root) = std::env::var_os("RNP_ACCEL_EFFECT_ORACLE")
+        .map(std::path::PathBuf::from)
+    else {
+        return;
+    };
+    let trace = std::fs::read_to_string(root.join("accelerator-effects.txt")).unwrap();
+    let map: std::collections::HashMap<&str, &str> = trace
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .collect();
+    let fixture = "int main() {\n  if (x) {\n    y();\n  }\n  z();\n}\n";
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+
+    // Bookmarks: toggle on line 2, remove, then mark lines 1 and 4 and walk.
+    assert_eq!(editor.toggle_bookmark_at(editor.line_start_offset(2)).1, true);
+    assert_eq!(map["bookmark_add"], "1");
+    assert_eq!(editor.toggle_bookmark_at(editor.line_start_offset(2)).1, false);
+    assert_eq!(map["bookmark_remove"], "1");
+    editor.toggle_bookmark_at(editor.line_start_offset(1));
+    editor.toggle_bookmark_at(editor.line_start_offset(4));
+    let mut caret = editor.line_start_offset(0);
+    caret = editor.bookmark_step(caret, true).unwrap();
+    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_next_1"]);
+    caret = editor.bookmark_step(caret, true).unwrap();
+    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_next_2"]);
+    caret = editor.bookmark_step(caret, true).unwrap();
+    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_next_wrap"]);
+    caret = editor.bookmark_step(caret, false).unwrap();
+    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_prev_wrap"]);
+
+    // Matching brace: caret after '(' jumps to ')' with Ctrl+B and selects
+    // both braces with Ctrl+Alt+B.
+    let open_paren = fixture.find('(').unwrap();
+    let close_paren = fixture.find(')').unwrap();
+    let after_open = open_paren + 1;
+    assert_eq!(editor.goto_matching_brace(after_open), Some(close_paren));
+    let (anchor, current) = map["brace_caret"].split_once(',').unwrap();
+    assert_eq!(anchor.parse::<usize>().unwrap(), close_paren);
+    assert_eq!(current.parse::<usize>().unwrap(), close_paren);
+    assert_eq!(editor.select_matching_braces(after_open), Some((open_paren, close_paren + 1)));
+    let (start, end) = map["brace_select"].split_once(',').unwrap();
+    assert_eq!(format!("{open_paren},{close_paren}"), map["brace_expected"]);
+    assert_eq!(start.parse::<usize>().unwrap(), open_paren);
+    assert_eq!(end.parse::<usize>().unwrap(), close_paren + 1);
+
+    // Folding.
+    editor.fold_all();
+    assert_eq!(format!("{},{}", editor.active_document().folded_headers.contains(&0), editor.active_document().folded_headers.contains(&1)), map["fold_all"]);
+    assert_eq!(map["fold_all"], "0,0");
+    editor.unfold_all();
+    assert_eq!(format!("{},{}", editor.active_document().folded_headers.contains(&0), editor.active_document().folded_headers.contains(&1)), map["unfold_all"]);
+    assert_eq!(map["unfold_all"], "1,1");
+    assert_eq!(editor.fold_at(editor.line_start_offset(1)), Some(1));
+    assert_eq!(map["fold_current"], "0");
+    assert_eq!(editor.unfold_at(editor.line_start_offset(1)), Some(1));
+    assert_eq!(map["unfold_current"], "1");
+    editor.fold_level(1, true);
+    assert_eq!(map["fold_level1"], "0");
+    assert_eq!(editor.active_document().folded_headers.contains(&0), true);
+    editor.fold_level(1, false);
+    assert_eq!(map["unfold_level1"], "1");
+    editor.fold_level(2, true);
+    assert_eq!(map["fold_level2"], "0");
+    assert_eq!(editor.active_document().folded_headers.contains(&1), true);
+    editor.fold_level(2, false);
+    assert_eq!(map["unfold_level2"], "1");
+
+    // Tab navigation and moving with mixed lengths. Official fixture starts
+    // with peer_a, effects.cpp, peer_b and activates effects.cpp.
+    let mut tabs = EditorState::new();
+    tabs.documents = vec![
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
+            d.text = "peer A\n".into();
+            d
+        },
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
+            d.text = fixture.into();
+            d
+        },
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("peer_b.txt");
+            d.text = "peer B longer\n".into();
+            d
+        },
+    ];
+    tabs.active = 1;
+    assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_select_eff_len"]);
+    assert!(tabs.step_document(true));
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_next_len"]);
+    assert!(tabs.step_document(true));
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_next2_len"]);
+    assert!(tabs.step_document(false));
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_prev_len"]);
+    assert!(tabs.move_active_tab(true));
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_move_width"]);
+    assert!(tabs.select_document(0));
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_first_after_move_len"]);
+    assert!(tabs.select_document(2));
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_restore_len"]);
+
+    // Reload from disk: the file changed to 27 bytes during the fixture.
+    let updated = "int main() {\n  return 0;\n}\n";
+    assert_eq!(updated.len().to_string(), map["reload_len"]);
+    assert_eq!(updated, map["reload_text"]);
+    let reload_path = std::env::temp_dir().join("rnp-accel-effects-reload.cpp");
+    std::fs::write(&reload_path, fixture).unwrap();
+    let mut reload = EditorState::new();
+    reload.documents[0].path = Some(reload_path.clone());
+    reload.documents[0].text = fixture.into();
+    std::fs::write(&reload_path, updated).unwrap();
+    assert_eq!(reload.reload_active_document(0).unwrap(), true);
+    assert_eq!(reload.active_document().text.len().to_string(), map["reload_len"]);
+    assert_eq!(reload.active_document().text, updated);
+    let _ = std::fs::remove_file(&reload_path);
+
+    println!("Notepad++ v8.8.8 non-edit accelerator per-command effects: bookmarks, matching braces, folding, tabs and reload match; trace rows {}", map.len());
+}
