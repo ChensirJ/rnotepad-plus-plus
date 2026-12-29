@@ -13,6 +13,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `getFuncsArray` | UTF-16 command table; `&` mnemonic tolerant lookup | URL Plugin, NppConverter, mimeTools |
 | `beNotified` | Synchronous lifecycle notifications with `NPPN_*` codes | Notification fixture and GUI notification trace |
 | `messageProc` | Host window message entry point | Bridge fixture trace |
+| `getName` / `getFuncsArray` enumeration | `notepadpp_plugin::list_commands` reads UTF-16 command labels without invoking commands; the Windows GUI Plugin manager scans `~/.rnotepad-plus-plus/plugins/*.dll` and exposes `Native Plugins: <plugin>: <label>` menu entries that run the command against the active document | `fixtures/notepadpp_host/ParityHost.cpp` command-table assertion and `fixtures/notepadpp_probe_rust` cross-platform loader test; GUI scan relies on the same Windows ABI and is not yet exercised by a native GUI test |
 
 ## Scintilla messages (primary or selected active view)
 
@@ -69,6 +70,9 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 
 - Plugin UI/dialog rendering, split-view live GUI interaction, asynchronous plugin callbacks and
   plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
+- Native plugin command discovery is present in the Plugin manager and Native Plugins menu, but
+  no native-GUI test clicks a discovered command; the command path is exercised through the
+  synchronous bridge fixtures only.
 - The host metadata fixture compares one mixed-EOL document on Windows x64; `NPPM_GETNPPDIRECTORY`,
   `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETNBOPENFILES`, `NPPM_GETCURRENTDOCINDEX`,
   `NPPM_MODELESSDIALOG` and deprecated open-filename messages remain uncovered (the open-file
