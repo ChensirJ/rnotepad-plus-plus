@@ -677,7 +677,7 @@ def windows_input(process, log, mode):
         offset = log.stat().st_size
         click(*locator(b"RNP_GUI_SECONDARY_EDITOR"))
         press(ord("A"), 0x11)
-        type_letters("split-edit")
+        type_letters("editedview")
         wait_for_gui_log(process, log,
                          rb"^RNP_GUI_SECONDARY_VIEW 1 document\.txt 10\r?$",
                          "secondary view edit", offset=offset)
@@ -686,12 +686,24 @@ def windows_input(process, log, mode):
         expect_action(process, log, b"RNP_GUI_SECONDARY_SAVED",
                       "secondary view Save", offset=offset)
         actual = (log.parent / "document.txt").read_bytes()
-        if actual != b"split-edit":
-            raise AssertionError(f"Split view Save mismatch: expected b'split-edit', got {actual!r}")
-        click(*locator(b"RNP_GUI_SWITCH"))
-        expect_action(process, log, b"RNP_GUI_STATUS Active view 0",
-                      "switch back to primary view")
-        print("win32 GUI (split-view): secondary view edited and saved independently", flush=True)
+        if actual != b"editedview":
+            raise AssertionError(f"Split view Save mismatch: expected b'editedview', got {actual!r}")
+        click(*locator(b"RNP_GUI_SECONDARY_MOVE"))
+        wait_for_gui_log(process, log, rb"^RNP_GUI_VIEW 0 document\.txt 10\r?$",
+                         "document moved back to primary view")
+        offset = log.stat().st_size
+        click(*locator(b"RNP_GUI_EDITOR"))
+        press(ord("A"), 0x11)
+        type_letters("primaryedit")
+        wait_for_gui_log(process, log, rb"^RNP_GUI_EDITED_BYTES 11\r?$",
+                         "primary view edit after move", offset=offset)
+        offset = log.stat().st_size
+        click(*save)
+        expect_action(process, log, b"RNP_GUI_SAVED", "primary view Save after move", offset=offset)
+        actual = (log.parent / "document.txt").read_bytes()
+        if actual != b"primaryedit":
+            raise AssertionError(f"Primary Save mismatch: expected b'primaryedit', got {actual!r}")
+        print("win32 GUI (split-view): secondary and primary views edited and saved independently", flush=True)
         return
     if mode == "native-plugin":
         # Install the CI-built fixture into the temporary HOME plugin directory.

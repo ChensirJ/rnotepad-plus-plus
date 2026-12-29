@@ -2660,7 +2660,12 @@ impl eframe::App for RNotepadApp {
                     let transform = report_gui_test.then(|| gui_test_coordinates(ctx)).flatten();
                     ui.horizontal(|ui| {
                         ui.heading(format!("Secondary view (active {})", if self.active_pane == 1 { "yes" } else { "no" }));
-                        if ui.button("Move to Other View (secondary)").clicked() {
+                        let secondary_move = ui.button("Move to Other View (secondary)");
+                        if let Some((offset, scale)) = transform {
+                            let point = (secondary_move.rect.center() + offset) * scale;
+                            eprintln!("RNP_GUI_SECONDARY_MOVE {:.0} {:.0}", point.x, point.y);
+                        }
+                        if secondary_move.clicked() {
                             self.move_active_document_to_other_view();
                             self.status = "Moved document to other view".into();
                         }
