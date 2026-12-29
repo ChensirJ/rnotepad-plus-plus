@@ -1001,10 +1001,10 @@ def main():
                             button = child
                     if not edit or not button:
                         raise RuntimeError(f"Plugin dialog missing controls: {children!r}")
-                    user.SendMessageW.argtypes = [w.HWND, w.UINT, pointer, pointer]
+                    user.SendMessageW.argtypes = [w.HWND, w.UINT, pointer, w.LPARAM]
                     user.SendMessageW.restype = w.LPARAM
                     text = c.create_unicode_buffer("hello-dialog")
-                    user.SendMessageW(edit, 0x000C, 0, c.cast(text, c.c_void_p))  # WM_SETTEXT
+                    user.SendMessageW(edit, 0x000C, 0, c.cast(text, c.c_void_p).value)  # WM_SETTEXT
                     user.SendMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline and not contents().endswith(b">"):
