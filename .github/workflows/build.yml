@@ -30,6 +30,11 @@ jobs:
             archive: rnotepad-plus-plus-windows-x86_64.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    # Do not cancel an in-flight Windows run when documentation or follow-up
+    # commits arrive; the Windows job owns the longest official-binary steps.
+    concurrency:
+      group: cross-platform-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
