@@ -689,7 +689,7 @@ def windows_input(process, log, mode):
         click(*save)
         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save after native plugin append", offset=offset)
         expected = b"Original text\n [native plugin]"
-        actual = document.read_bytes()
+        actual = (log.parent / "document.txt").read_bytes()
         if actual != expected:
             raise AssertionError(f"Native plugin Save mismatch: expected {expected!r}, got {actual!r}")
         print("win32 GUI (native-plugin): scanned DLL command and saved appended bytes", flush=True)
