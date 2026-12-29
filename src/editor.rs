@@ -4541,6 +4541,31 @@ pub enum ScintillaAction {
     LineDelete,
     LineDuplicate,
     LineTranspose,
+    Cancel,
+    ScrollCaret,
+    MoveCaretInsideView,
+    ZoomIn,
+    ZoomOut,
+    SetZoom,
+    EditToggleOvertype,
+    LineScrollDown,
+    LineScrollUp,
+    WordPartLeft,
+    WordPartLeftExtend,
+    WordPartRight,
+    WordPartRightExtend,
+    HomeDisplay,
+    HomeDisplayExtend,
+    HomeWrap,
+    HomeWrapExtend,
+    VCHomeDisplay,
+    VCHomeDisplayExtend,
+    VCHomeWrap,
+    VCHomeWrapExtend,
+    LineEndDisplay,
+    LineEndDisplayExtend,
+    LineEndWrap,
+    LineEndWrapExtend,
     LineDown,
     LineDownExtend,
     LineUp,
@@ -4601,6 +4626,31 @@ impl ScintillaAction {
             Self::LineDelete => 2338,
             Self::LineDuplicate => 2404,
             Self::LineTranspose => 2339,
+            Self::Cancel => 2325,
+            Self::ScrollCaret => 2169,
+            Self::MoveCaretInsideView => 2401,
+            Self::ZoomIn => 2333,
+            Self::ZoomOut => 2334,
+            Self::SetZoom => 2373,
+            Self::EditToggleOvertype => 2324,
+            Self::LineScrollDown => 2342,
+            Self::LineScrollUp => 2343,
+            Self::WordPartLeft => 2390,
+            Self::WordPartLeftExtend => 2391,
+            Self::WordPartRight => 2392,
+            Self::WordPartRightExtend => 2393,
+            Self::HomeDisplay => 2345,
+            Self::HomeDisplayExtend => 2346,
+            Self::HomeWrap => 2349,
+            Self::HomeWrapExtend => 2450,
+            Self::VCHomeDisplay => 2652,
+            Self::VCHomeDisplayExtend => 2653,
+            Self::VCHomeWrap => 2453,
+            Self::VCHomeWrapExtend => 2454,
+            Self::LineEndDisplay => 2347,
+            Self::LineEndDisplayExtend => 2348,
+            Self::LineEndWrap => 2451,
+            Self::LineEndWrapExtend => 2452,
             Self::LineDown => 2300,
             Self::LineDownExtend => 2301,
             Self::LineUp => 2302,
@@ -4997,6 +5047,189 @@ fn move_after_delete(anchor: usize, caret: usize, start: usize, len: usize) -> (
         }
     };
     (adjust(anchor), adjust(caret))
+}
+
+
+fn is_word_part_separator(ch: char) -> bool {
+    ch.is_ascii_whitespace()
+}
+
+fn word_part_position(text: &str, pos: usize, forwards: bool) -> usize {
+    let pos = pos.min(text.len());
+    if forwards {
+        let mut cursor = pos;
+        let Some((_, first)) = next_char(text, cursor) else {
+            return cursor;
+        };
+        if is_word_part_separator(first) {
+            while let Some((_, ch)) = next_char(text, cursor) {
+                if !is_word_part_separator(ch) {
+                    break;
+                }
+                cursor += ch.len_utf8();
+            }
+        }
+        let Some((_, ch)) = next_char(text, cursor) else {
+            return cursor;
+        };
+        if !ch.is_ascii() {
+            while let Some((_, ch)) = next_char(text, cursor) {
+                if ch.is_ascii() {
+                    break;
+                }
+                cursor += ch.len_utf8();
+            }
+        } else if ch.is_ascii_lowercase() {
+            while let Some((_, ch)) = next_char(text, cursor) {
+                if !ch.is_ascii_lowercase() {
+                    break;
+                }
+                cursor += ch.len_utf8();
+            }
+        } else if ch.is_ascii_uppercase() {
+            let next = next_char(text, cursor).and_then(|(offset, ch)| {
+                text.get(offset + ch.len_utf8()..).and_then(|rest| rest.chars().next())
+            });
+            if next.is_some_and(|ch| ch.is_ascii_lowercase()) {
+                cursor += ch.len_utf8();
+                while let Some((_, ch)) = next_char(text, cursor) {
+                    if !ch.is_ascii_lowercase() {
+                        break;
+                    }
+                    cursor += ch.len_utf8();
+                }
+            } else {
+                while let Some((_, ch)) = next_char(text, cursor) {
+                    if !ch.is_ascii_uppercase() {
+                        break;
+                    }
+                    cursor += ch.len_utf8();
+                }
+            }
+        } else if first.is_ascii_digit() {
+            while let Some((_, ch)) = next_char(text, cursor) {
+                if !ch.is_ascii_digit() {
+                    break;
+                }
+                cursor += ch.len_utf8();
+            }
+        } else if first.is_ascii_punctuation() {
+            while let Some((_, ch)) = next_char(text, cursor) {
+                if !ch.is_ascii_punctuation() {
+                    break;
+                }
+                cursor += ch.len_utf8();
+            }
+        } else if is_word_part_separator(first) {
+            while let Some((_, ch)) = next_char(text, cursor) {
+                if !is_word_part_separator(ch) {
+                    break;
+                }
+                cursor += ch.len_utf8();
+            }
+        } else {
+            while let Some((_, ch)) = next_char(text, cursor) {
+                if ch.is_ascii() {
+                    break;
+                }
+                cursor += ch.len_utf8();
+            }
+        }
+        cursor
+    } else {
+        let mut cursor = pos;
+        let Some((first_start, first)) = prev_char(text, cursor) else {
+            return cursor;
+        };
+        cursor = first_start;
+        let mut start = first;
+        if is_word_part_separator(start) {
+            while let Some((offset, ch)) = prev_char(text, cursor) {
+                if !is_word_part_separator(ch) {
+                    break;
+                }
+                cursor = offset;
+            }
+        }
+        if let Some((offset, ch)) = prev_char(text, cursor) {
+            cursor = offset;
+            start = ch;
+            if start.is_ascii_lowercase() {
+                while let Some((offset, ch)) = prev_char(text, cursor) {
+                    if !ch.is_ascii_lowercase() {
+                        break;
+                    }
+                    cursor = offset;
+                }
+                if let Some((_, ch)) = next_char(text, cursor) {
+                    if !ch.is_ascii_uppercase() && !ch.is_ascii_lowercase() {
+                        cursor += ch.len_utf8();
+                    }
+                }
+            } else if start.is_ascii_uppercase() {
+                while let Some((offset, ch)) = prev_char(text, cursor) {
+                    if !ch.is_ascii_uppercase() {
+                        break;
+                    }
+                    cursor = offset;
+                }
+                if let Some((_, ch)) = next_char(text, cursor) {
+                    if !ch.is_ascii_uppercase() {
+                        cursor += ch.len_utf8();
+                    }
+                }
+            } else if start.is_ascii_digit() {
+                while let Some((offset, ch)) = prev_char(text, cursor) {
+                    if !ch.is_ascii_digit() {
+                        break;
+                    }
+                    cursor = offset;
+                }
+                if let Some((_, ch)) = next_char(text, cursor) {
+                    if !ch.is_ascii_digit() {
+                        cursor += ch.len_utf8();
+                    }
+                }
+            } else if start.is_ascii_punctuation() {
+                while let Some((offset, ch)) = prev_char(text, cursor) {
+                    if !ch.is_ascii_punctuation() {
+                        break;
+                    }
+                    cursor = offset;
+                }
+                if let Some((_, ch)) = next_char(text, cursor) {
+                    if !ch.is_ascii_punctuation() {
+                        cursor += ch.len_utf8();
+                    }
+                }
+            } else if is_word_part_separator(start) {
+                while let Some((offset, ch)) = prev_char(text, cursor) {
+                    if !is_word_part_separator(ch) {
+                        break;
+                    }
+                    cursor = offset;
+                }
+                if let Some((_, ch)) = next_char(text, cursor) {
+                    if !is_word_part_separator(ch) {
+                        cursor += ch.len_utf8();
+                    }
+                }
+            } else if !start.is_ascii() {
+                while let Some((offset, ch)) = prev_char(text, cursor) {
+                    if ch.is_ascii() {
+                        break;
+                    }
+                    cursor = offset;
+                }
+                if let Some((_, ch)) = next_char(text, cursor) {
+                    if ch.is_ascii() {
+                        cursor += ch.len_utf8();
+                    }
+                }
+            }
+        }
+        cursor
+    }
 }
 
 fn selection_range(selection: (usize, usize)) -> (usize, usize) {
@@ -5462,6 +5695,81 @@ impl EditorState {
                     let mut ranges = [(start, end)];
                     self.replace_selections(&mut ranges, "");
                     *selection = move_after_delete(anchor, caret, start, end - start);
+                }
+            }
+            ScintillaAction::Cancel
+            | ScintillaAction::ScrollCaret
+            | ScintillaAction::MoveCaretInsideView
+            | ScintillaAction::ZoomIn
+            | ScintillaAction::ZoomOut
+            | ScintillaAction::SetZoom
+            | ScintillaAction::EditToggleOvertype
+            | ScintillaAction::LineScrollDown
+            | ScintillaAction::LineScrollUp => {
+                // Single-selection buffer/selection state is unchanged.
+            }
+            ScintillaAction::WordPartLeft
+            | ScintillaAction::WordPartLeftExtend
+            | ScintillaAction::WordPartRight
+            | ScintillaAction::WordPartRightExtend => {
+                let extend = matches!(
+                    action,
+                    ScintillaAction::WordPartLeftExtend | ScintillaAction::WordPartRightExtend
+                );
+                let forwards = matches!(
+                    action,
+                    ScintillaAction::WordPartRight | ScintillaAction::WordPartRightExtend
+                );
+                let target = word_part_position(&text, caret, forwards);
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::HomeDisplay
+            | ScintillaAction::HomeDisplayExtend
+            | ScintillaAction::HomeWrap
+            | ScintillaAction::HomeWrapExtend => {
+                let extend = matches!(
+                    action,
+                    ScintillaAction::HomeDisplayExtend | ScintillaAction::HomeWrapExtend
+                );
+                let target = line_start(&text, caret);
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::VCHomeDisplay
+            | ScintillaAction::VCHomeDisplayExtend
+            | ScintillaAction::VCHomeWrap
+            | ScintillaAction::VCHomeWrapExtend => {
+                let extend = matches!(
+                    action,
+                    ScintillaAction::VCHomeDisplayExtend | ScintillaAction::VCHomeWrapExtend
+                );
+                let target = vc_home(&text, caret);
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::LineEndDisplay
+            | ScintillaAction::LineEndDisplayExtend
+            | ScintillaAction::LineEndWrap
+            | ScintillaAction::LineEndWrapExtend => {
+                let extend = matches!(
+                    action,
+                    ScintillaAction::LineEndDisplayExtend | ScintillaAction::LineEndWrapExtend
+                );
+                let target = line_end(&text, caret);
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
                 }
             }
             ScintillaAction::RotateSelection => {
