@@ -135,6 +135,8 @@ def windows_input(process, log, mode):
     user.WindowFromPoint.argtypes = [wintypes.POINT]
     user.WindowFromPoint.restype = wintypes.HWND
     user.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
+    user.IsWindowVisible.argtypes = [wintypes.HWND]
 
     # AppActivate retries until the window exists; verify who owns foreground focus.
     with subprocess.Popen([
@@ -159,6 +161,25 @@ def windows_input(process, log, mode):
     user.GetWindowThreadProcessId(window, ctypes.byref(owner))
     if owner.value != process.pid:
         raise RuntimeError("Editor is not the foreground window")
+    # AppActivate can return an owned helper window; pick the process's
+    # largest visible top-level window (the actual editor frame).
+    candidates = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def collect(hwnd, _):
+        hwnd_owner = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(hwnd_owner))
+        if hwnd_owner.value == process.pid and user.IsWindowVisible(hwnd):
+            rect = wintypes.RECT()
+            if user.GetClientRect(hwnd, ctypes.byref(rect)):
+                area = max(rect.right - rect.left, 0) * max(rect.bottom - rect.top, 0)
+                if area > 0:
+                    candidates.append((area, hwnd))
+        return True
+
+    user.EnumWindows(ctypes.cast(collect, ctypes.c_void_p), 0)
+    if candidates:
+        window = max(candidates)[1]
     if not user.SetThreadDpiAwarenessContext(user.GetWindowDpiAwarenessContext(window)):
         raise ctypes.WinError(ctypes.get_last_error())
     # The GUI can be activated before the first layout pass gives the window a
@@ -195,11 +216,36 @@ def windows_input(process, log, mode):
                 time.sleep(0.1)
         raise RuntimeError("Editor lost foreground focus")
 
+    def main_window():
+        best = None
+        found = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def visit(hwnd, _):
+            hwnd_owner = wintypes.DWORD()
+            user.GetWindowThreadProcessId(hwnd, ctypes.byref(hwnd_owner))
+            if hwnd_owner.value == process.pid and user.IsWindowVisible(hwnd):
+                rect = wintypes.RECT()
+                if user.GetClientRect(hwnd, ctypes.byref(rect)):
+                    area = max(rect.right - rect.left, 0) * max(rect.bottom - rect.top, 0)
+                    if area > 0:
+                        found.append((area, hwnd))
+            return True
+
+        user.EnumWindows(ctypes.cast(visit, ctypes.c_void_p), 0)
+        if found:
+            best = max(found)[1]
+        return best
+
     def click(x, y, *, hover=None):
+        nonlocal window
         ensure_foreground()
         client = wintypes.RECT()
         check_deadline = time.monotonic() + 5
         while True:
+            resolved = main_window()
+            if resolved is not None:
+                window = resolved
             if not user.GetClientRect(window, ctypes.byref(client)):
                 raise ctypes.WinError(ctypes.get_last_error())
             if 0 <= x < client.right and 0 <= y < client.bottom:

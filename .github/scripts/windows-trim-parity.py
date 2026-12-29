@@ -553,6 +553,7 @@ def main():
                     goto_line(4)
                     press(0x71, ctrl=True)
                     goto_line(0)
+                    time.sleep(0.1)
                     press(0x71)  # F2 next bookmark
                     lines.append(("bookmark_next_1", str(caret_line())))
                     press(0x71)
@@ -561,6 +562,7 @@ def main():
                     lines.append(("bookmark_next_wrap", str(caret_line())))
                     press(0x71, shift=True)
                     lines.append(("bookmark_prev_wrap", str(caret_line())))
+                    lines.append(("bookmark_markers", f"{marker(1)},{marker(2)},{marker(4)}"))
 
                     fixture_text = fixture.decode()
                     open_paren = fixture_text.index("(")
@@ -605,7 +607,7 @@ def main():
                             break
                     if effects_index is None:
                         raise RuntimeError("Did not locate effects.cpp startup tab")
-                    send(frame, 1052, 0, effects_index)
+                    send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
                     lines.append(("start_len", str(send(view, 2006))))
                     lines.append(("tab_select_eff_len", str(send(view, 2006))))
@@ -621,13 +623,13 @@ def main():
                     lines.append(("tab_move_width", str(send(view, 2006))))
                     press(0x61, ctrl=True)  # Ctrl+Numpad1 selects first tab
                     lines.append(("tab_first_after_move_len", str(send(view, 2006))))
-                    send(frame, 1052, 0, effects_index)
+                    send(frame, 2052, 0, effects_index)
                     press(0x22, ctrl=True)
                     press(0x21, ctrl=True)
                     lines.append(("tab_restore_len", str(send(view, 2006))))
 
                     # Reload from disk after replacing the file.
-                    send(frame, 1052, 0, effects_index)
+                    send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
                     updated = b"int main() {\n  return 0;\n}\n"
                     document.write_bytes(updated)
