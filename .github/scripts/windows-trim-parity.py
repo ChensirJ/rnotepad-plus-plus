@@ -689,11 +689,6 @@ def main():
                                 raise AssertionError(
                                     f"{label} did not open an owned dialog: foreground={after['foreground']!r} owned={after['foreground_owned']} "
                                     f"{before['windows']!r} -> {after['windows']!r}")
-                        if label != "Alt+F4":
-                            # Close any dialog a previous chord left open (for
-                            # example Save As from Save All on an untitled tab)
-                            # so each binding begins from the same frame state.
-                            close_dialogs()
                         elif label in state_keys:
                             # Window title/geometry changes are checked via the
                             # trace for F11/Ctrl+N; Ctrl+W on a single untitled
@@ -702,7 +697,17 @@ def main():
                                     and after["frame"] == before["frame"]
                                     and after["windows"] == before["windows"]):
                                 raise AssertionError(f"{label} produced no observable state change")
-                        print(f"Notepad++ v8.8.8 accelerator {label}: delivered", flush=True)
+                        print(
+                            f"Notepad++ v8.8.8 accelerator {label}: delivered "
+                            f"foreground={after['foreground']!r} windows={after['windows']!r} "
+                            f"rect={after['rect']!r}",
+                            flush=True,
+                        )
+                        if label != "Alt+F4":
+                            # Close any dialog a previous chord left open (for
+                            # example Save As from Save All on an untitled tab)
+                            # so each binding begins from the same frame state.
+                            close_dialogs()
                     if process.poll() is None:
                         close_dialogs()
                     print(f"Notepad++ v8.8.8 non-edit accelerators captured: {len(rows)}", flush=True)
