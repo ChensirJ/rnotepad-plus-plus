@@ -63,6 +63,15 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETCURRENTLINE` | 4032 | Return zero-based caret line | Host metadata fixture |
 | `NPPM_GETCURRENTCOLUMN` | 4033 | Return tab-expanded caret column | Host metadata fixture |
 | `NPPM_GETCURRENTLINESTR` | 4036 | Write the active line text including EOL | Host metadata fixture |
+| `NPPM_GETNPPDIRECTORY` | 4031 | Write the Notepad++ executable directory; optional `wParam` capacity check | Rights fixture |
+| `NPPM_GETNPPFULLFILEPATH` | 4034 | Write the Notepad++ executable full path; optional `wParam` capacity check | Rights fixture |
+| `NPPM_GETPLUGINHOMEPATH` | 2121 | Return plugin root path length or copy UTF-16 path when `lParam` is non-null | Rights fixture |
+| `NPPM_ALLOCATECMDID` | 2105 | Allocate sequential command IDs from `23000..24999`; write 0 and return 0 on overflow | Rights fixture |
+| `NPPM_ALLOCATEMARKER` | 2106 | Allocate sequential marker IDs from `1..15`; write 0 and return 0 on overflow | Rights fixture |
+| `NPPM_ALLOCATEINDICATOR` | 2137 | Allocate sequential indicator IDs from `9..21`; write 0 and return 0 on overflow | Rights fixture |
+| `NPPM_SETMENUITEMCHECK` | 2064 | Record plugin menu check state and return 1 | Rights fixture |
+| `NPPM_GETMENUHANDLE` | 2049 | Return stable non-null handles for main and plugin menu choices, null otherwise | Rights fixture |
+| `NPPM_MSGTOPLUGIN` | 2071 | Return 0 for unknown destination module; inter-plugin relay remains unimplemented | Rights fixture |
 
 ## Verified unmodified release plugins (Windows x64)
 
@@ -85,11 +94,16 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 - Native plugin command discovery is present in the Plugin manager and Native Plugins menu, but
   no native-GUI test clicks a discovered command; the command path is exercised through the
   synchronous bridge fixtures only.
+- `NPPM_GETNPPDIRECTORY`, `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETPLUGINHOMEPATH`,
+  `NPPM_ALLOCATECMDID`, `NPPM_ALLOCATEMARKER`, `NPPM_ALLOCATEINDICATOR`,
+  `NPPM_SETMENUITEMCHECK`, `NPPM_GETMENUHANDLE` and the unknown-module failure of
+  `NPPM_MSGTOPLUGIN` matched official v8.8.8 in [Windows job 162489527663](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52520811766/job/162489527663)
+  (log: `Notepad++ v8.8.8 plugin rights: NPP paths, command/marker/indicator allocators, menu handles and relay failure match`).
+  Inter-plugin `NPPM_MSGTOPLUGIN` delivery to a second loaded plugin is still unimplemented.
 - The host metadata fixture compares one mixed-EOL document with selection on Windows x64;
   primary and active-secondary view checks use synthetic document state in the bridge because
-  the official probe always appends through the primary handle. `NPPM_GETNPPDIRECTORY`,
-  `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETNBOPENFILES`, `NPPM_GETCURRENTDOCINDEX` and deprecated
-  open-filename messages remain uncovered (the open-file count/index commands are implemented but
-  not compared because official startup creates a different number of tabs than the bridge
-  fixture).
+  the official probe always appends through the primary handle. `NPPM_GETNBOPENFILES`,
+  `NPPM_GETCURRENTDOCINDEX` and deprecated open-filename messages remain uncovered (the
+  open-file count/index commands are implemented but not compared because official startup
+  creates a different number of tabs than the bridge fixture).
 - The bridge is Windows x64 Unicode only; ANSI plugins and other platforms are not claimed.
