@@ -3829,10 +3829,15 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(tabs.active, effects_index);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_restore_len"]);
 
-    // Reload from disk: the file changed to 27 bytes during the fixture.
+    // Reload from disk: the file was replaced with a shorter buffer.
     let updated = "int main() {\n  return 0;\n}\n";
+    let official_reload = map["reload_text_hex"]
+        .as_bytes()
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+        .collect::<Vec<_>>();
     assert_eq!(updated.len().to_string(), map["reload_len"]);
-    assert_eq!(updated, map["reload_text"]);
+    assert_eq!(updated.as_bytes(), official_reload.as_slice());
     let reload_path = std::env::temp_dir().join("rnp-accel-effects-reload.cpp");
     std::fs::write(&reload_path, fixture).unwrap();
     let mut reload = EditorState::new();
@@ -3841,7 +3846,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     std::fs::write(&reload_path, updated).unwrap();
     assert_eq!(reload.reload_active_document(0).unwrap(), true);
     assert_eq!(reload.active_document().text.len().to_string(), map["reload_len"]);
-    assert_eq!(reload.active_document().text, updated);
+    assert_eq!(reload.active_document().text.as_bytes(), official_reload.as_slice());
     let _ = std::fs::remove_file(&reload_path);
 
     println!("Notepad++ v8.8.8 non-edit accelerator per-command effects: bookmarks, matching braces, folding, tabs and reload match; trace rows {}", map.len());

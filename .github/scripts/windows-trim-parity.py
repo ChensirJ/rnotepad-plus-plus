@@ -637,7 +637,7 @@ def main():
                     press(0x52, ctrl=True)  # Ctrl+R
                     time.sleep(0.2)
                     lines.append(("reload_len", str(send(view, 2006))))
-                    lines.append(("reload_text", contents().decode()))
+                    lines.append(("reload_text_hex", contents().hex()))
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(
                         "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",
