@@ -79,6 +79,7 @@ fn notepadpp_host_metadata_parity() {
             "Report parity host metadata",
             &mut documents,
             0,
+            selection.clone(),
             [Some(&document), None],
             Some(0),
         )
@@ -97,6 +98,7 @@ fn notepadpp_host_metadata_parity() {
             "Set parity language rust",
             &mut documents,
             0,
+            selection.clone(),
             [Some(&document), None],
             Some(0),
         )
@@ -111,7 +113,6 @@ fn notepadpp_host_metadata_parity() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
     editor.set_language(Language::Rust);
-    let _ = selection;
     let mut documents = [fixture.to_string(), String::new()];
     unsafe {
         run_command_with_documents(
@@ -119,6 +120,7 @@ fn notepadpp_host_metadata_parity() {
             "Report parity host metadata",
             &mut documents,
             0,
+            selection,
             [Some(&document), None],
             Some(81),
         )
@@ -142,6 +144,7 @@ fn notepadpp_host_metadata_parity() {
             "Report parity host metadata",
             &mut primary,
             0,
+            0..0,
             [Some(&document), Some("secondary-path")],
             Some(0),
         )
@@ -155,6 +158,7 @@ fn notepadpp_host_metadata_parity() {
             "Report parity host metadata",
             &mut secondary,
             1,
+            0..0,
             [Some(&document), Some("secondary-path")],
             Some(0),
         )

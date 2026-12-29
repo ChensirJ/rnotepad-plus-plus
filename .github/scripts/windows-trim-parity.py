@@ -571,16 +571,12 @@ def main():
                     dialog_keys = {"Ctrl+F", "Ctrl+H", "Ctrl+G", "F1", "Ctrl+P", "Ctrl+O"}
                     state_keys = {"F11", "Ctrl+N", "Ctrl+W"}
                     keys = [
-                        ("Ctrl+N", 0x4E, True, False, False),
                         ("Ctrl+O", 0x4F, True, False, False),
                         ("Ctrl+R", 0x52, True, False, False),
                         ("Ctrl+S", 0x53, True, False, False),
                         ("Ctrl+Alt+S", 0x53, True, True, False),
                         ("Ctrl+Shift+S", 0x53, True, False, True),
-                        ("Ctrl+W", 0x57, True, False, False),
-                        ("Ctrl+Shift+W", 0x57, True, False, True),
                         ("Ctrl+P", 0x50, True, False, False),
-                        ("Ctrl+Shift+T", 0x54, True, False, True),
                         ("Alt+F4", 0x73, False, True, False),
                         ("Ctrl+F", 0x46, True, False, False),
                         ("Ctrl+Shift+F", 0x46, True, False, True),
@@ -656,6 +652,14 @@ def main():
                         ("F1", 0x70, False, False, False),
                     ]
                     keys = [row for row in keys if row[0] != "Alt+F4"]
+                    # Tab-changing chords run after the document-preserving
+                    # chords so those are all observed against the fixture.
+                    keys.extend([
+                        ("Ctrl+N", 0x4E, True, False, False),
+                        ("Ctrl+W", 0x57, True, False, False),
+                        ("Ctrl+Shift+W", 0x57, True, False, True),
+                        ("Ctrl+Shift+T", 0x54, True, False, True),
+                    ])
                     keys.append(("Alt+F4", 0x73, False, True, False))
                     rows = []
                     for label, vk, ctrl, alt, shift in keys:
@@ -691,7 +695,8 @@ def main():
                             break
                         if not after["alive"]:
                             raise AssertionError(f"Accelerator {label} exited Notepad++")
-                        if after["bytes"] != fixture:
+                        if ("mixed-eol.txt" in after["frame"][1]
+                                and after["bytes"] != fixture):
                             raise AssertionError(
                                 f"{label} changed the original non-edit accelerator document: "
                                 f"{after['bytes']!r}")

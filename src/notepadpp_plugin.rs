@@ -950,11 +950,15 @@ pub unsafe fn run_command_with_documents(
     name: &str,
     documents: &mut [String; 2],
     active: usize,
+    selection: Range<usize>,
     document_paths: [Option<&str>; 2],
     language: Option<i32>,
 ) -> Result<(), String> {
     if active >= 2 {
         return Err("Active Scintilla view must be 0 or 1".into());
+    }
+    if documents[active].get(selection.clone()).is_none() {
+        return Err("Invalid UTF-8 selection range".into());
     }
     let paths = [
         document_paths[0].map(str::to_owned),
@@ -965,7 +969,7 @@ pub unsafe fn run_command_with_documents(
         name,
         [Some(&documents[0]), Some(&documents[1])],
         active,
-        0..0,
+        selection,
         paths,
         language.unwrap_or(0),
     )?;
