@@ -49,6 +49,36 @@ static void reportHostMetadata() {
     report += "\nfile=" + queryString(NPPM_GETFILENAME);
     report += "\nname=" + queryString(NPPM_GETNAMEPART);
     report += "\next=" + queryString(NPPM_GETEXTPART);
+    const auto currentBuffer = SendMessageW(host._nppHandle, NPPM_GETCURRENTBUFFERID, 0, 0);
+    const auto bufferFromPos = SendMessageW(host._nppHandle, NPPM_GETBUFFERIDFROMPOS, 0, 0);
+    const auto posFromBuffer = SendMessageW(host._nppHandle, NPPM_GETPOSFROMBUFFERID,
+                                            currentBuffer, 0);
+    wchar_t bufferPath[32768] = {};
+    const auto bufferPathLength = SendMessageW(host._nppHandle, NPPM_GETFULLPATHFROMBUFFERID,
+                                               currentBuffer,
+                                               reinterpret_cast<LPARAM>(bufferPath));
+    const auto fullPath = queryString(NPPM_GETFULLCURRENTPATH);
+    const bool sameBuffer = currentBuffer != 0 && currentBuffer == bufferFromPos;
+    const bool samePath = bufferPathLength > 0 &&
+                          toUtf8(bufferPath) == fullPath;
+    constexpr HWND fakeDialog = reinterpret_cast<HWND>(static_cast<uintptr_t>(0x1234));
+    const auto addOne = SendMessageW(host._nppHandle, NPPM_MODELESSDIALOG, 0,
+                                    reinterpret_cast<LPARAM>(fakeDialog)) != 0;
+    const auto addAgain = SendMessageW(host._nppHandle, NPPM_MODELESSDIALOG, 0,
+                                       reinterpret_cast<LPARAM>(fakeDialog)) == 0;
+    const auto removeOne = SendMessageW(host._nppHandle, NPPM_MODELESSDIALOG, 1,
+                                        reinterpret_cast<LPARAM>(fakeDialog)) == 0;
+    const auto removeAgain = SendMessageW(host._nppHandle, NPPM_MODELESSDIALOG, 1,
+                                          reinterpret_cast<LPARAM>(fakeDialog)) != 0;
+    std::wstring statusText = L"probe";
+    const auto statusSet = SendMessageW(host._nppHandle, NPPM_SETSTATUSBAR, 0,
+                                        reinterpret_cast<LPARAM>(statusText.c_str())) != 0;
+    report += "\nbuffer=" + std::to_string(sameBuffer) + "," + std::to_string(samePath) +
+              "," + std::to_string(static_cast<long long>(posFromBuffer >> 30) & 1) + "," +
+              std::to_string(static_cast<int>(posFromBuffer & 0x3fffffff));
+    report += "\nmodeless=" + std::to_string(addOne) + "," + std::to_string(addAgain) + "," +
+              std::to_string(removeOne) + "," + std::to_string(removeAgain);
+    report += "\nstatus=" + std::to_string(statusSet);
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));

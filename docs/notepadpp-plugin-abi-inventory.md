@@ -44,6 +44,12 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | Message | ID | Behavior | Evidence |
 | --- | ---: | --- | --- |
 | `NPPM_GETCURRENTSCINTILLA` | 2028 | Return active view index `0` or `1` | Dual-view fixture |
+| `NPPM_MODELESSDIALOG` | 2036 | Add/remove modeless dialog handles with Notepad++ duplicate/removal semantics | Host metadata fixture |
+| `NPPM_SETSTATUSBAR` | 2048 | Accept non-empty UTF-16 status text for status parts 0-5 | Host metadata fixture |
+| `NPPM_GETPOSFROMBUFFERID` | 2081 | Return view/index bitfield for a buffer ID | Host metadata fixture |
+| `NPPM_GETFULLPATHFROMBUFFERID` | 2082 | Copy full path for a buffer ID and return UTF-16 length | Host metadata fixture |
+| `NPPM_GETBUFFERIDFROMPOS` | 2083 | Return buffer ID for index/view | Host metadata fixture |
+| `NPPM_GETCURRENTBUFFERID` | 2084 | Return active buffer ID | Host metadata fixture |
 | `NPPM_GETPLUGINSCONFIGDIR` | 2070 | Write UTF-16 configuration directory into caller buffer | Bridge configuration tests |
 | `NPPM_GETCURRENTLANGTYPE` | 2029 | Return the active document language type | Host metadata fixture |
 | `NPPM_SETCURRENTLANGTYPE` | 2030 | Set the active document language type | Host metadata fixture |
@@ -68,6 +74,9 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 
 ## Explicit gaps
 
+- The bridge now covers modeless-dialog registration and buffer-ID metadata in addition to
+  language, path and caret host messages; the metadata fixture runs against one and two view
+  documents on the synchronous Windows bridge.
 - Plugin UI/dialog rendering, split-view live GUI interaction, asynchronous plugin callbacks and
   plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
 - Native plugin command discovery is present in the Plugin manager and Native Plugins menu, but

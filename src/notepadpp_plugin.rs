@@ -35,7 +35,13 @@ const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
 const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
 const NPPM_GETNBOPENFILES: u32 = 2031;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
+const NPPM_MODELESSDIALOG: u32 = 2036;
+const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
+const NPPM_GETPOSFROMBUFFERID: u32 = 2081;
+const NPPM_GETFULLPATHFROMBUFFERID: u32 = 2082;
+const NPPM_GETBUFFERIDFROMPOS: u32 = 2083;
+const NPPM_GETCURRENTBUFFERID: u32 = 2084;
 const NPPM_GETCURRENTVIEW: u32 = 2112;
 const NPPM_GETFULLCURRENTPATH: u32 = 4025;
 const NPPM_GETCURRENTDIRECTORY: u32 = 4026;
@@ -70,6 +76,7 @@ struct PluginDocument {
     selection: Range<usize>,
     target: Range<usize>,
     lang: i32,
+    path: Option<String>,
 }
 
 #[repr(C)]
@@ -263,6 +270,7 @@ struct ViewContext {
 thread_local! {
     static VIEWS: RefCell<Option<ViewContext>> = const { RefCell::new(None) };
     static CURRENT_PATH: RefCell<Option<String>> = const { RefCell::new(None) };
+    static MODELESS_DIALOGS: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
 }
 
 struct ViewContextGuard;
@@ -275,6 +283,7 @@ impl Drop for ViewContextGuard {
         CURRENT_PATH.with(|slot| {
             slot.borrow_mut().take();
         });
+        MODELESS_DIALOGS.with(|slot| slot.borrow_mut().clear());
     }
 }
 
@@ -588,6 +597,94 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             if views.documents[view].is_some() { 0 } else { -1 }
         });
     }
+    if msg == NPPM_GETCURRENTBUFFERID {
+        return VIEWS.with(|slot| {
+            slot.borrow()
+                .as_ref()
+                .map_or(0, |views| if views.documents[views.active].is_some() { (views.active + 1) as isize } else { 0 })
+        });
+    }
+    if msg == NPPM_GETBUFFERIDFROMPOS {
+        let view = lp;
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return 0 };
+            if !(0..2).contains(&view) {
+                return 0;
+            }
+            if wp == 0 && views.documents[view as usize].is_some() {
+                (view + 1) as isize
+            } else {
+                0
+            }
+        });
+    }
+    if msg == NPPM_GETPOSFROMBUFFERID {
+        let view = lp;
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return 0 };
+            let id = wp as isize;
+            let target = if id == 1 { 0 } else if id == 2 { 1 } else { return 0 };
+            if views.documents[target].is_none() {
+                return 0;
+            }
+            let _ = view;
+            ((target as isize) << 30) | 0
+        });
+    }
+    if msg == NPPM_GETFULLPATHFROMBUFFERID {
+        let path = VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return None };
+            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return None };
+            views.documents[target].as_ref().and_then(|doc| doc.path.clone())
+        });
+        let Some(path) = path else { return -1 };
+        let wide: Vec<u16> = path.encode_utf16().collect();
+        if lp != 0 {
+            let output = lp as *mut u16;
+            ptr::copy_nonoverlapping(wide.as_ptr(), output, wide.len());
+            output.add(wide.len()).write(0);
+        }
+        return wide.len() as isize;
+    }
+    if msg == NPPM_MODELESSDIALOG {
+        return MODELESS_DIALOGS.with(|slot| {
+            let mut dialogs = slot.borrow_mut();
+            match wp {
+                0 => {
+                    if dialogs.contains(&lp) {
+                        0
+                    } else {
+                        dialogs.push(lp);
+                        lp
+                    }
+                }
+                1 => {
+                    if let Some(index) = dialogs.iter().position(|dialog| *dialog == lp) {
+                        dialogs.remove(index);
+                        0
+                    } else {
+                        lp
+                    }
+                }
+                _ => 1,
+            }
+        });
+    }
+    if msg == NPPM_SETSTATUSBAR {
+        if lp == 0 || wp > 5 {
+            return 0;
+        }
+        // Notepad++ takes a wchar_t* here; tolerate UTF-16 input too.
+        let wide = lp as *const u16;
+        let mut length = 0usize;
+        while *wide.add(length) != 0 {
+            length += 1;
+        }
+        return isize::from(length > 0);
+    }
     if msg == NPPM_GETCURRENTLANGTYPE && lp != 0 {
         let value = VIEWS.with(|slot| {
             slot.borrow().as_ref().map_or(0, |views| {
@@ -616,7 +713,14 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             | NPPM_GETNAMEPART
             | NPPM_GETEXTPART
     ) {
-        let Some(path) = CURRENT_PATH.with(|slot| slot.borrow().clone()) else {
+        let path = VIEWS.with(|slot| {
+            slot.borrow().as_ref().and_then(|views| {
+                views.documents[views.active]
+                    .as_ref()
+                    .and_then(|doc| doc.path.clone())
+            })
+        }).or_else(|| CURRENT_PATH.with(|slot| slot.borrow().clone()));
+        let Some(path) = path else {
             return write_wide_buffer(lp, wp, "");
         };
         let file = path_file_name(&path);
@@ -792,7 +896,7 @@ pub unsafe fn run_command(
         [Some(text), None],
         0,
         selection,
-        None,
+        [None, None],
         lang,
     )?;
     let edited = edited.ok_or("Plugin document missing")?;
@@ -825,13 +929,50 @@ pub unsafe fn run_command_with_document(
         [Some(text), None],
         0,
         selection,
-        document_path.map(str::to_owned),
+        [document_path.map(str::to_owned), None],
         lang,
     )?;
     let edited = edited.ok_or("Plugin document missing")?;
     if edited != *text {
         editor.replace_selections(&mut [(0, text.len())], &edited);
     }
+    Ok(())
+}
+
+/// Invoke a command with one or two views, optional per-view paths, and an
+/// explicit active view index. This exercises the same host message surface
+/// as the Windows GUI bridge while keeping per-view document state visible.
+///
+/// # Safety
+/// The DLL must obey the same requirements as [`run_append_command`].
+pub unsafe fn run_command_with_documents(
+    path: impl AsRef<Path>,
+    name: &str,
+    documents: &mut [String; 2],
+    active: usize,
+    document_paths: [Option<&str>; 2],
+    language: Option<i32>,
+) -> Result<(), String> {
+    if active >= 2 {
+        return Err("Active Scintilla view must be 0 or 1".into());
+    }
+    let paths = [
+        document_paths[0].map(str::to_owned),
+        document_paths[1].map(str::to_owned),
+    ];
+    let [primary, secondary] = run_view_command(
+        path.as_ref(),
+        name,
+        [Some(&documents[0]), Some(&documents[1])],
+        active,
+        0..0,
+        paths,
+        language.unwrap_or(0),
+    )?;
+    *documents = [
+        primary.ok_or("Primary plugin document missing")?,
+        secondary.ok_or("Secondary plugin document missing")?,
+    ];
     Ok(())
 }
 
@@ -855,7 +996,7 @@ pub unsafe fn run_dual_view_command(
         [Some(&documents[0]), Some(&documents[1])],
         active,
         0..0,
-        None,
+        [None, None],
         0,
     )?;
     *documents = [
@@ -871,7 +1012,7 @@ unsafe fn run_view_command(
     texts: [Option<&str>; 2],
     active: usize,
     selection: Range<usize>,
-    document_path: Option<String>,
+    document_paths: [Option<String>; 2],
     lang: i32,
 ) -> Result<[Option<String>; 2], String> {
     if VIEWS.with(|slot| slot.borrow().is_some()) {
@@ -907,16 +1048,22 @@ unsafe fn run_view_command(
         .as_ref()
         .map_or(ptr::null_mut(), |window| window.0);
     let host = create_message_window(host_window)?;
-    let document_path = document_path.map(|path| path.replace('/', "\\"));
-    CURRENT_PATH.with(|slot| *slot.borrow_mut() = document_path.clone());
-    let mut documents = texts.map(|text| {
-        text.map(|text| PluginDocument {
-            bytes: text.as_bytes().to_vec(),
-            selection: 0..0,
-            target: 0..0,
-            lang,
+    let document_paths = document_paths.map(|path| path.map(|path| path.replace('/', "\\")));
+    CURRENT_PATH.with(|slot| *slot.borrow_mut() = document_paths[0].clone());
+    let mut documents = {
+        let mut index = 0usize;
+        texts.map(|text| {
+            let path = document_paths.get(index).cloned().flatten();
+            index += 1;
+            text.map(|text| PluginDocument {
+                bytes: text.as_bytes().to_vec(),
+                selection: 0..0,
+                target: 0..0,
+                lang,
+                path,
+            })
         })
-    });
+    };
     documents[active]
         .as_mut()
         .ok_or("Active Scintilla document missing")?

@@ -52,7 +52,7 @@ fn notepadpp_host_metadata_parity() {
     use rnotepad_plus_plus::{
         editor::EditorState,
         language::Language,
-        notepadpp_plugin::run_command_with_document,
+        notepadpp_plugin::run_command_with_documents,
     };
 
     let oracle = std::path::PathBuf::from(std::env::var_os("RNP_HOST_METADATA_ORACLE").unwrap());
@@ -72,31 +72,37 @@ fn notepadpp_host_metadata_parity() {
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
+    let mut documents = [fixture.to_string(), String::new()];
     unsafe {
-        run_command_with_document(
+        run_command_with_documents(
             &dll,
             "Report parity host metadata",
-            &mut editor,
-            selection.clone(),
-            Some(&document),
+            &mut documents,
+            0,
+            [Some(&document), None],
+            Some(0),
         )
     }
     .unwrap();
+    editor.active_document_mut().text = documents[0].clone();
     let official = std::fs::read(oracle.join("host-metadata-edited.bin")).unwrap();
     assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
+    let mut documents = [fixture.to_string(), String::new()];
     unsafe {
-        run_command_with_document(
+        run_command_with_documents(
             &dll,
             "Set parity language rust",
-            &mut editor,
-            selection.clone(),
-            Some(&document),
+            &mut documents,
+            0,
+            [Some(&document), None],
+            Some(0),
         )
     }
     .unwrap();
+    editor.active_document_mut().text = documents[0].clone();
     assert_eq!(
         editor.active_document().text.as_bytes(),
         std::fs::read(oracle.join("host-language-edited.bin")).unwrap().as_slice()
@@ -105,21 +111,58 @@ fn notepadpp_host_metadata_parity() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
     editor.set_language(Language::Rust);
+    let _ = selection;
+    let mut documents = [fixture.to_string(), String::new()];
     unsafe {
-        run_command_with_document(
+        run_command_with_documents(
             &dll,
             "Report parity host metadata",
-            &mut editor,
-            selection,
-            Some(&document),
+            &mut documents,
+            0,
+            [Some(&document), None],
+            Some(81),
         )
     }
     .unwrap();
+    editor.active_document_mut().text = documents[0].clone();
     assert_eq!(
         editor.active_document().text.as_bytes(),
         std::fs::read(oracle.join("host-language-report-edited.bin")).unwrap().as_slice()
     );
-    println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts");
+    let text = editor.active_document().text.clone();
+    assert!(text.contains("buffer=1,1,0,0"), "missing buffer ID metadata: {text}");
+    assert!(text.contains("modeless=1,1,1,1"), "missing modeless dialog result: {text}");
+    assert!(text.contains("status=1"), "missing status bar result: {text}");
+
+    let mut documents = [fixture.to_string(), "secondary".to_string()];
+    let mut primary = documents.clone();
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity host metadata",
+            &mut primary,
+            0,
+            [Some(&document), Some("secondary-path")],
+            Some(0),
+        )
+    }
+    .unwrap();
+    assert!(primary[0].contains("active=0"));
+    let mut secondary = documents;
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity host metadata",
+            &mut secondary,
+            1,
+            [Some(&document), Some("secondary-path")],
+            Some(0),
+        )
+    }
+    .unwrap();
+    assert!(secondary[1].contains("active=1"));
+    assert!(secondary[1].contains("buffer=1,1,0,0"));
+    println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts; buffer IDs, modeless dialog registration, status bar setter and active secondary view reported");
 }
 
 #[cfg(all(windows, target_pointer_width = "64"))]
