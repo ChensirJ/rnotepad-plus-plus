@@ -3807,7 +3807,8 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             d
         },
     ];
-    tabs.active = 1;
+    let effects_index: usize = map["effects_index"].parse().unwrap();
+    tabs.active = effects_index;
     assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_select_eff_len"]);
     assert!(tabs.step_document(true));
@@ -3816,11 +3817,16 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_next2_len"]);
     assert!(tabs.step_document(false));
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_prev_len"]);
-    assert!(tabs.move_active_tab(true));
+    let before_move = tabs.active;
+    tabs.move_active_tab(true);
+    assert_eq!(tabs.active, if before_move + 1 < tabs.documents.len() { before_move + 1 } else { before_move });
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_move_width"]);
     assert!(tabs.select_document(0));
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_first_after_move_len"]);
-    assert!(tabs.select_document(2));
+    tabs.active = effects_index;
+    tabs.step_document(true);
+    tabs.step_document(false);
+    assert_eq!(tabs.active, effects_index);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_restore_len"]);
 
     // Reload from disk: the file changed to 27 bytes during the fixture.

@@ -543,6 +543,7 @@ def main():
                         time.sleep(0.05)
 
                     lines = []
+                    lines.append(("effects_index", str(effects_index)))
                     goto_line(2)
                     press(0x71, ctrl=True)  # Ctrl+F2 toggle bookmark
                     lines.append(("bookmark_add", str(marker(2))))
