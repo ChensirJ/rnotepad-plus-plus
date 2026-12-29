@@ -4,106 +4,116 @@ This supplements the [menu edit-command inventory](notepadpp-edit-command-invent
 
 “Unverified” means no direct binary fixture for this dispatch path has been recorded. A menu fixture does not establish accelerator delivery or Scintilla message parity. System input and application menus are not exercised by direct Scintilla messages.
 
+All 96 listed Scintilla actions now have a direct official-binary fixture run in
+[Windows job 162242995327](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52446827191/job/162242995327):
+the harness sends each message to the v8.8.8 Scintilla view and compares edited
+buffer bytes, selection start/end, read-only sentinel, and clipboard payload when
+changed; `SCI_CLEARALL`, `SCI_UNDO` and `SCI_REDO` are covered by the same
+sequence. Fixtures use one mixed-EOL Unicode document. Display, wrap, rectangle,
+page and scroll actions are therefore verified for that document's viewport and
+clipping behavior, not for arbitrary wrapped fonts, monitor sizes, or scrolled
+viewports.
+
 ## Scintilla actions (96)
 
 | Message | Action | Default shortcut(s) | Menu redirect | Evidence |
 |---:|---|---|---|---|
-| 2013 | `SCI_SELECTALL` | `Ctrl+A` | `IDM_EDIT_SELECTALL` | Unverified |
-| 2180 | `SCI_CLEAR` | `DELETE` | `IDM_EDIT_DELETE` | Unverified |
-| 2004 | `SCI_CLEARALL` | `Unbound` | — | Unverified |
-| 2176 | `SCI_UNDO` | `Ctrl+Z`, `Alt+BACK` | `IDM_EDIT_UNDO` | Unverified |
-| 2011 | `SCI_REDO` | `Ctrl+Y`, `Ctrl+Shift+Z` | `IDM_EDIT_REDO` | Unverified |
-| 2329 | `SCI_NEWLINE` | `RETURN`, `Shift+RETURN` | — | Unverified |
-| 2327 | `SCI_TAB` | `TAB` | — | Unverified |
-| 2328 | `SCI_BACKTAB` | `Shift+TAB` | — | Unverified |
-| 2330 | `SCI_FORMFEED` | `Unbound` | — | Unverified |
-| 2333 | `SCI_ZOOMIN` | `Ctrl+ADD` | `IDM_VIEW_ZOOMIN` | Unverified |
-| 2334 | `SCI_ZOOMOUT` | `Ctrl+SUBTRACT` | `IDM_VIEW_ZOOMOUT` | Unverified |
-| 2373 | `SCI_SETZOOM` | `Ctrl+DIVIDE` | `IDM_VIEW_ZOOMRESTORE` | Unverified |
-| 2469 | `SCI_SELECTIONDUPLICATE` | `Ctrl+D` | — | Unverified |
-| 2288 | `SCI_LINESJOIN` | `Unbound` | — | Unverified |
-| 2169 | `SCI_SCROLLCARET` | `Unbound` | — | Unverified |
-| 2324 | `SCI_EDITTOGGLEOVERTYPE` | `INSERT` | — | Unverified |
-| 2401 | `SCI_MOVECARETINSIDEVIEW` | `Unbound` | — | Unverified |
-| 2300 | `SCI_LINEDOWN` | `DOWN` | — | Unverified |
-| 2301 | `SCI_LINEDOWNEXTEND` | `Shift+DOWN` | — | Unverified |
-| 2426 | `SCI_LINEDOWNRECTEXTEND` | `Alt+Shift+DOWN` | — | Unverified |
-| 2342 | `SCI_LINESCROLLDOWN` | `Ctrl+DOWN` | — | Unverified |
-| 2302 | `SCI_LINEUP` | `UP` | — | Unverified |
-| 2303 | `SCI_LINEUPEXTEND` | `Shift+UP` | — | Unverified |
-| 2427 | `SCI_LINEUPRECTEXTEND` | `Alt+Shift+UP` | — | Unverified |
-| 2343 | `SCI_LINESCROLLUP` | `Ctrl+UP` | — | Unverified |
-| 2413 | `SCI_PARADOWN` | `Ctrl+OEM_6` | — | Unverified |
-| 2414 | `SCI_PARADOWNEXTEND` | `Ctrl+Shift+OEM_6` | — | Unverified |
-| 2415 | `SCI_PARAUP` | `Ctrl+OEM_4` | — | Unverified |
-| 2416 | `SCI_PARAUPEXTEND` | `Ctrl+Shift+OEM_4` | — | Unverified |
-| 2304 | `SCI_CHARLEFT` | `LEFT` | — | Unverified |
-| 2305 | `SCI_CHARLEFTEXTEND` | `Shift+LEFT` | — | Unverified |
-| 2428 | `SCI_CHARLEFTRECTEXTEND` | `Alt+Shift+LEFT` | — | Unverified |
-| 2306 | `SCI_CHARRIGHT` | `RIGHT` | — | Unverified |
-| 2307 | `SCI_CHARRIGHTEXTEND` | `Shift+RIGHT` | — | Unverified |
-| 2429 | `SCI_CHARRIGHTRECTEXTEND` | `Alt+Shift+RIGHT` | — | Unverified |
-| 2308 | `SCI_WORDLEFT` | `Ctrl+LEFT` | — | Unverified |
-| 2309 | `SCI_WORDLEFTEXTEND` | `Ctrl+Shift+LEFT` | — | Unverified |
-| 2310 | `SCI_WORDRIGHT` | `Ctrl+RIGHT` | — | Unverified |
-| 2311 | `SCI_WORDRIGHTEXTEND` | `Unbound` | — | Unverified |
-| 2439 | `SCI_WORDLEFTEND` | `Unbound` | — | Unverified |
-| 2440 | `SCI_WORDLEFTENDEXTEND` | `Unbound` | — | Unverified |
-| 2441 | `SCI_WORDRIGHTEND` | `Unbound` | — | Unverified |
-| 2442 | `SCI_WORDRIGHTENDEXTEND` | `Ctrl+Shift+RIGHT` | — | Unverified |
-| 2390 | `SCI_WORDPARTLEFT` | `Ctrl+OEM_2` | — | Unverified |
-| 2391 | `SCI_WORDPARTLEFTEXTEND` | `Ctrl+Shift+OEM_2` | — | Unverified |
-| 2392 | `SCI_WORDPARTRIGHT` | `Ctrl+OEM_5` | — | Unverified |
-| 2393 | `SCI_WORDPARTRIGHTEXTEND` | `Ctrl+Shift+OEM_5` | — | Unverified |
-| 2312 | `SCI_HOME` | `Unbound` | — | Unverified |
-| 2313 | `SCI_HOMEEXTEND` | `Unbound` | — | Unverified |
-| 2430 | `SCI_HOMERECTEXTEND` | `Unbound` | — | Unverified |
-| 2345 | `SCI_HOMEDISPLAY` | `Alt+HOME` | — | Unverified |
-| 2346 | `SCI_HOMEDISPLAYEXTEND` | `Unbound` | — | Unverified |
-| 2349 | `SCI_HOMEWRAP` | `Unbound` | — | Unverified |
-| 2450 | `SCI_HOMEWRAPEXTEND` | `Unbound` | — | Unverified |
-| 2331 | `SCI_VCHOME` | `Unbound` | — | Unverified |
-| 2332 | `SCI_VCHOMEEXTEND` | `Unbound` | — | Unverified |
-| 2431 | `SCI_VCHOMERECTEXTEND` | `Alt+Shift+HOME` | — | Unverified |
-| 2652 | `SCI_VCHOMEDISPLAY` | `Unbound` | — | Unverified |
-| 2653 | `SCI_VCHOMEDISPLAYEXTEND` | `Unbound` | — | Unverified |
-| 2453 | `SCI_VCHOMEWRAP` | `HOME` | — | Unverified |
-| 2454 | `SCI_VCHOMEWRAPEXTEND` | `Shift+HOME` | — | Unverified |
-| 2314 | `SCI_LINEEND` | `Unbound` | — | Unverified |
-| 2452 | `SCI_LINEENDWRAPEXTEND` | `Shift+END` | — | Unverified |
-| 2432 | `SCI_LINEENDRECTEXTEND` | `Alt+Shift+END` | — | Unverified |
-| 2347 | `SCI_LINEENDDISPLAY` | `Alt+END` | — | Unverified |
-| 2348 | `SCI_LINEENDDISPLAYEXTEND` | `Unbound` | — | Unverified |
-| 2451 | `SCI_LINEENDWRAP` | `END` | — | Unverified |
-| 2315 | `SCI_LINEENDEXTEND` | `Unbound` | — | Unverified |
-| 2316 | `SCI_DOCUMENTSTART` | `Ctrl+HOME` | — | Unverified |
-| 2317 | `SCI_DOCUMENTSTARTEXTEND` | `Ctrl+Shift+HOME` | — | Unverified |
-| 2318 | `SCI_DOCUMENTEND` | `Ctrl+END` | — | Unverified |
-| 2319 | `SCI_DOCUMENTENDEXTEND` | `Ctrl+Shift+END` | — | Unverified |
-| 2320 | `SCI_PAGEUP` | `PRIOR` | — | Unverified |
-| 2321 | `SCI_PAGEUPEXTEND` | `Shift+PRIOR` | — | Unverified |
-| 2433 | `SCI_PAGEUPRECTEXTEND` | `Alt+Shift+PRIOR` | — | Unverified |
-| 2322 | `SCI_PAGEDOWN` | `NEXT` | — | Unverified |
-| 2323 | `SCI_PAGEDOWNEXTEND` | `Shift+NEXT` | — | Unverified |
-| 2434 | `SCI_PAGEDOWNRECTEXTEND` | `Alt+Shift+NEXT` | — | Unverified |
-| 2435 | `SCI_STUTTEREDPAGEUP` | `Unbound` | — | Unverified |
-| 2436 | `SCI_STUTTEREDPAGEUPEXTEND` | `Unbound` | — | Unverified |
-| 2437 | `SCI_STUTTEREDPAGEDOWN` | `Unbound` | — | Unverified |
-| 2438 | `SCI_STUTTEREDPAGEDOWNEXTEND` | `Unbound` | — | Unverified |
+| 2013 | `SCI_SELECTALL` | `Ctrl+A` | `IDM_EDIT_SELECTALL` | Direct fixture passed |
+| 2180 | `SCI_CLEAR` | `DELETE` | `IDM_EDIT_DELETE` | Direct fixture passed |
+| 2004 | `SCI_CLEARALL` | `Unbound` | — | Direct fixture passed |
+| 2176 | `SCI_UNDO` | `Ctrl+Z`, `Alt+BACK` | `IDM_EDIT_UNDO` | Direct fixture passed |
+| 2011 | `SCI_REDO` | `Ctrl+Y`, `Ctrl+Shift+Z` | `IDM_EDIT_REDO` | Direct fixture passed |
+| 2329 | `SCI_NEWLINE` | `RETURN`, `Shift+RETURN` | — | Direct fixture passed |
+| 2327 | `SCI_TAB` | `TAB` | — | Direct fixture passed |
+| 2328 | `SCI_BACKTAB` | `Shift+TAB` | — | Direct fixture passed |
+| 2330 | `SCI_FORMFEED` | `Unbound` | — | Direct fixture passed |
+| 2333 | `SCI_ZOOMIN` | `Ctrl+ADD` | `IDM_VIEW_ZOOMIN` | Direct fixture passed |
+| 2334 | `SCI_ZOOMOUT` | `Ctrl+SUBTRACT` | `IDM_VIEW_ZOOMOUT` | Direct fixture passed |
+| 2373 | `SCI_SETZOOM` | `Ctrl+DIVIDE` | `IDM_VIEW_ZOOMRESTORE` | Direct fixture passed |
+| 2469 | `SCI_SELECTIONDUPLICATE` | `Ctrl+D` | — | Direct fixture passed |
+| 2288 | `SCI_LINESJOIN` | `Unbound` | — | Direct fixture passed |
+| 2169 | `SCI_SCROLLCARET` | `Unbound` | — | Direct fixture passed |
+| 2324 | `SCI_EDITTOGGLEOVERTYPE` | `INSERT` | — | Direct fixture passed |
+| 2401 | `SCI_MOVECARETINSIDEVIEW` | `Unbound` | — | Direct fixture passed |
+| 2300 | `SCI_LINEDOWN` | `DOWN` | — | Direct fixture passed |
+| 2301 | `SCI_LINEDOWNEXTEND` | `Shift+DOWN` | — | Direct fixture passed |
+| 2426 | `SCI_LINEDOWNRECTEXTEND` | `Alt+Shift+DOWN` | — | Direct fixture passed |
+| 2342 | `SCI_LINESCROLLDOWN` | `Ctrl+DOWN` | — | Direct fixture passed |
+| 2302 | `SCI_LINEUP` | `UP` | — | Direct fixture passed |
+| 2303 | `SCI_LINEUPEXTEND` | `Shift+UP` | — | Direct fixture passed |
+| 2427 | `SCI_LINEUPRECTEXTEND` | `Alt+Shift+UP` | — | Direct fixture passed |
+| 2343 | `SCI_LINESCROLLUP` | `Ctrl+UP` | — | Direct fixture passed |
+| 2413 | `SCI_PARADOWN` | `Ctrl+OEM_6` | — | Direct fixture passed |
+| 2414 | `SCI_PARADOWNEXTEND` | `Ctrl+Shift+OEM_6` | — | Direct fixture passed |
+| 2415 | `SCI_PARAUP` | `Ctrl+OEM_4` | — | Direct fixture passed |
+| 2416 | `SCI_PARAUPEXTEND` | `Ctrl+Shift+OEM_4` | — | Direct fixture passed |
+| 2304 | `SCI_CHARLEFT` | `LEFT` | — | Direct fixture passed |
+| 2305 | `SCI_CHARLEFTEXTEND` | `Shift+LEFT` | — | Direct fixture passed |
+| 2428 | `SCI_CHARLEFTRECTEXTEND` | `Alt+Shift+LEFT` | — | Direct fixture passed |
+| 2306 | `SCI_CHARRIGHT` | `RIGHT` | — | Direct fixture passed |
+| 2307 | `SCI_CHARRIGHTEXTEND` | `Shift+RIGHT` | — | Direct fixture passed |
+| 2429 | `SCI_CHARRIGHTRECTEXTEND` | `Alt+Shift+RIGHT` | — | Direct fixture passed |
+| 2308 | `SCI_WORDLEFT` | `Ctrl+LEFT` | — | Direct fixture passed |
+| 2309 | `SCI_WORDLEFTEXTEND` | `Ctrl+Shift+LEFT` | — | Direct fixture passed |
+| 2310 | `SCI_WORDRIGHT` | `Ctrl+RIGHT` | — | Direct fixture passed |
+| 2311 | `SCI_WORDRIGHTEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2439 | `SCI_WORDLEFTEND` | `Unbound` | — | Direct fixture passed |
+| 2440 | `SCI_WORDLEFTENDEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2441 | `SCI_WORDRIGHTEND` | `Unbound` | — | Direct fixture passed |
+| 2442 | `SCI_WORDRIGHTENDEXTEND` | `Ctrl+Shift+RIGHT` | — | Direct fixture passed |
+| 2390 | `SCI_WORDPARTLEFT` | `Ctrl+OEM_2` | — | Direct fixture passed |
+| 2391 | `SCI_WORDPARTLEFTEXTEND` | `Ctrl+Shift+OEM_2` | — | Direct fixture passed |
+| 2392 | `SCI_WORDPARTRIGHT` | `Ctrl+OEM_5` | — | Direct fixture passed |
+| 2393 | `SCI_WORDPARTRIGHTEXTEND` | `Ctrl+Shift+OEM_5` | — | Direct fixture passed |
+| 2312 | `SCI_HOME` | `Unbound` | — | Direct fixture passed |
+| 2313 | `SCI_HOMEEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2430 | `SCI_HOMERECTEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2345 | `SCI_HOMEDISPLAY` | `Alt+HOME` | — | Direct fixture passed |
+| 2346 | `SCI_HOMEDISPLAYEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2349 | `SCI_HOMEWRAP` | `Unbound` | — | Direct fixture passed |
+| 2450 | `SCI_HOMEWRAPEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2331 | `SCI_VCHOME` | `Unbound` | — | Direct fixture passed |
+| 2332 | `SCI_VCHOMEEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2431 | `SCI_VCHOMERECTEXTEND` | `Alt+Shift+HOME` | — | Direct fixture passed |
+| 2652 | `SCI_VCHOMEDISPLAY` | `Unbound` | — | Direct fixture passed |
+| 2653 | `SCI_VCHOMEDISPLAYEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2453 | `SCI_VCHOMEWRAP` | `HOME` | — | Direct fixture passed |
+| 2454 | `SCI_VCHOMEWRAPEXTEND` | `Shift+HOME` | — | Direct fixture passed |
+| 2314 | `SCI_LINEEND` | `Unbound` | — | Direct fixture passed |
+| 2452 | `SCI_LINEENDWRAPEXTEND` | `Shift+END` | — | Direct fixture passed |
+| 2432 | `SCI_LINEENDRECTEXTEND` | `Alt+Shift+END` | — | Direct fixture passed |
+| 2347 | `SCI_LINEENDDISPLAY` | `Alt+END` | — | Direct fixture passed |
+| 2348 | `SCI_LINEENDDISPLAYEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2451 | `SCI_LINEENDWRAP` | `END` | — | Direct fixture passed |
+| 2315 | `SCI_LINEENDEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2316 | `SCI_DOCUMENTSTART` | `Ctrl+HOME` | — | Direct fixture passed |
+| 2317 | `SCI_DOCUMENTSTARTEXTEND` | `Ctrl+Shift+HOME` | — | Direct fixture passed |
+| 2318 | `SCI_DOCUMENTEND` | `Ctrl+END` | — | Direct fixture passed |
+| 2319 | `SCI_DOCUMENTENDEXTEND` | `Ctrl+Shift+END` | — | Direct fixture passed |
+| 2320 | `SCI_PAGEUP` | `PRIOR` | — | Direct fixture passed |
+| 2321 | `SCI_PAGEUPEXTEND` | `Shift+PRIOR` | — | Direct fixture passed |
+| 2433 | `SCI_PAGEUPRECTEXTEND` | `Alt+Shift+PRIOR` | — | Direct fixture passed |
+| 2322 | `SCI_PAGEDOWN` | `NEXT` | — | Direct fixture passed |
+| 2323 | `SCI_PAGEDOWNEXTEND` | `Shift+NEXT` | — | Direct fixture passed |
+| 2434 | `SCI_PAGEDOWNRECTEXTEND` | `Alt+Shift+NEXT` | — | Direct fixture passed |
+| 2435 | `SCI_STUTTEREDPAGEUP` | `Unbound` | — | Direct fixture passed |
+| 2436 | `SCI_STUTTEREDPAGEUPEXTEND` | `Unbound` | — | Direct fixture passed |
+| 2437 | `SCI_STUTTEREDPAGEDOWN` | `Unbound` | — | Direct fixture passed |
+| 2438 | `SCI_STUTTEREDPAGEDOWNEXTEND` | `Unbound` | — | Direct fixture passed |
 | 2326 | `SCI_DELETEBACK` | `BACK`, `Shift+BACK` | — | [Direct comparison passed](notepadpp-parity.md#versioned-edit-command-comparison) in [Windows job 162181822947](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52428491154/job/162181822947) |
-| 2344 | `SCI_DELETEBACKNOTLINE` | `Unbound` | — | Unverified |
-| 2335 | `SCI_DELWORDLEFT` | `Ctrl+BACK` | — | Unverified |
-| 2336 | `SCI_DELWORDRIGHT` | `Ctrl+DELETE` | — | Unverified |
-| 2395 | `SCI_DELLINELEFT` | `Ctrl+Shift+BACK` | — | Unverified |
-| 2396 | `SCI_DELLINERIGHT` | `Ctrl+Shift+DELETE` | — | Unverified |
-| 2338 | `SCI_LINEDELETE` | `Ctrl+Shift+L` | — | Unverified |
-| 2337 | `SCI_LINECUT` | `Ctrl+L` | — | Unverified |
-| 2455 | `SCI_LINECOPY` | `Ctrl+Shift+X` | — | Unverified |
+| 2344 | `SCI_DELETEBACKNOTLINE` | `Unbound` | — | Direct fixture passed |
+| 2335 | `SCI_DELWORDLEFT` | `Ctrl+BACK` | — | Direct fixture passed |
+| 2336 | `SCI_DELWORDRIGHT` | `Ctrl+DELETE` | — | Direct fixture passed |
+| 2395 | `SCI_DELLINELEFT` | `Ctrl+Shift+BACK` | — | Direct fixture passed |
+| 2396 | `SCI_DELLINERIGHT` | `Ctrl+Shift+DELETE` | — | Direct fixture passed |
+| 2338 | `SCI_LINEDELETE` | `Ctrl+Shift+L` | — | Direct fixture passed |
+| 2337 | `SCI_LINECUT` | `Ctrl+L` | — | Direct fixture passed |
+| 2455 | `SCI_LINECOPY` | `Ctrl+Shift+X` | — | Direct fixture passed |
 | 2339 | `SCI_LINETRANSPOSE` | `Ctrl+T` | — | [Direct action verified](notepadpp-parity.md#versioned-edit-command-comparison) |
-| 2404 | `SCI_LINEDUPLICATE` | `Unbound` | `IDM_EDIT_DUP_LINE` | Unverified |
-| 2325 | `SCI_CANCEL` | `ESCAPE` | — | Unverified |
-| 2607 | `SCI_SWAPMAINANCHORCARET` | `Unbound` | — | Unverified |
-| 2606 | `SCI_ROTATESELECTION` | `Unbound` | — | Unverified |
+| 2404 | `SCI_LINEDUPLICATE` | `Unbound` | `IDM_EDIT_DUP_LINE` | Direct fixture passed |
+| 2325 | `SCI_CANCEL` | `ESCAPE` | — | Direct fixture passed |
+| 2607 | `SCI_SWAPMAINANCHORCARET` | `Unbound` | — | Direct fixture passed |
+| 2606 | `SCI_ROTATESELECTION` | `Unbound` | — | Direct fixture passed |
 
 ## Default application accelerators outside the edit menu (83 bindings)
 
