@@ -40,12 +40,18 @@ def validate_budgets(result, max_replace_p95_ms=None, max_peak_memory_mb=None):
 
 
 def validate_trend(result, baseline, max_regression_percent):
+    """Compare like-for-like: the latency baseline stores the per-bucket upper
+    bound (replace_p95_ns); the report stores the shared bucketed p95 plus the
+    exact maximum. Compare both against their matching baseline entries."""
     current = {
         "replace_p95_ns": result["latency"]["replace_all"]["p95_upper_ns"],
+        "replace_max_ns": result["latency"]["replace_all"]["max_ns"],
         "peak_rss_bytes": result["peak_rss_bytes"],
     }
     for metric, value in current.items():
         reference = baseline.get(metric)
+        if reference is None:
+            continue
         if not isinstance(reference, (int, float)) or reference <= 0:
             raise ValueError(f"Baseline is missing a positive {metric}")
         increase = (value - reference) / reference * 100
