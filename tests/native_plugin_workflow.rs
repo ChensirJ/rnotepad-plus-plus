@@ -632,23 +632,19 @@ fn notepadpp_plugin_rights_parity() {
     let line = |name: &str| -> String {
         appended
             .lines()
-            .find_map(|entry| entry.strip_prefix(&format!("<rights {name}=")))
+            .find_map(|entry| entry.strip_prefix(&format!("{name}=")))
             .map(|rest| rest.trim_end_matches('>').to_string())
             .unwrap_or_else(|| panic!("missing {name} in {appended:?}"))
     };
-    let exe_and_dir = line("exe");
-    let (official_exe, official_dir) = exe_and_dir.split_once(" dir=").unwrap();
+    let exe_line = appended
+        .lines()
+        .find_map(|entry| entry.strip_prefix("<rights exe="))
+        .unwrap()
+        .trim_end_matches('>');
+    let (official_exe, official_dir) = exe_line.split_once(" dir=").unwrap();
     assert_eq!(official_exe, exe);
-    let official_home = appended
-        .lines()
-        .find_map(|entry| entry.strip_prefix("home="))
-        .unwrap()
-        .to_string();
-    let official_config = appended
-        .lines()
-        .find_map(|entry| entry.strip_prefix("config="))
-        .unwrap()
-        .to_string();
+    let official_home = line("home");
+    let official_config = line("config");
     assert_eq!(official_home, format!("{official_dir}\\plugins"));
     assert_eq!(official_config, format!("{official_home}\\Config"));
     assert_eq!(line("cmd"), "1,23000,1,23003,1,1,1");
