@@ -69,6 +69,7 @@ def main():
     mode.add_argument("--converter-plugin", action="store_true")
     mode.add_argument("--mime-plugin", action="store_true")
     mode.add_argument("--remaining-commands", action="store_true")
+    mode.add_argument("--scintilla-actions", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -1418,6 +1419,147 @@ def main():
                 send(view, 2176)  # Undo the seed replacement.
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42089 cleanup did not restore the base document")
+                if args.scintilla_actions:
+                    start = fixture.index(b"  keep")
+                    PROCESS_VM = 0x0008 | 0x0010 | 0x0020
+                    MEM_COMMIT_RESERVE = 0x1000 | 0x2000
+                    PAGE_READWRITE = 0x04
+                    MEM_RELEASE = 0x8000
+                    kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+                    kernel.OpenProcess.restype = w.HANDLE
+                    kernel.VirtualAllocEx.argtypes = [w.HANDLE, c.c_void_p, c.c_size_t, w.DWORD, w.DWORD]
+                    kernel.VirtualAllocEx.restype = c.c_void_p
+                    kernel.VirtualFreeEx.argtypes = [w.HANDLE, c.c_void_p, c.c_size_t, w.DWORD]
+                    kernel.VirtualFreeEx.restype = w.BOOL
+                    kernel.WriteProcessMemory.argtypes = [w.HANDLE, c.c_void_p, c.c_void_p, c.c_size_t, c.POINTER(c.c_size_t)]
+                    kernel.WriteProcessMemory.restype = w.BOOL
+                    target_handle = kernel.OpenProcess(PROCESS_VM, False, process.pid)
+                    if not target_handle:
+                        raise c.WinError(c.get_last_error())
+
+                    def remote_alloc(data):
+                        address = kernel.VirtualAllocEx(target_handle, None, max(len(data), 1), MEM_COMMIT_RESERVE, PAGE_READWRITE)
+                        if not address:
+                            raise c.WinError(c.get_last_error())
+                        if data:
+                            buffer = c.create_string_buffer(data, len(data))
+                            written = c.c_size_t()
+                            if not kernel.WriteProcessMemory(target_handle, address, buffer, len(data), c.byref(written)):
+                                raise c.WinError(c.get_last_error())
+                        return address
+
+                    def remote_free(address):
+                        kernel.VirtualFreeEx(target_handle, address, 0, MEM_RELEASE)
+
+                    def reset_document(data):
+                        remote = remote_alloc(data + b"\0")
+                        try:
+                            send(view, 2181, 0, remote)  # SCI_SETTEXT
+                        finally:
+                            remote_free(remote)
+                        send(view, 2175)  # SCI_EMPTYUNDOBUFFER
+
+                    def selection_bytes():
+                        start_pos = send(view, 2143)
+                        end_pos = send(view, 2145)
+                        return start_pos, end_pos
+
+                    def capture_action(stem, message, anchor=None, caret=None):
+                        reset_document(fixture)
+                        if anchor is not None:
+                            send(view, 2160, anchor, caret)
+                        sentinel = send(view, 2140)  # SCI_GETREADONLY
+                        clipboard_before = user.GetClipboardSequenceNumber()
+                        send(view, message)
+                        edited = contents()
+                        actual = selection_bytes()
+                        if user.GetClipboardSequenceNumber() != clipboard_before:
+                            (root / f"scintilla-{stem}-clipboard.bin").write_bytes(clipboard_text())
+                        (root / f"scintilla-{stem}-edited.bin").write_bytes(edited)
+                        (root / f"scintilla-{stem}-selection.txt").write_text(
+                            f"{actual[0]} {actual[1]}\n", encoding="ascii", newline="\n")
+                        (root / f"scintilla-{stem}-readonly.txt").write_text(
+                            f"{sentinel}\n", encoding="ascii", newline="\n")
+                        print(f"Notepad++ v8.8.8 SCI {message} {stem}: len={len(edited)} selection={actual}", flush=True)
+
+                    alpha = fixture.index("αlpha".encode())
+                    keep = fixture.index(b"keep")
+                    beta = fixture.index(b"beta")
+                    last = fixture.index(b"last")
+                    actions = [
+                        ("select-all", 2013, keep, beta),
+                        ("clear-selection", 2180, beta + 2, beta),
+                        ("clear-caret", 2180, alpha + 2, alpha + 2),
+                        ("newline-selection", 2329, beta + 4, beta),
+                        ("newline-caret", 2329, keep, keep),
+                        ("tab-caret", 2327, keep, keep),
+                        ("backtab", 2328, alpha + 2, alpha + 2),
+                        ("formfeed", 2330, keep, keep),
+                        ("selection-duplicate", 2469, alpha, alpha + 2),
+                        ("line-duplicate", 2404, keep, keep),
+                        ("line-copy", 2455, alpha, alpha + 2),
+                        ("line-delete", 2338, alpha + 2, alpha + 2),
+                        ("line-transpose", 2339, alpha + 2, alpha + 2),
+                        ("line-down", 2300, keep, keep),
+                        ("line-down-extend", 2301, keep, keep),
+                        ("line-up", 2302, last, last),
+                        ("line-up-extend", 2303, alpha, alpha),
+                        ("char-left", 2304, alpha + 2, alpha + 2),
+                        ("char-left-selection", 2304, alpha, alpha + 2),
+                        ("char-left-extend", 2305, alpha + 2, alpha + 2),
+                        ("char-right", 2306, alpha + 2, alpha + 2),
+                        ("char-right-selection", 2306, alpha, alpha + 2),
+                        ("char-right-extend", 2307, alpha + 2, alpha + 2),
+                        ("word-left", 2308, alpha + 2, alpha + 2),
+                        ("word-left-extend", 2309, alpha + 2, alpha + 2),
+                        ("word-right", 2310, keep, keep),
+                        ("word-right-extend", 2311, keep, keep),
+                        ("word-left-end", 2439, keep, keep),
+                        ("word-left-end-extend", 2440, keep, keep),
+                        ("word-right-end", 2441, keep, keep),
+                        ("word-right-end-extend", 2442, keep, keep),
+                        ("home", 2312, alpha + 2, alpha + 2),
+                        ("home-extend", 2313, alpha + 2, alpha + 2),
+                        ("line-end", 2314, keep, keep),
+                        ("line-end-extend", 2315, keep, keep),
+                        ("vc-home", 2331, alpha + 2, alpha + 2),
+                        ("vc-home-extend", 2332, alpha + 2, alpha + 2),
+                        ("document-start", 2316, alpha + 2, alpha + 2),
+                        ("document-start-extend", 2317, alpha + 2, alpha + 2),
+                        ("document-end", 2318, keep, keep),
+                        ("document-end-extend", 2319, keep, keep),
+                        ("para-down", 2413, keep, keep),
+                        ("para-down-extend", 2414, keep, keep),
+                        ("para-up", 2415, last, last),
+                        ("para-up-extend", 2416, last, last),
+                        ("delete-back-not-line", 2344, alpha + 2, alpha + 2),
+                        ("del-word-left", 2335, alpha + 2, alpha + 2),
+                        ("del-word-right", 2336, keep, keep),
+                        ("del-line-left", 2395, beta + 2, beta + 2),
+                        ("del-line-right", 2396, beta + 2, beta + 2),
+                        ("swap-main-anchor-caret", 2607, alpha, alpha + 2),
+                    ]
+                    for action in actions:
+                        capture_action(*action)
+                    # Undo/redo and clear-all sequence need an explicit seeded edit.
+                    reset_document(fixture)
+                    send(view, 2160, keep, keep)
+                    send(view, 2180)
+                    send(view, 2176)
+                    (root / "scintilla-undo-edited.bin").write_bytes(contents())
+                    (root / "scintilla-undo-selection.txt").write_text(
+                        f"{send(view, 2143)} {send(view, 2145)}\n", encoding="ascii", newline="\n")
+                    send(view, 2011)
+                    (root / "scintilla-redo-edited.bin").write_bytes(contents())
+                    (root / "scintilla-redo-selection.txt").write_text(
+                        f"{send(view, 2143)} {send(view, 2145)}\n", encoding="ascii", newline="\n")
+                    reset_document(fixture)
+                    send(view, 2004)
+                    (root / "scintilla-clear-all-edited.bin").write_bytes(contents())
+                    (root / "scintilla-clear-all-selection.txt").write_text(
+                        f"{send(view, 2143)} {send(view, 2145)}\n", encoding="ascii", newline="\n")
+                    print("Notepad++ v8.8.8 direct Scintilla action fixtures captured", flush=True)
+                    reset_document(fixture)
                 if args.remaining_commands:
                     start = fixture.index(b"  keep")
                     PROCESS_VM = 0x0008 | 0x0010 | 0x0020
@@ -2093,6 +2235,14 @@ def main():
                     "RNP_AUTOCOMPLETION_DIR": str(root / "autoCompletion")})
             if cargo.returncode:
                 raise SystemExit(f"remaining command comparison failed: {cargo.returncode}")
+            return
+        if args.scintilla_actions:
+            cargo = subprocess.run([
+                "cargo", "test", "--features", "gui", "--test", "e2e_workflow",
+                "scintilla_actions_match_notepadpp", "--", "--exact", "--nocapture",
+            ], env={**os.environ, "RNP_SCINTILLA_ORACLE": str(root)})
+            if cargo.returncode:
+                raise SystemExit(f"scintilla action comparison failed: {cargo.returncode}")
             return
         editor_tests = subprocess.run([
             "cargo", "test", "--features", "gui", "--test", "e2e_workflow",

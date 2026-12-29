@@ -3482,3 +3482,144 @@ fn remaining_edit_commands_match_notepadpp() {
         assert_oracle("calltip-overload-active.txt", b"1 4\n");
     }
 }
+
+#[test]
+fn scintilla_actions_match_notepadpp() {
+    use rnotepad_plus_plus::editor::ScintillaAction as A;
+    let oracle = std::env::var_os("RNP_SCINTILLA_ORACLE").map(std::path::PathBuf::from);
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let alpha = fixture.find('α').unwrap();
+    let keep = fixture.find("keep").unwrap();
+    let beta = fixture.find("beta").unwrap();
+    let last = fixture.find("last").unwrap();
+    let actions: Vec<(&str, A, Option<(usize, usize)>)> = vec![
+        ("select-all", A::SelectAll, Some((keep, beta))),
+        ("clear-selection", A::Clear, Some((beta + 2, beta))),
+        ("clear-caret", A::Clear, Some((alpha + 2, alpha + 2))),
+        ("newline-selection", A::NewLine, Some((beta + 4, beta))),
+        ("newline-caret", A::NewLine, Some((keep, keep))),
+        ("tab-caret", A::Tab, Some((keep, keep))),
+        ("backtab", A::BackTab, Some((alpha + 2, alpha + 2))),
+        ("formfeed", A::FormFeed, Some((keep, keep))),
+        ("selection-duplicate", A::SelectionDuplicate, Some((alpha, alpha + 2))),
+        ("line-duplicate", A::LineDuplicate, Some((keep, keep))),
+        ("line-transpose", A::LineTranspose, Some((alpha + 2, alpha + 2))),
+        ("line-copy", A::LineCopy, Some((alpha, alpha + 2))),
+        ("line-delete", A::LineDelete, Some((alpha + 2, alpha + 2))),
+        ("line-down", A::LineDown, Some((keep, keep))),
+        ("line-down-extend", A::LineDownExtend, Some((keep, keep))),
+        ("line-up", A::LineUp, Some((last, last))),
+        ("line-up-extend", A::LineUpExtend, Some((alpha, alpha))),
+        ("char-left", A::CharLeft, Some((alpha + 2, alpha + 2))),
+        ("char-left-selection", A::CharLeft, Some((alpha, alpha + 2))),
+        ("char-left-extend", A::CharLeftExtend, Some((alpha + 2, alpha + 2))),
+        ("char-right", A::CharRight, Some((alpha + 2, alpha + 2))),
+        ("char-right-selection", A::CharRight, Some((alpha, alpha + 2))),
+        ("char-right-extend", A::CharRightExtend, Some((alpha + 2, alpha + 2))),
+        ("word-left", A::WordLeft, Some((alpha + 2, alpha + 2))),
+        ("word-left-extend", A::WordLeftExtend, Some((alpha + 2, alpha + 2))),
+        ("word-right", A::WordRight, Some((keep, keep))),
+        ("word-right-extend", A::WordRightExtend, Some((keep, keep))),
+        ("word-left-end", A::WordLeftEnd, Some((keep, keep))),
+        ("word-left-end-extend", A::WordLeftEndExtend, Some((keep, keep))),
+        ("word-right-end", A::WordRightEnd, Some((keep, keep))),
+        ("word-right-end-extend", A::WordRightEndExtend, Some((keep, keep))),
+        ("home", A::Home, Some((alpha + 2, alpha + 2))),
+        ("home-extend", A::HomeExtend, Some((alpha + 2, alpha + 2))),
+        ("line-end", A::LineEnd, Some((keep, keep))),
+        ("line-end-extend", A::LineEndExtend, Some((keep, keep))),
+        ("vc-home", A::VCHome, Some((alpha + 2, alpha + 2))),
+        ("vc-home-extend", A::VCHomeExtend, Some((alpha + 2, alpha + 2))),
+        ("document-start", A::DocumentStart, Some((alpha + 2, alpha + 2))),
+        ("document-start-extend", A::DocumentStartExtend, Some((alpha + 2, alpha + 2))),
+        ("document-end", A::DocumentEnd, Some((keep, keep))),
+        ("document-end-extend", A::DocumentEndExtend, Some((keep, keep))),
+        ("para-down", A::ParaDown, Some((keep, keep))),
+        ("para-down-extend", A::ParaDownExtend, Some((keep, keep))),
+        ("para-up", A::ParaUp, Some((last, last))),
+        ("para-up-extend", A::ParaUpExtend, Some((last, last))),
+        ("delete-back-not-line", A::DeleteBackNotLine, Some((alpha + 2, alpha + 2))),
+        ("del-word-left", A::DelWordLeft, Some((alpha + 2, alpha + 2))),
+        ("del-word-right", A::DelWordRight, Some((keep, keep))),
+        ("del-line-left", A::DelLineLeft, Some((beta + 2, beta + 2))),
+        ("del-line-right", A::DelLineRight, Some((beta + 2, beta + 2))),
+        ("swap-main-anchor-caret", A::SwapMainAnchorCaret, Some((alpha, alpha + 2))),
+    ];
+    let read_oracle = |name: &str| -> Option<Vec<u8>> {
+        oracle.as_ref().and_then(|root| std::fs::read(root.join(name)).ok())
+    };
+    let mut mismatches = Vec::new();
+    for (stem, action, initial) in actions {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().newline = "CRLF".into();
+        editor.active_document_mut().text = fixture.into();
+        let mut selection = initial.unwrap();
+        let outcome = editor.apply_scintilla_action(&mut selection, action);
+        let selected = format!("{} {}\n", selection.0, selection.1);
+        if let Some(expected) = read_oracle(&format!("scintilla-{stem}-edited.bin")) {
+            let selection_text = read_oracle(&format!("scintilla-{stem}-selection.txt"))
+                .map(|bytes| String::from_utf8(bytes).unwrap())
+                .unwrap();
+            let mut parts = selection_text.split_whitespace();
+            let expected_selection = (
+                parts.next().unwrap().parse::<usize>().unwrap(),
+                parts.next().unwrap().parse::<usize>().unwrap(),
+            );
+            let expected_clipboard = read_oracle(&format!("scintilla-{stem}-clipboard.bin"));
+            let clipboard_matches = match expected_clipboard {
+                Some(clipboard) => outcome.clipboard.as_deref() == Some(String::from_utf8_lossy(&clipboard).as_ref()),
+                None => outcome.clipboard.is_none(),
+            };
+            if outcome.text.as_bytes() != expected.as_slice()
+                || selection != expected_selection
+                || !clipboard_matches
+            {
+                mismatches.push(format!(
+                    "{stem}: text {:?} selection {:?} vs {:?}",
+                    outcome.text,
+                    selection,
+                    String::from_utf8_lossy(
+                        &read_oracle(&format!("scintilla-{stem}-edited.bin")).unwrap()
+                    )
+                ));
+            }
+        }
+        let _ = selected;
+    }
+    if let Some(expected) = read_oracle("scintilla-clear-all-edited.bin") {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = fixture.into();
+        let mut selection = (0, 0);
+        let outcome = editor.apply_scintilla_action(&mut selection, A::ClearAll);
+        assert_eq!(outcome.text.as_bytes(), expected.as_slice());
+        assert_eq!(selection, (0, 0));
+    }
+    if let Some(expected) = read_oracle("scintilla-undo-edited.bin") {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = fixture.into();
+        let mut selection = (keep, keep);
+        editor.apply_scintilla_action(&mut selection, A::Clear);
+        let undo = editor.apply_scintilla_action(&mut selection, A::Undo);
+        assert_eq!(undo.text.as_bytes(), expected.as_slice());
+        let selection_text = read_oracle("scintilla-undo-selection.txt")
+            .map(|bytes| String::from_utf8(bytes).unwrap())
+            .unwrap();
+        let mut parts = selection_text.split_whitespace();
+        assert_eq!(
+            selection,
+            (
+                parts.next().unwrap().parse::<usize>().unwrap(),
+                parts.next().unwrap().parse::<usize>().unwrap(),
+            )
+        );
+        let redo = editor.apply_scintilla_action(&mut selection, A::Redo);
+        assert_eq!(
+            redo.text.as_bytes(),
+            read_oracle("scintilla-redo-edited.bin").unwrap().as_slice()
+        );
+    }
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+    if oracle.is_some() {
+        println!("Notepad++ v8.8.8 direct Scintilla actions: text and selection match");
+    }
+}

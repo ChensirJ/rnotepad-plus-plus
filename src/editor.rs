@@ -4518,6 +4518,935 @@ impl EditorState {
         true
     }
 }
+
+/// Direct Scintilla cursor/edit operations used by the shortcut and
+/// Scintilla-action parity fixtures. These mirror the upstream
+/// `Editor::KeyCommand`, `Editor::HorizontalMove`, `Editor::DelWordOrLine`,
+/// `Editor::Indent`, and `Editor::Duplicate` dispatch paths without going
+/// through Notepad++ menu IDs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScintillaAction {
+    SelectAll,
+    Clear,
+    ClearAll,
+    Undo,
+    Redo,
+    NewLine,
+    Tab,
+    BackTab,
+    FormFeed,
+    SelectionDuplicate,
+    LineCut,
+    LineCopy,
+    LineDelete,
+    LineDuplicate,
+    LineTranspose,
+    LineDown,
+    LineDownExtend,
+    LineUp,
+    LineUpExtend,
+    CharLeft,
+    CharLeftExtend,
+    CharRight,
+    CharRightExtend,
+    WordLeft,
+    WordLeftExtend,
+    WordRight,
+    WordRightExtend,
+    WordLeftEnd,
+    WordLeftEndExtend,
+    WordRightEnd,
+    WordRightEndExtend,
+    Home,
+    HomeExtend,
+    LineEnd,
+    LineEndExtend,
+    VCHome,
+    VCHomeExtend,
+    DocumentStart,
+    DocumentStartExtend,
+    DocumentEnd,
+    DocumentEndExtend,
+    ParaDown,
+    ParaDownExtend,
+    ParaUp,
+    ParaUpExtend,
+    DeleteBack,
+    DeleteBackNotLine,
+    DelWordLeft,
+    DelWordRight,
+    DelWordRightEnd,
+    DelLineLeft,
+    DelLineRight,
+    RotateSelection,
+    SwapMainAnchorCaret,
+}
+
+impl ScintillaAction {
+    /// Message ID from upstream `Scintilla.h`.
+    pub fn message(self) -> u32 {
+        match self {
+            Self::SelectAll => 2013,
+            Self::Clear => 2180,
+            Self::ClearAll => 2004,
+            Self::Undo => 2176,
+            Self::Redo => 2011,
+            Self::NewLine => 2329,
+            Self::Tab => 2327,
+            Self::BackTab => 2328,
+            Self::FormFeed => 2330,
+            Self::SelectionDuplicate => 2469,
+            Self::LineCut => 2337,
+            Self::LineCopy => 2455,
+            Self::LineDelete => 2338,
+            Self::LineDuplicate => 2404,
+            Self::LineTranspose => 2339,
+            Self::LineDown => 2300,
+            Self::LineDownExtend => 2301,
+            Self::LineUp => 2302,
+            Self::LineUpExtend => 2303,
+            Self::CharLeft => 2304,
+            Self::CharLeftExtend => 2305,
+            Self::CharRight => 2306,
+            Self::CharRightExtend => 2307,
+            Self::WordLeft => 2308,
+            Self::WordLeftExtend => 2309,
+            Self::WordRight => 2310,
+            Self::WordRightExtend => 2311,
+            Self::Home => 2312,
+            Self::HomeExtend => 2313,
+            Self::LineEnd => 2314,
+            Self::LineEndExtend => 2315,
+            Self::DocumentStart => 2316,
+            Self::DocumentStartExtend => 2317,
+            Self::DocumentEnd => 2318,
+            Self::DocumentEndExtend => 2319,
+            Self::DeleteBack => 2326,
+            Self::VCHome => 2331,
+            Self::VCHomeExtend => 2332,
+            Self::DelWordLeft => 2335,
+            Self::DelWordRight => 2336,
+            Self::DeleteBackNotLine => 2344,
+            Self::DelLineLeft => 2395,
+            Self::DelLineRight => 2396,
+            Self::DelWordRightEnd => 2518,
+            Self::ParaDown => 2413,
+            Self::ParaDownExtend => 2414,
+            Self::ParaUp => 2415,
+            Self::ParaUpExtend => 2416,
+            Self::WordLeftEnd => 2439,
+            Self::WordLeftEndExtend => 2440,
+            Self::WordRightEnd => 2441,
+            Self::WordRightEndExtend => 2442,
+            Self::RotateSelection => 2606,
+            Self::SwapMainAnchorCaret => 2607,
+        }
+    }
+}
+
+/// Status observed after a direct Scintilla action.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScintillaOutcome {
+    pub text: String,
+    pub selection: (usize, usize),
+    pub clipboard: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum WordClass {
+    Space,
+    NewLine,
+    Word,
+    Punctuation,
+}
+
+fn word_class(ch: char) -> WordClass {
+    match ch {
+        '\r' | '\n' => WordClass::NewLine,
+        ' ' | '\t'..='\u{0d}' | '\u{7f}' => WordClass::Space,
+        '_' => WordClass::Word,
+        ch if ch.is_ascii_alphanumeric() || (!ch.is_ascii() && ch.is_alphanumeric()) => {
+            WordClass::Word
+        }
+        _ => WordClass::Punctuation,
+    }
+}
+
+fn next_char(text: &str, pos: usize) -> Option<(usize, char)> {
+    if pos >= text.len() {
+        None
+    } else {
+        text[pos..].char_indices().next().map(|(offset, ch)| (pos + offset, ch))
+    }
+}
+
+fn prev_char(text: &str, pos: usize) -> Option<(usize, char)> {
+    if pos == 0 {
+        None
+    } else {
+        text[..pos.min(text.len())].char_indices().next_back()
+    }
+}
+
+fn char_end(text: &str, pos: usize) -> usize {
+    if text.as_bytes().get(pos..pos + 2) == Some(b"\r\n") {
+        pos + 2
+    } else {
+        next_char(text, pos).map_or(pos, |(offset, ch)| offset + ch.len_utf8())
+    }
+}
+
+fn char_start(text: &str, pos: usize) -> usize {
+    if pos >= 2 && text.as_bytes().get(pos - 2..pos) == Some(b"\r\n") {
+        pos - 2
+    } else {
+        prev_char(text, pos).map_or(pos, |(offset, _)| offset)
+    }
+}
+
+fn line_start(text: &str, pos: usize) -> usize {
+    text[..pos.min(text.len())]
+        .rfind('\n')
+        .map_or(0, |index| index + 1)
+}
+
+fn line_end(text: &str, pos: usize) -> usize {
+    let pos = pos.min(text.len());
+    text[pos..]
+        .find(['\r', '\n'])
+        .map_or(text.len(), |offset| pos + offset)
+}
+
+fn next_line_start(text: &str, line_start_pos: usize) -> usize {
+    let bytes = text.as_bytes();
+    let mut pos = line_start_pos.min(bytes.len());
+    while pos < bytes.len() && bytes[pos] != b'\n' {
+        pos += 1;
+    }
+    (pos + usize::from(pos < bytes.len())).min(bytes.len())
+}
+
+fn line_at(text: &str, pos: usize) -> usize {
+    text[..pos.min(text.len())].matches('\n').count()
+}
+
+fn line_start_by_index(text: &str, target: usize) -> usize {
+    if target == 0 {
+        return 0;
+    }
+    let mut line = 0;
+    for (index, ch) in text.char_indices() {
+        if ch == '\n' {
+            line += 1;
+            if line == target {
+                return index + 1;
+            }
+        }
+    }
+    text.len()
+}
+
+fn line_count(text: &str) -> usize {
+    text.matches('\n').count() + 1
+}
+
+fn line_is_white(text: &str, line: usize) -> bool {
+    let start = line_start_by_index(text, line);
+    let end = line_end(text, start);
+    text[start..end].chars().all(|ch| ch == ' ' || ch == '\t')
+}
+
+fn next_word_start(text: &str, pos: usize, forward: bool) -> usize {
+    let pos = pos.min(text.len());
+    if forward {
+        let mut cursor = pos;
+        let Some((_, first)) = next_char(text, cursor) else {
+            return cursor;
+        };
+        let class = word_class(first);
+        while let Some((offset, ch)) = next_char(text, cursor) {
+            if word_class(ch) != class {
+                break;
+            }
+            cursor = offset + ch.len_utf8();
+        }
+        while let Some((_, ch)) = next_char(text, cursor) {
+            if word_class(ch) != WordClass::Space {
+                break;
+            }
+            cursor += ch.len_utf8();
+        }
+        cursor
+    } else {
+        let mut cursor = pos;
+        while let Some((offset, ch)) = prev_char(text, cursor) {
+            if word_class(ch) != WordClass::Space {
+                break;
+            }
+            cursor = offset;
+        }
+        if let Some((_, ch)) = prev_char(text, cursor) {
+            let class = word_class(ch);
+            while let Some((offset, ch)) = prev_char(text, cursor) {
+                if word_class(ch) != class {
+                    break;
+                }
+                cursor = offset;
+            }
+        }
+        cursor
+    }
+}
+
+fn next_word_end(text: &str, pos: usize, forward: bool) -> usize {
+    let pos = pos.min(text.len());
+    if forward {
+        let mut cursor = pos;
+        while let Some((_, ch)) = next_char(text, cursor) {
+            if word_class(ch) != WordClass::Space {
+                break;
+            }
+            cursor += ch.len_utf8();
+        }
+        if let Some((_, ch)) = next_char(text, cursor) {
+            let class = word_class(ch);
+            while let Some((offset, ch)) = next_char(text, cursor) {
+                if word_class(ch) != class {
+                    break;
+                }
+                cursor = offset + ch.len_utf8();
+            }
+        }
+        cursor
+    } else {
+        let mut cursor = pos;
+        if let Some((_, ch)) = prev_char(text, cursor) {
+            if word_class(ch) != WordClass::Space {
+                let class = word_class(ch);
+                loop {
+                    let Some((offset, ch)) = prev_char(text, cursor) else {
+                        break;
+                    };
+                    if word_class(ch) != class {
+                        break;
+                    }
+                    cursor = offset;
+                }
+            }
+        }
+        while let Some((offset, ch)) = prev_char(text, cursor) {
+            if word_class(ch) != WordClass::Space {
+                break;
+            }
+            cursor = offset;
+        }
+        cursor
+    }
+}
+
+fn vc_home(text: &str, pos: usize) -> usize {
+    let start = line_start(text, pos);
+    let end = line_end(text, start);
+    let mut text_start = start;
+    while text_start < end {
+        let ch = text[text_start..].chars().next().unwrap();
+        if ch != ' ' && ch != '\t' {
+            break;
+        }
+        text_start += ch.len_utf8();
+    }
+    if pos == text_start { start } else { text_start }
+}
+
+fn para_up(text: &str, pos: usize) -> usize {
+    let mut line = line_at(text, pos) as isize;
+    let start = line_start_by_index(text, line as usize);
+    if pos == start {
+        line -= 1;
+    }
+    while line >= 0 && line_is_white(text, line as usize) {
+        line -= 1;
+    }
+    while line >= 0 && !line_is_white(text, line as usize) {
+        line -= 1;
+    }
+    line += 1;
+    line_start_by_index(text, line.max(0) as usize)
+}
+
+fn para_down(text: &str, pos: usize) -> usize {
+    let total = line_count(text);
+    let mut line = line_at(text, pos);
+    while line < total && !line_is_white(text, line) {
+        line += 1;
+    }
+    while line < total && line_is_white(text, line) {
+        line += 1;
+    }
+    if line < total {
+        line_start_by_index(text, line)
+    } else {
+        line_end(text, line_start_by_index(text, total.saturating_sub(1)))
+    }
+}
+
+fn column_at(text: &str, pos: usize, tab: usize) -> usize {
+    let start = line_start(text, pos);
+    let mut column = 0;
+    let mut index = start;
+    while index < pos.min(text.len()) {
+        let ch = text[index..].chars().next().unwrap();
+        if ch == '\t' {
+            column = (column / tab + 1) * tab;
+        } else {
+            column += 1;
+        }
+        index += ch.len_utf8();
+    }
+    column
+}
+
+fn move_vertical_to(text: &str, pos: usize, delta: isize, tab: usize) -> usize {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let line = line_at(text, pos) as isize;
+    let column = column_at(text, pos, tab);
+    let target = (line + delta).clamp(0, lines.len().saturating_sub(1) as isize) as usize;
+    let target_line = lines[target].strip_suffix('\r').unwrap_or(lines[target]);
+    let mut offset: usize = lines.iter().take(target).map(|line| line.len() + 1).sum();
+    let mut current = 0;
+    for ch in target_line.chars() {
+        let next = if ch == '\t' {
+            (current / tab + 1) * tab
+        } else {
+            current + 1
+        };
+        if next > column {
+            break;
+        }
+        offset += ch.len_utf8();
+        current = next;
+        if current == column {
+            break;
+        }
+    }
+    offset
+}
+
+fn set_line_indentation(text: &mut String, line: usize, indent: usize, tab: usize, use_tabs: bool) -> usize {
+    let start = line_start_by_index(text, line);
+    let end_line = line_end(text, start);
+    let mut indent_end = start;
+    while indent_end < end_line {
+        let ch = text[indent_end..].chars().next().unwrap();
+        if ch != ' ' && ch != '\t' {
+            break;
+        }
+        indent_end += ch.len_utf8();
+    }
+    let current = column_at(text, indent_end, tab);
+    if current == indent {
+        return indent_end;
+    }
+    let mut replacement = String::new();
+    if use_tabs {
+        let tabs = indent / tab;
+        replacement.extend(std::iter::repeat('\t').take(tabs));
+    }
+    let spaces = if use_tabs {
+        indent % tab
+    } else {
+        indent
+    };
+    replacement.extend(std::iter::repeat(' ').take(spaces));
+    text.replace_range(start..indent_end, &replacement);
+    start + replacement.len()
+}
+
+fn line_indentation(text: &str, line: usize, tab: usize) -> usize {
+    let start = line_start_by_index(text, line);
+    let end = line_end(text, start);
+    let mut column = 0;
+    let mut index = start;
+    while index < end {
+        let ch = text[index..].chars().next().unwrap();
+        if ch == ' ' {
+            column += 1;
+        } else if ch == '\t' {
+            column = (column / tab + 1) * tab;
+        } else {
+            break;
+        }
+        index += ch.len_utf8();
+    }
+    column
+}
+
+
+fn move_after_delete(anchor: usize, caret: usize, start: usize, len: usize) -> (usize, usize) {
+    let end = start + len;
+    let adjust = |p: usize| {
+        if p < start {
+            p
+        } else if p <= end {
+            start
+        } else {
+            p - len
+        }
+    };
+    (adjust(anchor), adjust(caret))
+}
+
+fn selection_range(selection: (usize, usize)) -> (usize, usize) {
+    (selection.0.min(selection.1), selection.0.max(selection.1))
+}
+
+impl EditorState {
+    /// Apply a direct Scintilla action to the active document and selection.
+    /// Return the resulting text, selection and clipboard text when the action
+    /// writes to the clipboard.
+    pub fn apply_scintilla_action(
+        &mut self,
+        selection: &mut (usize, usize),
+        action: ScintillaAction,
+    ) -> ScintillaOutcome {
+        let mut clipboard = None;
+        let text = self.active_document().text.clone();
+        let (anchor, caret) = *selection;
+        let tab = 4usize;
+        let eol = match self.active_document().newline.as_str() {
+            "CRLF" => "\r\n",
+            "CR" => "\r",
+            _ => "\n",
+        }
+        .to_string();
+        let collapse = |selection: &mut (usize, usize), position: usize| {
+            *selection = (position, position);
+        };
+        match action {
+            ScintillaAction::SelectAll => {
+                *selection = (text.len(), 0); // SCI_SETSEL(0, len) -> anchor=0, caret=len? fixed below
+                *selection = (0, text.len());
+            }
+            ScintillaAction::Clear => {
+                if anchor != caret {
+                    let (start, end) = selection_range((anchor, caret));
+                    let mut ranges = [(start, end)];
+                    self.replace_selections(&mut ranges, "");
+                    let len = end - start;
+                    *selection = move_after_delete(anchor, caret, start, len);
+                } else {
+                    let start = caret.min(text.len());
+                    let end = char_end(&text, start);
+                    if end > start {
+                        let mut ranges = [(start, end)];
+                        self.replace_selections(&mut ranges, "");
+                        *selection = move_after_delete(anchor, caret, start, end - start);
+                    }
+                }
+            }
+            ScintillaAction::ClearAll => {
+                if !text.is_empty() {
+                    let mut ranges = [(0, text.len())];
+                    self.replace_selections(&mut ranges, "");
+                }
+                collapse(selection, 0);
+            }
+            ScintillaAction::Undo => {
+                self.undo();
+                let len = self.active_document().text.len();
+                *selection = (anchor.min(len), caret.min(len));
+            }
+            ScintillaAction::Redo => {
+                self.redo();
+                let len = self.active_document().text.len();
+                *selection = (anchor.min(len), caret.min(len));
+            }
+            ScintillaAction::NewLine => {
+                let (start, end) = selection_range((anchor, caret));
+                let mut ranges = [(start, end)];
+                self.replace_selections(&mut ranges, &eol);
+                collapse(selection, start + eol.len());
+            }
+            ScintillaAction::Tab | ScintillaAction::BackTab => {
+                let forwards = action == ScintillaAction::Tab;
+                let mut working = text.clone();
+                let line = line_at(&working, caret);
+                if anchor == caret || line_at(&working, anchor) == line {
+                    // Clear any same-line selection before indentation logic.
+                    let mut selection_text = working.clone();
+                    let removed = if anchor != caret {
+                        let (start, end) = selection_range((anchor, caret));
+                        selection_text.replace_range(start..end, "");
+                        let _ = &mut selection_text;
+                        let removed = end - start;
+                        let adjusted = move_after_delete(anchor, caret, start, removed);
+                        working = selection_text;
+                        Some((adjusted.0, adjusted.1, removed))
+                    } else {
+                        None
+                    };
+                    let _ = removed;
+                    let (new_anchor, mut new_caret) = if anchor != caret {
+                        let (start, end) = selection_range((anchor, caret));
+                        let adjusted = move_after_delete(anchor, caret, start, end - start);
+                        adjusted
+                    } else {
+                        (anchor, caret)
+                    };
+                    let line = line_at(&working, new_caret);
+                    let column = column_at(&working, new_caret, tab);
+                    let indent_start = line_start_by_index(&working, line);
+                    let indent_end = {
+                        let end_line = line_end(&working, indent_start);
+                        let mut index = indent_start;
+                        while index < end_line {
+                            let ch = working[index..].chars().next().unwrap();
+                            if ch != ' ' && ch != '\t' {
+                                break;
+                            }
+                            index += ch.len_utf8();
+                        }
+                        index
+                    };
+                    let indent_column = column_at(&working, indent_end, tab);
+                    if column <= indent_column {
+                        let indentation = line_indentation(&working, line, tab);
+                        let new_indent = if forwards {
+                            indentation + tab - indentation % tab
+                        } else {
+                            indentation.saturating_sub(tab)
+                        };
+                        let pos = set_line_indentation(&mut working, line, new_indent, tab, true);
+                        let mut ranges = [(0, text.len())];
+                        self.replace_selections(&mut ranges, &working);
+                        collapse(selection, pos);
+                    } else if forwards {
+                        let mut ranges = [(new_caret, new_caret)];
+                        self.replace_selections(&mut ranges, "\t");
+                        new_caret += 1;
+                        let _ = new_anchor;
+                        collapse(selection, new_caret);
+                    } else {
+                        let new_column = ((column.saturating_sub(1)) / tab) * tab;
+                        let mut target = new_caret;
+                        while column_at(&working, target, tab) > new_column && target > 0 {
+                            target = char_start(&working, target);
+                        }
+                        collapse(selection, target);
+                    }
+                } else {
+                    // Multi-line selection: indent/dedent complete lines.
+                    let (first, last) = selection_range((anchor, caret));
+                    let mut first_line = line_at(&working, first);
+                    let mut last_line = line_at(&working, last);
+                    if last_line > first_line
+                        && line_start_by_index(&working, last_line) == last
+                    {
+                        last_line -= 1;
+                    }
+                    for line_index in (first_line..=last_line).rev() {
+                        if forwards {
+                            let indentation = line_indentation(&working, line_index, tab);
+                            set_line_indentation(
+                                &mut working,
+                                line_index,
+                                indentation + tab - indentation % tab,
+                                tab,
+                                true,
+                            );
+                        } else {
+                            let indentation = line_indentation(&working, line_index, tab);
+                            set_line_indentation(
+                                &mut working,
+                                line_index,
+                                indentation.saturating_sub(tab),
+                                tab,
+                                true,
+                            );
+                        }
+                    }
+                    let _ = (&mut first_line, &mut last_line);
+                    let mut ranges = [(0, text.len())];
+                    self.replace_selections(&mut ranges, &working);
+                    // Selection updated as upstream: recalc anchor/caret endpoints.
+                    let new_first = line_start_by_index(&working, first_line);
+                    let new_anchor = if anchor < caret {
+                        new_first
+                    } else {
+                        let line = line_at(&working, anchor.min(working.len()));
+                        line_start_by_index(&working, line)
+                    };
+                    let new_caret = if anchor < caret {
+                        let line = line_at(&working, caret.min(working.len()));
+                        line_start_by_index(&working, line)
+                    } else {
+                        new_first
+                    };
+                    *selection = (new_anchor, new_caret);
+                }
+            }
+            ScintillaAction::FormFeed => {
+                let (start, end) = selection_range((anchor, caret));
+                let mut ranges = [(start, end)];
+                self.replace_selections(&mut ranges, "\u{0c}");
+                collapse(selection, start + 1);
+            }
+            ScintillaAction::SelectionDuplicate | ScintillaAction::LineDuplicate => {
+                let line_mode = matches!(action, ScintillaAction::LineDuplicate) || anchor == caret;
+                let (start, end) = if line_mode {
+                    let line = line_at(&text, caret);
+                    let ls = line_start_by_index(&text, line);
+                    (ls, line_end(&text, ls))
+                } else {
+                    selection_range((anchor, caret))
+                };
+                let value = if line_mode {
+                    format!("{eol}{}", &text[start..end])
+                } else {
+                    text[start..end].to_string()
+                };
+                let insert_at = end;
+                let len = value.len();
+                self.save_undo();
+                let doc = self.active_document_mut();
+                doc.text.insert_str(insert_at, &value);
+                doc.dirty = true;
+                let shift = |p: usize| if p > insert_at { p + len } else { p };
+                *selection = (shift(anchor), shift(caret));
+            }
+            ScintillaAction::LineCopy | ScintillaAction::LineCut => {
+                let (start, end) = selection_range((anchor, caret));
+                let first_line = line_at(&text, start);
+                let last_line = line_at(&text, end);
+                let region_start = line_start_by_index(&text, first_line);
+                let region_end = next_line_start(&text, line_start_by_index(&text, last_line));
+                clipboard = Some(text[region_start..region_end].to_string());
+                if action == ScintillaAction::LineCut {
+                    let mut ranges = [(region_start, region_end)];
+                    self.replace_selections(&mut ranges, "");
+                    *selection = move_after_delete(
+                        anchor,
+                        caret,
+                        region_start,
+                        region_end - region_start,
+                    );
+                }
+            }
+            ScintillaAction::LineDelete => {
+                let line = line_at(&text, caret);
+                let start = line_start_by_index(&text, line);
+                let end = next_line_start(&text, start);
+                if end > start {
+                    let mut ranges = [(start, end)];
+                    self.replace_selections(&mut ranges, "");
+                    *selection = move_after_delete(anchor, caret, start, end - start);
+                }
+            }
+            ScintillaAction::LineTranspose => {
+                let line = line_at(&text, caret);
+                if line > 0 {
+                    let start_prev = line_start_by_index(&text, line - 1);
+                    let end_prev = line_end(&text, start_prev);
+                    let start_current = line_start_by_index(&text, line);
+                    let end_current = line_end(&text, start_current);
+                    let previous = text[start_prev..end_prev].to_string();
+                    let current = text[start_current..end_current].to_string();
+                    let mut working = text.clone();
+                    working.replace_range(start_current..end_current, "");
+                    working.replace_range(start_prev..end_prev, "");
+                    let caret_pos = start_prev + current.len();
+                    working.insert_str(start_prev, &current);
+                    working.insert_str(caret_pos, &previous);
+                    let mut ranges = [(0, text.len())];
+                    self.replace_selections(&mut ranges, &working);
+                    collapse(selection, caret_pos);
+                }
+            }
+            ScintillaAction::LineDown | ScintillaAction::LineDownExtend => {
+                let extend = matches!(action, ScintillaAction::LineDownExtend);
+                let target = move_vertical_to(&text, caret, 1, tab);
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::LineUp | ScintillaAction::LineUpExtend => {
+                let extend = matches!(action, ScintillaAction::LineUpExtend);
+                let target = move_vertical_to(&text, caret, -1, tab);
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::CharLeft | ScintillaAction::CharLeftExtend => {
+                if matches!(action, ScintillaAction::CharLeft) && anchor != caret {
+                    let (start, _) = selection_range((anchor, caret));
+                    collapse(selection, start);
+                } else {
+                    let target = char_start(&text, caret);
+                    if matches!(action, ScintillaAction::CharLeftExtend) {
+                        *selection = (anchor, target);
+                    } else {
+                        collapse(selection, target);
+                    }
+                }
+            }
+            ScintillaAction::CharRight | ScintillaAction::CharRightExtend => {
+                if matches!(action, ScintillaAction::CharRight) && anchor != caret {
+                    let (_, end) = selection_range((anchor, caret));
+                    collapse(selection, end);
+                } else {
+                    let target = char_end(&text, caret);
+                    if matches!(action, ScintillaAction::CharRightExtend) {
+                        *selection = (anchor, target);
+                    } else {
+                        collapse(selection, target);
+                    }
+                }
+            }
+            ScintillaAction::WordLeft
+            | ScintillaAction::WordLeftExtend
+            | ScintillaAction::WordRight
+            | ScintillaAction::WordRightExtend
+            | ScintillaAction::WordLeftEnd
+            | ScintillaAction::WordLeftEndExtend
+            | ScintillaAction::WordRightEnd
+            | ScintillaAction::WordRightEndExtend => {
+                let extend = matches!(
+                    action,
+                    ScintillaAction::WordLeftExtend
+                        | ScintillaAction::WordRightExtend
+                        | ScintillaAction::WordLeftEndExtend
+                        | ScintillaAction::WordRightEndExtend
+                );
+                let target = match action {
+                    ScintillaAction::WordLeft | ScintillaAction::WordLeftExtend => {
+                        next_word_start(&text, caret, false)
+                    }
+                    ScintillaAction::WordRight | ScintillaAction::WordRightExtend => {
+                        next_word_start(&text, caret, true)
+                    }
+                    ScintillaAction::WordLeftEnd | ScintillaAction::WordLeftEndExtend => {
+                        next_word_end(&text, caret, false)
+                    }
+                    _ => next_word_end(&text, caret, true),
+                };
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::Home | ScintillaAction::HomeExtend => {
+                let target = line_start(&text, caret);
+                if matches!(action, ScintillaAction::HomeExtend) {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::LineEnd | ScintillaAction::LineEndExtend => {
+                let target = line_end(&text, caret);
+                if matches!(action, ScintillaAction::LineEndExtend) {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::VCHome | ScintillaAction::VCHomeExtend => {
+                let target = vc_home(&text, caret);
+                if matches!(action, ScintillaAction::VCHomeExtend) {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::DocumentStart | ScintillaAction::DocumentStartExtend => {
+                if matches!(action, ScintillaAction::DocumentStartExtend) {
+                    *selection = (anchor, 0);
+                } else {
+                    collapse(selection, 0);
+                }
+            }
+            ScintillaAction::DocumentEnd | ScintillaAction::DocumentEndExtend => {
+                if matches!(action, ScintillaAction::DocumentEndExtend) {
+                    *selection = (anchor, text.len());
+                } else {
+                    collapse(selection, text.len());
+                }
+            }
+            ScintillaAction::ParaDown | ScintillaAction::ParaDownExtend => {
+                let target = para_down(&text, caret);
+                if matches!(action, ScintillaAction::ParaDownExtend) {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::ParaUp | ScintillaAction::ParaUpExtend => {
+                let target = para_up(&text, caret);
+                if matches!(action, ScintillaAction::ParaUpExtend) {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::DeleteBack | ScintillaAction::DeleteBackNotLine => {
+                let allow_line_start = matches!(action, ScintillaAction::DeleteBack);
+                if anchor != caret {
+                    let (start, end) = selection_range((anchor, caret));
+                    let mut ranges = [(start, end)];
+                    self.replace_selections(&mut ranges, "");
+                    collapse(selection, start);
+                } else {
+                    let pos = caret.min(text.len());
+                    if allow_line_start || pos != line_start(&text, pos) {
+                        let start = char_start(&text, pos);
+                        if start < pos {
+                            let mut ranges = [(start, pos)];
+                            self.replace_selections(&mut ranges, "");
+                            *selection = move_after_delete(anchor, caret, start, pos - start);
+                        }
+                    }
+                }
+            }
+            ScintillaAction::DelWordLeft
+            | ScintillaAction::DelWordRight
+            | ScintillaAction::DelWordRightEnd
+            | ScintillaAction::DelLineLeft
+            | ScintillaAction::DelLineRight => {
+                let pos = caret.min(text.len());
+                let (start, end) = match action {
+                    ScintillaAction::DelWordLeft => (next_word_start(&text, pos, false), pos),
+                    ScintillaAction::DelWordRight => (pos, next_word_start(&text, pos, true)),
+                    ScintillaAction::DelWordRightEnd => (pos, next_word_end(&text, pos, true)),
+                    ScintillaAction::DelLineLeft => (line_start(&text, pos), pos),
+                    _ => (pos, line_end(&text, pos)),
+                };
+                if end > start {
+                    let mut ranges = [(start, end)];
+                    self.replace_selections(&mut ranges, "");
+                    *selection = move_after_delete(anchor, caret, start, end - start);
+                }
+            }
+            ScintillaAction::RotateSelection => {
+                // Single selection is unchanged by rotate.
+            }
+            ScintillaAction::SwapMainAnchorCaret => {
+                *selection = (caret, anchor);
+            }
+        }
+        let text = self.active_document().text.clone();
+        ScintillaOutcome {
+            text,
+            selection: *selection,
+            clipboard,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
