@@ -4971,9 +4971,6 @@ fn move_vertical_to(text: &str, pos: usize, delta: isize, tab: usize) -> usize {
             current + 1
         };
         if next > column {
-            if ch == '\t' {
-                offset += ch.len_utf8();
-            }
             break;
         }
         offset += ch.len_utf8();
@@ -5050,12 +5047,32 @@ fn move_after_delete(anchor: usize, caret: usize, start: usize, len: usize) -> (
 }
 
 
+fn is_ascii_punctuation_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '!' | '"' | '#' | '$' | '%' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | '-'
+            | '.' | '/' | ':' | ';' | '<' | '=' | '>' | '?' | '@' | '[' | '\\' | ']'
+            | '^' | '_' | '`' | '{' | '|' | '}' | '~'
+    )
+}
+
 fn is_word_part_separator(ch: char) -> bool {
-    ch.is_ascii_whitespace()
+    // Upstream: (WordCharacterClass(ch) == word) && IsPunctuation(ch).
+    // IsPunctuation is ASCII-only, so only ASCII word characters that are
+    // punctuation ('_') qualify.
+    ch.is_ascii() && (ch.is_ascii_alphanumeric() || ch == '_') && is_ascii_punctuation_char(ch)
+}
+
+fn is_scintilla_space_char(ch: Option<char>) -> bool {
+    matches!(ch, Some(' ')) || ch.is_some_and(|c| ('\u{09}'..='\u{0d}').contains(&c))
 }
 
 fn char_after(text: &str, pos: usize) -> Option<char> {
     next_char(text, pos).map(|(_, ch)| ch)
+}
+
+fn char_before(text: &str, pos: usize) -> Option<(usize, char)> {
+    prev_char(text, pos)
 }
 
 fn word_part_left(text: &str, pos: usize) -> usize {
@@ -5065,12 +5082,7 @@ fn word_part_left(text: &str, pos: usize) -> usize {
     let mut pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
     let mut ce_start = char_after(text, pos).unwrap_or('\0');
     if is_word_part_separator(ce_start) {
-        while pos > 0 {
-            if let Some(ch) = char_after(text, pos) {
-                if !is_word_part_separator(ch) {
-                    break;
-                }
-            }
+        while pos > 0 && is_word_part_separator(char_after(text, pos).unwrap_or('\0')) {
             pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
         }
     }
@@ -5078,59 +5090,63 @@ fn word_part_left(text: &str, pos: usize) -> usize {
         ce_start = char_after(text, pos).unwrap_or('\0');
         pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
         if ce_start.is_ascii_lowercase() {
-            while pos > 0 && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase()) {
+            while pos > 0
+                && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase())
+            {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
-            if let Some(ch) = char_after(text, pos) {
-                if !ch.is_ascii_uppercase() && !ch.is_ascii_lowercase() {
-                    pos += ch.len_utf8();
-                }
+            let ch = char_after(text, pos).unwrap_or('\0');
+            if !ch.is_ascii_uppercase() && !ch.is_ascii_lowercase() {
+                pos += ch.len_utf8();
             }
         } else if ce_start.is_ascii_uppercase() {
-            while pos > 0 && char_after(text, pos).is_some_and(|ch| ch.is_ascii_uppercase()) {
+            while pos > 0
+                && char_after(text, pos).is_some_and(|ch| ch.is_ascii_uppercase())
+            {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
-            if let Some(ch) = char_after(text, pos) {
-                if !ch.is_ascii_uppercase() {
-                    pos += ch.len_utf8();
-                }
+            let ch = char_after(text, pos).unwrap_or('\0');
+            if !ch.is_ascii_uppercase() {
+                pos += ch.len_utf8();
             }
         } else if ce_start.is_ascii_digit() {
             while pos > 0 && char_after(text, pos).is_some_and(|ch| ch.is_ascii_digit()) {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
-            if let Some(ch) = char_after(text, pos) {
-                if !ch.is_ascii_digit() {
-                    pos += ch.len_utf8();
-                }
+            let ch = char_after(text, pos).unwrap_or('\0');
+            if !ch.is_ascii_digit() {
+                pos += ch.len_utf8();
             }
-        } else if ce_start.is_ascii_punctuation() {
-            while pos > 0 && char_after(text, pos).is_some_and(|ch| ch.is_ascii_punctuation()) {
+        } else if is_ascii_punctuation_char(ce_start) {
+            while pos > 0
+                && char_after(text, pos).is_some_and(is_ascii_punctuation_char)
+            {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
-            if let Some(ch) = char_after(text, pos) {
-                if !ch.is_ascii_punctuation() {
-                    pos += ch.len_utf8();
-                }
+            let ch = char_after(text, pos).unwrap_or('\0');
+            if !is_ascii_punctuation_char(ch) {
+                pos += ch.len_utf8();
             }
-        } else if is_word_part_separator(ce_start) {
-            while pos > 0 && char_after(text, pos).is_some_and(is_word_part_separator) {
+        } else if is_scintilla_space_char(Some(ce_start)) {
+            while pos > 0
+                && is_scintilla_space_char(char_after(text, pos))
+            {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
-            if let Some(ch) = char_after(text, pos) {
-                if !is_word_part_separator(ch) {
-                    pos += ch.len_utf8();
-                }
+            let ch = char_after(text, pos).unwrap_or('\0');
+            if !is_scintilla_space_char(Some(ch)) {
+                pos += ch.len_utf8();
             }
         } else if !ce_start.is_ascii() {
             while pos > 0 && char_after(text, pos).is_some_and(|ch| !ch.is_ascii()) {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
-            if let Some(ch) = char_after(text, pos) {
-                if !ch.is_ascii() {
-                    pos += ch.len_utf8();
-                }
+            let ch = char_after(text, pos).unwrap_or('\0');
+            if ch.is_ascii() {
+                pos += ch.len_utf8();
             }
+        } else {
+            pos += char_after(text, pos).unwrap_or('\0').len_utf8();
         }
     }
     pos
@@ -5140,7 +5156,9 @@ fn word_part_right(text: &str, pos: usize) -> usize {
     let mut pos = pos.min(text.len());
     let mut ce_start = char_after(text, pos).unwrap_or('\0');
     if is_word_part_separator(ce_start) {
-        while pos < text.len() && char_after(text, pos).is_some_and(is_word_part_separator) {
+        while pos < text.len()
+            && is_word_part_separator(char_after(text, pos).unwrap_or('\0'))
+        {
             if let Some((offset, ch)) = next_char(text, pos) {
                 pos = offset + ch.len_utf8();
             }
@@ -5154,28 +5172,38 @@ fn word_part_right(text: &str, pos: usize) -> usize {
             }
         }
     } else if ce_start.is_ascii_lowercase() {
-        while pos < text.len() && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase()) {
+        while pos < text.len()
+            && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase())
+        {
             if let Some((offset, ch)) = next_char(text, pos) {
                 pos = offset + ch.len_utf8();
             }
         }
     } else if ce_start.is_ascii_uppercase() {
-        if let Some((offset, ch)) = next_char(text, pos) {
-            let next_pos = offset + ch.len_utf8();
-            if char_after(text, next_pos).is_some_and(|ch| ch.is_ascii_lowercase()) {
-                pos = next_pos;
-                while pos < text.len()
-                    && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase())
-                {
-                    if let Some((o, c)) = next_char(text, pos) {
-                        pos = o + c.len_utf8();
-                    }
+        let next_pos = next_char(text, pos).map_or(pos, |(o, c)| o + c.len_utf8());
+        if char_after(text, next_pos).is_some_and(|ch| ch.is_ascii_lowercase()) {
+            pos += ce_start.len_utf8();
+            while pos < text.len()
+                && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase())
+            {
+                if let Some((offset, ch)) = next_char(text, pos) {
+                    pos = offset + ch.len_utf8();
+                }
+            }
+        } else {
+            while pos < text.len()
+                && char_after(text, pos).is_some_and(|ch| ch.is_ascii_uppercase())
+            {
+                if let Some((offset, ch)) = next_char(text, pos) {
+                    pos = offset + ch.len_utf8();
                 }
             }
         }
-        while pos < text.len() && char_after(text, pos).is_some_and(|ch| ch.is_ascii_uppercase()) {
-            if let Some((offset, ch)) = next_char(text, pos) {
-                pos = offset + ch.len_utf8();
+        if char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase())
+            && char_before(text, pos).is_some_and(|(_, ch)| ch.is_ascii_uppercase())
+        {
+            if let Some((offset, _)) = char_before(text, pos) {
+                pos = offset;
             }
         }
     } else if ce_start.is_ascii_digit() {
@@ -5184,25 +5212,23 @@ fn word_part_right(text: &str, pos: usize) -> usize {
                 pos = offset + ch.len_utf8();
             }
         }
-    } else if ce_start.is_ascii_punctuation() {
+    } else if is_ascii_punctuation_char(ce_start) {
         while pos < text.len()
-            && char_after(text, pos).is_some_and(|ch| ch.is_ascii_punctuation())
+            && char_after(text, pos).is_some_and(is_ascii_punctuation_char)
         {
             if let Some((offset, ch)) = next_char(text, pos) {
                 pos = offset + ch.len_utf8();
             }
         }
-    } else if is_word_part_separator(ce_start) {
-        while pos < text.len() && char_after(text, pos).is_some_and(is_word_part_separator) {
+    } else if is_scintilla_space_char(Some(ce_start)) {
+        while pos < text.len() && is_scintilla_space_char(char_after(text, pos)) {
             if let Some((offset, ch)) = next_char(text, pos) {
                 pos = offset + ch.len_utf8();
             }
         }
     } else {
-        while pos < text.len() && char_after(text, pos).is_some_and(|ch| !ch.is_ascii()) {
-            if let Some((offset, ch)) = next_char(text, pos) {
-                pos = offset + ch.len_utf8();
-            }
+        if let Some((offset, ch)) = next_char(text, pos) {
+            pos = offset + ch.len_utf8();
         }
     }
     pos
