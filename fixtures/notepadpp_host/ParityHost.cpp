@@ -34,12 +34,6 @@ static void reportHostMetadata() {
                                      reinterpret_cast<LPARAM>(&lang));
     const auto line = SendMessageW(host._nppHandle, NPPM_GETCURRENTLINE, 0, 0);
     const auto column = SendMessageW(host._nppHandle, NPPM_GETCURRENTCOLUMN, 0, 0);
-    const auto allFiles = SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 0);
-    const auto primaryFiles = SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 1);
-    const auto secondaryFiles = SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 2);
-    const auto mainIndex = SendMessageW(host._nppHandle, NPPM_GETCURRENTDOCINDEX, 0, 0);
-    const auto subIndex = SendMessageW(host._nppHandle, NPPM_GETCURRENTDOCINDEX, 0, 1);
-
     std::string report =
         "\n<host active_ok=" + std::to_string(activeOk) +
         " active=" + std::to_string(active) +
@@ -47,10 +41,7 @@ static void reportHostMetadata() {
         " lang_ok=" + std::to_string(langOk) +
         " lang=" + std::to_string(lang) +
         " line=" + std::to_string(line) +
-        " column=" + std::to_string(column) +
-        " files=" + std::to_string(allFiles) + "," + std::to_string(primaryFiles) + "," +
-        std::to_string(secondaryFiles) +
-        " index=" + std::to_string(mainIndex) + "," + std::to_string(subIndex) + ">";
+        " column=" + std::to_string(column) + ">";
     report += "\nword=" + queryString(NPPM_GETCURRENTWORD);
     report += "\nline_text=" + queryString(NPPM_GETCURRENTLINESTR);
     report += "\npath=" + queryString(NPPM_GETFULLCURRENTPATH);

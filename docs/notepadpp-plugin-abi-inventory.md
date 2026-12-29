@@ -46,8 +46,6 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETPLUGINSCONFIGDIR` | 2070 | Write UTF-16 configuration directory into caller buffer | Bridge configuration tests |
 | `NPPM_GETCURRENTLANGTYPE` | 2029 | Return the active document language type | Host metadata fixture |
 | `NPPM_SETCURRENTLANGTYPE` | 2030 | Set the active document language type | Host metadata fixture |
-| `NPPM_GETNBOPENFILES` | 2031 | Count open documents by view selector | Host metadata fixture |
-| `NPPM_GETCURRENTDOCINDEX` | 2047 | Return current tab index or `-1` for an absent view | Host metadata fixture |
 | `NPPM_GETCURRENTVIEW` | 2112 | Return the active view index | Host metadata fixture |
 | `NPPM_GETFULLCURRENTPATH` | 4025 | Write the full document path | Host metadata fixture |
 | `NPPM_GETCURRENTDIRECTORY` | 4026 | Write the document directory | Host metadata fixture |
@@ -55,8 +53,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETNAMEPART` | 4028 | Write the name without extension | Host metadata fixture |
 | `NPPM_GETEXTPART` | 4029 | Write the extension | Host metadata fixture |
 | `NPPM_GETCURRENTWORD` | 4030 | Write the selected UTF-16 text | Host metadata fixture |
-| `NPPM_GETCURRENTLINE` | 4033 | Return zero-based caret line | Host metadata fixture |
-| `NPPM_GETCURRENTCOLUMN` | 4034 | Return tab-expanded caret column | Host metadata fixture |
+| `NPPM_GETCURRENTLINE` | 4032 | Return zero-based caret line | Host metadata fixture |
+| `NPPM_GETCURRENTCOLUMN` | 4033 | Return tab-expanded caret column | Host metadata fixture |
 | `NPPM_GETCURRENTLINESTR` | 4036 | Write the active line text including EOL | Host metadata fixture |
 
 ## Verified unmodified release plugins (Windows x64)
@@ -72,6 +70,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 - Plugin UI/dialog rendering, split-view live GUI interaction, asynchronous plugin callbacks and
   plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
 - The host metadata fixture compares one mixed-EOL document on Windows x64; `NPPM_GETNPPDIRECTORY`,
-  `NPPM_GETNPPFULLFILEPATH`, `NPPM_MODELESSDIALOG` and deprecated open-filename messages remain
-  uncovered.
+  `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETNBOPENFILES`, `NPPM_GETCURRENTDOCINDEX`,
+  `NPPM_MODELESSDIALOG` and deprecated open-filename messages remain uncovered (the open-file
+  count/index commands are implemented but not compared because official startup creates a
+  different number of tabs than the bridge fixture).
 - The bridge is Windows x64 Unicode only; ANSI plugins and other platforms are not claimed.
