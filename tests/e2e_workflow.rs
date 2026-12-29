@@ -3688,9 +3688,10 @@ fn non_edit_accelerators_fixture_covers_inventory() {
     assert!(labels.contains(&"F1"), "missing F1 in {labels:?}");
     assert!(labels.contains(&"F5"), "missing F5 in {labels:?}");
     assert!(labels.contains(&"Alt+F4"), "missing Alt+F4 in {labels:?}");
-    assert!(
-        labels.len() >= 80,
-        "expected broad accelerator trace, got {} rows",
+    assert_eq!(
+        labels.len(),
+        83,
+        "expected all 83 default non-edit accelerator rows, got {}",
         labels.len()
     );
     assert_eq!(labels.last().copied(), Some("Alt+F4"));

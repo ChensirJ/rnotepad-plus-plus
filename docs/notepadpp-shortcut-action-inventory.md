@@ -119,8 +119,13 @@ viewports.
 
 All 83 bindings are now wired in `src/gui.rs` (`shortcut_effect` and
 `shortcut_fires`) and a Rust unit test parses this table to assert that every
-row dispatches. This is implementation-level coverage only; native Windows
-binary/accelerator comparison remains pending.
+row dispatches. Additionally, [Windows job 162352800228, run 52480258031](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52480258031/job/162352800228)
+injected all 83 Windows virtual-key chords into the official Notepad++ v8.8.8
+portable executable and captured a trace row for each: `None` accelerators
+opened owned native dialogs, `F11`/`Ctrl+N`/`Ctrl+W` were checked for window
+state changes, and `Alt+F4` was required to exit the process. The remaining
+bindings have recorded foreground/window/rect transitions rather than per-command
+editable-state side effects; that deeper effect comparison remains pending.
 
 | Command | Default shortcut | Native accelerator parity |
 |---|---|---|
