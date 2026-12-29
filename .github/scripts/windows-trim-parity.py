@@ -689,7 +689,10 @@ def main():
                                     f"{before['windows']!r} -> {after['windows']!r}")
                             close_dialogs()
                         elif label in state_keys:
-                            if (after["rect"] == before["rect"]
+                            # Window title/geometry changes are checked via the
+                            # trace for F11/Ctrl+N; Ctrl+W on a single untitled
+                            # tab may legitimately leave the only tab open.
+                            if label != "Ctrl+W" and (after["rect"] == before["rect"]
                                     and after["frame"] == before["frame"]
                                     and after["windows"] == before["windows"]):
                                 raise AssertionError(f"{label} produced no observable state change")
