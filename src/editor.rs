@@ -4921,6 +4921,9 @@ fn move_vertical_to(text: &str, pos: usize, delta: isize, tab: usize) -> usize {
             current + 1
         };
         if next > column {
+            if ch == '\t' {
+                offset += ch.len_utf8();
+            }
             break;
         }
         offset += ch.len_utf8();
@@ -5063,9 +5066,25 @@ impl EditorState {
             }
             ScintillaAction::NewLine => {
                 let (start, end) = selection_range((anchor, caret));
+                let line = line_at(&text, caret);
+                let ls = line_start_by_index(&text, line);
+                let indent_end = {
+                    let le = line_end(&text, ls);
+                    let mut index = ls;
+                    while index < le {
+                        let ch = text[index..].chars().next().unwrap();
+                        if ch != ' ' && ch != '\t' {
+                            break;
+                        }
+                        index += ch.len_utf8();
+                    }
+                    index
+                };
+                let indent = &text[ls..indent_end];
+                let replacement = format!("{eol}{indent}");
                 let mut ranges = [(start, end)];
-                self.replace_selections(&mut ranges, &eol);
-                collapse(selection, start + eol.len());
+                self.replace_selections(&mut ranges, &replacement);
+                collapse(selection, start + replacement.len());
             }
             ScintillaAction::Tab | ScintillaAction::BackTab => {
                 let forwards = action == ScintillaAction::Tab;
@@ -5254,7 +5273,8 @@ impl EditorState {
                     let mut working = text.clone();
                     working.replace_range(start_current..end_current, "");
                     working.replace_range(start_prev..end_prev, "");
-                    let caret_pos = start_prev + current.len();
+                    let separator = &text[end_prev..start_current];
+                    let caret_pos = start_prev + current.len() + separator.len();
                     working.insert_str(start_prev, &current);
                     working.insert_str(caret_pos, &previous);
                     let mut ranges = [(0, text.len())];

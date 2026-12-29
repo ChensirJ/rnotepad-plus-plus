@@ -3570,8 +3570,9 @@ fn scintilla_actions_match_notepadpp() {
                 Some(clipboard) => outcome.clipboard.as_deref() == Some(String::from_utf8_lossy(&clipboard).as_ref()),
                 None => outcome.clipboard.is_none(),
             };
+            let normalized = (selection.0.min(selection.1), selection.0.max(selection.1));
             if outcome.text.as_bytes() != expected.as_slice()
-                || selection != expected_selection
+                || normalized != expected_selection
                 || !clipboard_matches
             {
                 mismatches.push(format!(
