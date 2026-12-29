@@ -725,3 +725,23 @@ fn notepadpp_lifecycle_probe_split_views() {
     session.close_file();
     drop(session);
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires Windows CI-built dialog DLL and Notepad++ output"]
+fn notepadpp_plugin_dialog_parity() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_DIALOG_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_DIALOG_DLL").unwrap());
+    let official = std::fs::read(oracle.join("dialog-edited.bin")).unwrap();
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let expected = [fixture.as_bytes(), b"\n<dialog result=hello-dialog>"].concat();
+    assert_eq!(official, expected, "unexpected official dialog bytes");
+    std::env::set_var("RNP_PLUGIN_DIALOG_RESULT", "hello-dialog");
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    unsafe { run_command(&dll, "Show dialog and append", &mut editor, 0..0) }.unwrap();
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
+    println!("Notepad++ v8.8.8 plugin dialog: native edit control text and append result match");
+}

@@ -97,6 +97,7 @@ def main():
     mode.add_argument("--plugin-relay", action="store_true")
     mode.add_argument("--async-plugin", action="store_true")
     mode.add_argument("--split-notifications", action="store_true")
+    mode.add_argument("--plugin-dialog", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -364,6 +365,8 @@ def main():
             plugin_fixtures = [("relay", "ParityRelay"), ("relay_source", "ParityRelaySource")]
         elif args.async_plugin:
             plugin_fixtures = [("async", "ParityAsync")]
+        elif args.plugin_dialog:
+            plugin_fixtures = [("dialog", "ParityDialog")]
         elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
@@ -963,6 +966,58 @@ def main():
                         check=True, timeout=120)
                     return
 
+                if args.plugin_dialog:
+                    command = find_command(user.GetMenu(frame), "Show dialog and append")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the dialog probe command")
+                    holder = {}
+                    def run_command():
+                        holder["result"] = user.SendMessageW(frame, 0x0111, command, 0)
+                    threading.Thread(target=run_command, daemon=True).start()
+                    dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        dialect = windows(None, "ParityPluginDialogClass", process.pid)
+                        if dialect:
+                            dialog = dialect[0]
+                            break
+                        time.sleep(0.05)
+                    if not dialog:
+                        raise RuntimeError("Notepad++ plugin dialog window did not appear")
+                    edit = None
+                    button = None
+                    children = []
+                    @callback
+                    def collect(child, _):
+                        kind = c.create_unicode_buffer(64)
+                        user.GetClassNameW(child, kind, len(kind))
+                        children.append((child, kind.value))
+                        return True
+                    user.EnumChildWindows(dialog, collect, 0)
+                    for child, kind in children:
+                        if kind == "Edit":
+                            edit = child
+                        elif kind == "Button":
+                            button = child
+                    if not edit or not button:
+                        raise RuntimeError(f"Plugin dialog missing controls: {children!r}")
+                    text = c.create_unicode_buffer("hello-dialog")
+                    user.SendMessageW(edit, 0x000C, 0, c.cast(text, c.c_void_p).value)  # WM_SETTEXT
+                    user.SendMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b">"):
+                        time.sleep(0.05)
+                    if not contents().endswith(b"<dialog result=hello-dialog>"):
+                        raise AssertionError(f"Plugin dialog result missing: {contents()!r}")
+                    (root / "dialog-edited.bin").write_bytes(contents())
+                    print("Notepad++ v8.8.8 plugin dialog fixture captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_plugin_dialog_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_DIALOG_ORACLE": str(root),
+                            "RNP_DIALOG_DLL": str(plugins["dialog"])},
+                        check=True, timeout=120)
+                    return
                 if args.async_plugin:
                     command = find_command(user.GetMenu(frame), "Start async append")
                     if command is None:
