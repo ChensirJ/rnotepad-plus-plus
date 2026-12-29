@@ -89,8 +89,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
   including primary and active-secondary view documents; the probe writes its report through the
   primary view handle, matching the official host. The earlier metadata fixture remains
   [Windows job 162259688374](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52451868147/job/162259688374).
-- Plugin UI/dialog rendering, split-view live GUI interaction, asynchronous plugin callbacks and
-  plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
+- Windows GUI split-view move, edit and save is covered in [Windows job 162563468334](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52542451867/job/162563468334).
+- Plugin UI/dialog rendering, GUI notification routing across two split views, asynchronous plugin
+  callbacks, inter-plugin `NPPM_MSGTOPLUGIN` relay delivery and plugins requiring unsupported
+  Scintilla or Notepad++ messages are not covered.
 - The Windows GUI native-plugin scan, command invocation and Save-to-disk path now passes in
   [Windows job 162519672781](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52529694915/job/162519672781)
   (log: `win32 GUI (native-plugin): scanned DLL command and saved appended bytes`).
