@@ -705,3 +705,21 @@ fn notepadpp_plugin_async_parity() {
     println!("Notepad++ v8.8.8 async plugin callback: delayed SendMessage append matches");
     std::env::remove_var("RNP_NOTEPADPP_ASYNC_PUMP_MS");
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires Windows CI-built notification DLL"]
+fn notepadpp_lifecycle_probe_split_views() {
+    use rnotepad_plus_plus::notepadpp_plugin::NotificationSession;
+
+    let dll = std::env::var_os("RNP_NOTIFICATION_DLL").unwrap();
+    let file = std::env::var_os("RNP_NOTIFICATION_DOCUMENT").unwrap();
+    let trace = std::env::var_os("RNP_NOTIFICATION_TRACE").unwrap();
+    std::fs::write(&trace, b"").unwrap();
+    let mut session = unsafe { NotificationSession::load(dll) }.unwrap();
+    session.start(file).unwrap();
+    session.open_secondary("secondary.txt").unwrap();
+    session.activate_secondary().unwrap();
+    session.activate_primary().unwrap();
+    session.close_file();
+    drop(session);
+}

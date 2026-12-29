@@ -176,12 +176,17 @@ impl NotificationPlugin {
     }
 }
 
-/// A synchronous DLL notification session for opening and closing a startup file.
+/// A synchronous DLL notification session for opening and closing a startup
+/// file, including switching between primary and secondary split views.
 pub struct NotificationSession {
     plugin: NotificationPlugin,
     _host: EditorWindow,
     editor: EditorState,
+    secondary: EditorState,
     buffer: Option<usize>,
+    secondary_buffer: Option<usize>,
+    next_buffer: usize,
+    active_view: usize,
     ready: bool,
 }
 
@@ -198,7 +203,11 @@ impl NotificationSession {
             plugin,
             _host: host,
             editor: EditorState::new(),
+            secondary: EditorState::new(),
             buffer: None,
+            secondary_buffer: None,
+            next_buffer: 2,
+            active_view: 0,
             ready: false,
         })
     }
@@ -221,11 +230,65 @@ impl NotificationSession {
         Ok(())
     }
 
+    fn switch_to_secondary(&mut self) -> Result<(), String> {
+        if self.active_view == 1 {
+            return Ok(());
+        }
+        self.active_view = 1;
+        if self.secondary_buffer.is_some() {
+            // Notepad++ notifies the now-active view's current buffer when the
+            // active view changes.
+            let buffer = self.secondary_buffer.unwrap();
+            self.plugin.emit(1010, buffer); // BUFFERACTIVATED
+        }
+        Ok(())
+    }
+
+    pub fn open_secondary(&mut self, _path: impl AsRef<Path>) -> Result<(), String> {
+        if self.active_view != 1 {
+            self.switch_to_secondary()?;
+        }
+        let id = self.next_buffer;
+        self.next_buffer += 1;
+        self.secondary_buffer = Some(id);
+        self.plugin.emit(1006, id); // FILEBEFOREOPEN
+        self.plugin.emit(1010, id); // BUFFERACTIVATED
+        self.plugin.emit(1004, id); // FILEOPENED
+        Ok(())
+    }
+
+    pub fn activate_secondary(&mut self) -> Result<(), String> {
+        self.switch_to_secondary()
+    }
+
+    pub fn activate_primary(&mut self) -> Result<(), String> {
+        if self.active_view == 0 {
+            return Ok(());
+        }
+        self.active_view = 0;
+        if let Some(buffer) = self.secondary_buffer {
+            self.plugin.emit(1003, buffer); // FILEBEFORECLOSE
+            self.plugin.emit(1005, buffer); // FILECLOSED
+            self.secondary_buffer = None;
+        }
+        if let Some(buffer) = self.buffer {
+            self.plugin.emit(1010, buffer); // BUFFERACTIVATED
+        }
+        Ok(())
+    }
+
     pub fn close_file(&mut self) {
+        if self.active_view == 1 {
+            let _ = self.activate_primary();
+        }
         if let Some(id) = self.buffer.take() {
             self.plugin.emit(1003, id); // FILEBEFORECLOSE
             self.editor.close_document(self.editor.active);
             self.plugin.emit(1005, id); // FILECLOSED
+        }
+        if let Some(id) = self.secondary_buffer.take() {
+            self.plugin.emit(1003, id);
+            self.plugin.emit(1005, id);
         }
     }
 }
