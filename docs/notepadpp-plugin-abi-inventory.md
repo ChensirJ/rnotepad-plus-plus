@@ -1,0 +1,60 @@
+# Notepad++ v8.8.8 Windows plugin ABI inventory
+
+Scope: the Windows x64 Unicode plugin ABI implemented by `src/notepadpp_plugin.rs`.
+Entries are listed only when the bridge implements them and a test or dual-host fixture
+exercises the path. Absence from this list means unimplemented or unverified, not supported.
+
+## Exports and host data
+
+| ABI surface | Implementation | Evidence |
+| --- | --- | --- |
+| `isUnicode` | Required to return non-zero | All Windows dual-host fixtures |
+| `setInfo(NppData)` | Main, primary and secondary window handles | `--dual-view`, notification fixtures |
+| `getFuncsArray` | UTF-16 command table; `&` mnemonic tolerant lookup | URL Plugin, NppConverter, mimeTools |
+| `beNotified` | Synchronous lifecycle notifications with `NPPN_*` codes | Notification fixture and GUI notification trace |
+| `messageProc` | Host window message entry point | Bridge fixture trace |
+
+## Scintilla messages (primary or selected active view)
+
+| Message | ID | Behavior | Evidence |
+| --- | ---: | --- | --- |
+| `SCI_ADDTEXT` | 2001 | Insert at selection end; selection collapses after insertion | Selection/caret fixtures |
+| `SCI_APPENDTEXT` | 2282 | Append bytes at document end | Append fixture and GUI notification bridge |
+| `SCI_GETSELTEXT` | 2161 | Copy selection plus NUL terminator | Selection fixture |
+| `SCI_REPLACESEL` | 2170 | Replace selection with NUL-terminated text | Selection fixture and released plugins |
+| `SCI_GETCURRENTPOS` | 2008 | Current selection end | Caret fixture |
+| `SCI_INSERTTEXT` | 2003 | Insert at byte position and move selection | Caret fixture |
+| `SCI_GETLENGTH` | 2006 | UTF-8 byte length | Document-read fixture |
+| `SCI_GETLINE` | 2153 | Copy one line without adding its line ending beyond the requested text | Document-read fixture |
+| `SCI_GETLINECOUNT` | 2154 | Count lines including a final empty line | Document-read fixture |
+| `SCI_GETSELECTIONSTART` | 2143 | Selection start | Selection and plugin fixtures |
+| `SCI_GETSELECTIONEND` | 2145 | Selection end | Selection and plugin fixtures |
+| `SCI_GETTEXTRANGE` | 2162 | Pointer-sized `Sci_PositionCR` text range copy (v8.8.8 x64 ABI) | URL Plugin fixture |
+| `SCI_GETTEXTRANGEFULL` | 2039 | Text range copy for the active view | Dual-view fixture |
+| `SCI_SETSEL` | 2160 | Replace selection range | URL Plugin and parity fixtures |
+| `SCI_TARGETFROMSELECTION` | 2287 | Copy selection into target range | URL Plugin fixture |
+| `SCI_GETTARGETTEXT` | 2687 | Read target text | URL Plugin fixture |
+| `SCI_REPLACETARGET` | 2194 | Replace target range with NUL-terminated text | URL Plugin fixture |
+| `SCI_GETSELECTIONS` | 2570 | Report one selection | Single-selection fixtures |
+| `SCI_GETEOLMODE` | 2030 | Return document EOL mode | Bridge fixtures |
+
+## Notepad++ host messages
+
+| Message | ID | Behavior | Evidence |
+| --- | ---: | --- | --- |
+| `NPPM_GETCURRENTSCINTILLA` | 2028 | Return active view index `0` or `1` | Dual-view fixture |
+| `NPPM_GETPLUGINSCONFIGDIR` | 2034 | Write UTF-16 configuration directory into caller buffer | Bridge configuration tests |
+
+## Verified unmodified release plugins (Windows x64)
+
+| Plugin | Commands exercised | Evidence |
+| --- | --- | --- |
+| URL Plugin 1.2.0.0 | Encode URL, Decode URL, undo | [Windows job 161790600313](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52313749648/job/161790600313) |
+| NppConverter 4.7 | ASCII -> HEX, HEX -> ASCII, undo | [Windows job 161926436815](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52353328657/job/161926436815) |
+| mimeTools 3.2 | Base64 Encode with padding, Base64 Decode, undo | [Windows job 161934350483](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52355619522/job/161934350483) |
+
+## Explicit gaps
+
+- Plugin UI/dialog rendering, split-view live GUI interaction, asynchronous plugin callbacks and
+  plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
+- The bridge is Windows x64 Unicode only; ANSI plugins and other platforms are not claimed.
