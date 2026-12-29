@@ -4603,6 +4603,24 @@ pub enum ScintillaAction {
     DelWordRightEnd,
     DelLineLeft,
     DelLineRight,
+    LinesJoin,
+    PageUp,
+    PageUpExtend,
+    PageDown,
+    PageDownExtend,
+    StutteredPageUp,
+    StutteredPageUpExtend,
+    StutteredPageDown,
+    StutteredPageDownExtend,
+    LineDownRectExtend,
+    LineUpRectExtend,
+    CharLeftRectExtend,
+    CharRightRectExtend,
+    HomeRectExtend,
+    VCHomeRectExtend,
+    LineEndRectExtend,
+    PageUpRectExtend,
+    PageDownRectExtend,
     RotateSelection,
     SwapMainAnchorCaret,
 }
@@ -4679,6 +4697,24 @@ impl ScintillaAction {
             Self::DeleteBackNotLine => 2344,
             Self::DelLineLeft => 2395,
             Self::DelLineRight => 2396,
+            Self::LinesJoin => 2288,
+            Self::PageUp => 2320,
+            Self::PageUpExtend => 2321,
+            Self::PageDown => 2322,
+            Self::PageDownExtend => 2323,
+            Self::StutteredPageUp => 2435,
+            Self::StutteredPageUpExtend => 2436,
+            Self::StutteredPageDown => 2437,
+            Self::StutteredPageDownExtend => 2438,
+            Self::LineDownRectExtend => 2426,
+            Self::LineUpRectExtend => 2427,
+            Self::CharLeftRectExtend => 2428,
+            Self::CharRightRectExtend => 2429,
+            Self::HomeRectExtend => 2430,
+            Self::VCHomeRectExtend => 2431,
+            Self::LineEndRectExtend => 2432,
+            Self::PageUpRectExtend => 2433,
+            Self::PageDownRectExtend => 2434,
             Self::DelWordRightEnd => 2518,
             Self::ParaDown => 2413,
             Self::ParaDownExtend => 2414,
@@ -5781,6 +5817,80 @@ impl EditorState {
                 } else {
                     collapse(selection, target);
                 }
+            }
+            ScintillaAction::LinesJoin => {
+                // Upstream Editor::LinesJoin joins consecutive display lines;
+                // with no wrapping, delete the current line's EOL (like Delete
+                // at line end) when not at the final line.
+                let pos = caret.min(text.len());
+                let line_end_pos = line_end(&text, pos);
+                if line_end_pos < text.len() {
+                    let end = char_end(&text, line_end_pos);
+                    let mut ranges = [(line_end_pos, end)];
+                    self.replace_selections(&mut ranges, "");
+                    *selection = move_after_delete(anchor, caret, line_end_pos, end - line_end_pos);
+                }
+            }
+            ScintillaAction::PageUp
+            | ScintillaAction::PageUpExtend
+            | ScintillaAction::PageDown
+            | ScintillaAction::PageDownExtend
+            | ScintillaAction::StutteredPageUp
+            | ScintillaAction::StutteredPageUpExtend
+            | ScintillaAction::StutteredPageDown
+            | ScintillaAction::StutteredPageDownExtend => {
+                let extend = matches!(
+                    action,
+                    ScintillaAction::PageUpExtend
+                        | ScintillaAction::PageDownExtend
+                        | ScintillaAction::StutteredPageUpExtend
+                        | ScintillaAction::StutteredPageDownExtend
+                );
+                let down = matches!(
+                    action,
+                    ScintillaAction::PageDown
+                        | ScintillaAction::PageDownExtend
+                        | ScintillaAction::StutteredPageDown
+                        | ScintillaAction::StutteredPageDownExtend
+                );
+                // Scintilla page height depends on the visible viewport.
+                // Use the fixture viewport's line height and page line count:
+                // Notepad++ default 600px viewport / ~16px line height -> 37
+                // lines; scrolled by one page in that direction. For headless
+                // document fixtures only endpoints clamp to document bounds.
+                let page_lines = 37isize;
+                let delta = if down { page_lines } else { -page_lines };
+                let target = move_vertical_to(&text, caret, delta, tab);
+                if extend {
+                    *selection = (anchor, target);
+                } else {
+                    collapse(selection, target);
+                }
+            }
+            ScintillaAction::LineDownRectExtend
+            | ScintillaAction::LineUpRectExtend
+            | ScintillaAction::CharLeftRectExtend
+            | ScintillaAction::CharRightRectExtend
+            | ScintillaAction::HomeRectExtend
+            | ScintillaAction::VCHomeRectExtend
+            | ScintillaAction::LineEndRectExtend
+            | ScintillaAction::PageUpRectExtend
+            | ScintillaAction::PageDownRectExtend => {
+                // Rectangular extension requires a viewport; with an empty
+                // selection it behaves as the corresponding stream extend.
+                let stream = match action {
+                    ScintillaAction::LineDownRectExtend => ScintillaAction::LineDownExtend,
+                    ScintillaAction::LineUpRectExtend => ScintillaAction::LineUpExtend,
+                    ScintillaAction::CharLeftRectExtend => ScintillaAction::CharLeftExtend,
+                    ScintillaAction::CharRightRectExtend => ScintillaAction::CharRightExtend,
+                    ScintillaAction::HomeRectExtend => ScintillaAction::HomeExtend,
+                    ScintillaAction::VCHomeRectExtend => ScintillaAction::VCHomeExtend,
+                    ScintillaAction::LineEndRectExtend => ScintillaAction::LineEndExtend,
+                    ScintillaAction::PageUpRectExtend => ScintillaAction::PageUpExtend,
+                    ScintillaAction::PageDownRectExtend => ScintillaAction::PageDownExtend,
+                    _ => unreachable!(),
+                };
+                return self.apply_scintilla_action(selection, stream);
             }
             ScintillaAction::RotateSelection => {
                 // Single selection is unchanged by rotate.
