@@ -550,7 +550,7 @@ def main():
                     def close_dialogs():
                         for _ in range(8):
                             rows = top_windows()
-                            extras = [hwnd for hwnd, _, _ in rows if hwnd != frame]
+                            extras = [hwnd for hwnd, _, caption in rows if hwnd != frame and caption]
                             if not extras:
                                 return
                             press(0x1B)
