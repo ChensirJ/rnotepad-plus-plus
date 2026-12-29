@@ -73,6 +73,7 @@ def main():
     mode.add_argument("--host-metadata", action="store_true")
     mode.add_argument("--non-edit-accelerators", action="store_true")
     mode.add_argument("--accelerator-effects", action="store_true")
+    mode.add_argument("--rights", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -332,6 +333,8 @@ def main():
             plugin_fixtures = [("views", "ParityViews")]
         elif args.host_metadata:
             plugin_fixtures = [("host", "ParityHost")]
+        elif args.rights:
+            plugin_fixtures = [("rights", "ParityRights")]
         elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
@@ -924,6 +927,21 @@ def main():
                         check=True, timeout=120)
                     return
 
+                if args.rights:
+                    command = find_command(user.GetMenu(frame), "Report parity rights")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the rights probe command")
+                    send(frame, 0x0111, command)
+                    (root / "rights-edited.bin").write_bytes(contents())
+                    (root / "rights-exe.txt").write_text(str(executable), encoding="utf-8")
+                    print("Notepad++ v8.8.8 plugin rights and allocator fixture captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_plugin_rights_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_RIGHTS_ORACLE": str(root),
+                            "RNP_RIGHTS_DLL": str(plugins["rights"])},
+                        check=True, timeout=120)
+                    return
                 if args.host_metadata:
                     alpha = fixture.index("αlpha".encode())
                     report_command = find_command(user.GetMenu(frame), "Report parity host metadata")

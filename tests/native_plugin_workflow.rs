@@ -610,3 +610,58 @@ fn native_notepadpp_command_enumeration_loads_probe_fixture() {
     let plugin = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name(), length) });
     assert_eq!(plugin, "Probe Fixture");
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires the Windows CI-built rights probe DLL and Notepad++ output"]
+fn notepadpp_plugin_rights_parity() {
+    use rnotepad_plus_plus::{
+        editor::EditorState,
+        notepadpp_plugin::run_command,
+    };
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_RIGHTS_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_RIGHTS_DLL").unwrap());
+    let commands = unsafe { rnotepad_plus_plus::notepadpp_plugin::list_commands(&dll) }.unwrap();
+    assert_eq!(commands.len(), 1);
+    assert_eq!(commands[0].label, "Report parity rights");
+
+    let official = std::fs::read_to_string(oracle.join("rights-edited.bin")).unwrap();
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let appended = official.strip_prefix(fixture).expect("rights report prefix");
+    let exe = std::fs::read_to_string(oracle.join("rights-exe.txt")).unwrap();
+    let line = |name: &str| -> String {
+        appended
+            .lines()
+            .find_map(|entry| entry.strip_prefix(&format!("<rights {name}=")))
+            .map(|rest| rest.trim_end_matches('>').to_string())
+            .unwrap_or_else(|| panic!("missing {name} in {appended:?}"))
+    };
+    let exe_and_dir = line("exe");
+    let (official_exe, official_dir) = exe_and_dir.split_once(" dir=").unwrap();
+    assert_eq!(official_exe, exe);
+    let official_home = appended
+        .lines()
+        .find_map(|entry| entry.strip_prefix("home="))
+        .unwrap()
+        .to_string();
+    let official_config = appended
+        .lines()
+        .find_map(|entry| entry.strip_prefix("config="))
+        .unwrap()
+        .to_string();
+    assert_eq!(official_home, format!("{official_dir}\\plugins"));
+    assert_eq!(official_config, format!("{official_home}\\Config"));
+    assert_eq!(line("cmd"), "1,23000,1,23003,1,1,1");
+    assert_eq!(line("alloc"), "1,1,1,9,0,0");
+    assert_eq!(line("menus"), "1,1,0");
+    assert!(appended.contains("\nrelay_missing=0\n"), "{appended:?}");
+
+    std::env::set_var("RNP_NOTEPADPP_EXE_PATH", official_exe);
+    std::env::set_var("RNP_NOTEPADPP_PLUGIN_HOME", &official_home);
+    std::env::set_var("RNP_NOTEPADPP_PLUGIN_CONFIG_DIR", &official_config);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    unsafe { run_command(&dll, "Report parity rights", &mut editor, 0..0) }.unwrap();
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_bytes());
+    println!("Notepad++ v8.8.8 plugin rights: NPP paths, command/marker/indicator allocators, menu handles and relay failure match");
+}

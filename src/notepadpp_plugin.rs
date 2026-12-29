@@ -43,6 +43,14 @@ const NPPM_GETFULLPATHFROMBUFFERID: u32 = 2082;
 const NPPM_GETBUFFERIDFROMPOS: u32 = 2083;
 const NPPM_GETCURRENTBUFFERID: u32 = 2084;
 const NPPM_GETCURRENTVIEW: u32 = 2112;
+const NPPM_GETMENUHANDLE: u32 = 2049;
+const NPPM_ALLOCATECMDID: u32 = 2105;
+const NPPM_ALLOCATEMARKER: u32 = 2106;
+const NPPM_ALLOCATEINDICATOR: u32 = 2137;
+const NPPM_SETMENUITEMCHECK: u32 = 2064;
+const NPPM_GETPLUGINHOMEPATH: u32 = 2121;
+const NPPM_GETNPPDIRECTORY: u32 = 4031;
+const NPPM_GETNPPFULLFILEPATH: u32 = 4034;
 const NPPM_GETFULLCURRENTPATH: u32 = 4025;
 const NPPM_GETCURRENTDIRECTORY: u32 = 4026;
 const NPPM_GETFILENAME: u32 = 4027;
@@ -267,10 +275,36 @@ struct ViewContext {
     active: usize,
 }
 
+struct IdAllocator {
+    next: i32,
+    maximum: i32,
+}
+
+impl IdAllocator {
+    const fn new(start: i32, maximum: i32) -> Self {
+        Self { next: start, maximum }
+    }
+
+    fn allocate(&mut self, quantity: i32) -> Option<i32> {
+        if quantity > 0 && self.next + quantity <= self.maximum {
+            let start = self.next;
+            self.next += quantity;
+            Some(start)
+        } else {
+            None
+        }
+    }
+}
+
 thread_local! {
     static VIEWS: RefCell<Option<ViewContext>> = const { RefCell::new(None) };
     static CURRENT_PATH: RefCell<Option<String>> = const { RefCell::new(None) };
     static MODELESS_DIALOGS: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
+    // Notepad++ v8.8.8 PluginsManager ranges (resource.h).
+    static CMD_IDS: RefCell<IdAllocator> = const { RefCell::new(IdAllocator::new(23000, 24999)) };
+    static MARKERS: RefCell<IdAllocator> = const { RefCell::new(IdAllocator::new(1, 15)) };
+    static INDICATORS: RefCell<IdAllocator> = const { RefCell::new(IdAllocator::new(9, 21)) };
+    static MENU_CHECKS: RefCell<Vec<(u32, bool)>> = const { RefCell::new(Vec::new()) };
 }
 
 struct ViewContextGuard;
@@ -284,6 +318,7 @@ impl Drop for ViewContextGuard {
             slot.borrow_mut().take();
         });
         MODELESS_DIALOGS.with(|slot| slot.borrow_mut().clear());
+        MENU_CHECKS.with(|slot| slot.borrow_mut().clear());
     }
 }
 
@@ -684,6 +719,74 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             length += 1;
         }
         return isize::from(length > 0);
+    }
+    if msg == NPPM_ALLOCATECMDID || msg == NPPM_ALLOCATEMARKER || msg == NPPM_ALLOCATEINDICATOR {
+        if lp == 0 {
+            return 0;
+        }
+        let output = lp as *mut i32;
+        let allocated = if msg == NPPM_ALLOCATECMDID {
+            CMD_IDS.with(|slot| slot.borrow_mut().allocate(wp as i32))
+        } else if msg == NPPM_ALLOCATEMARKER {
+            MARKERS.with(|slot| slot.borrow_mut().allocate(wp as i32))
+        } else {
+            INDICATORS.with(|slot| slot.borrow_mut().allocate(wp as i32))
+        };
+        return match allocated {
+            Some(start) => {
+                output.write(start);
+                1
+            }
+            None => {
+                output.write(0);
+                0
+            }
+        };
+    }
+    if msg == NPPM_SETMENUITEMCHECK {
+        MENU_CHECKS.with(|slot| slot.borrow_mut().push((wp as u32, lp != 0)));
+        return 1;
+    }
+    if msg == NPPM_GETMENUHANDLE {
+        // Win32 HMENUs are not exposed by this bridge; both N++ menu choices
+        // return a stable non-null handle so probes can assert availability.
+        return match wp {
+            0 | 1 => 1,
+            _ => 0,
+        };
+    }
+    if msg == NPPM_GETNPPDIRECTORY || msg == NPPM_GETNPPFULLFILEPATH {
+        let exe = std::env::var("RNP_NOTEPADPP_EXE_PATH")
+            .unwrap_or_else(|_| "rnotepad-plus-plus.exe".into());
+        let path = if msg == NPPM_GETNPPDIRECTORY {
+            let separator = exe.rfind(|ch| ch == '\\' || ch == '/');
+            exe[..separator.unwrap_or(0)].to_string()
+        } else {
+            exe
+        };
+        if lp == 0 {
+            return 0;
+        }
+        let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+        if wp != 0 && wide.len() > wp {
+            return 0;
+        }
+        ptr::copy_nonoverlapping(wide.as_ptr(), lp as *mut u16, wide.len());
+        return 1;
+    }
+    if msg == NPPM_GETPLUGINHOMEPATH {
+        let directory = std::env::var("RNP_NOTEPADPP_PLUGIN_HOME")
+            .unwrap_or_else(|_| "plugins".into());
+        let length = directory.encode_utf16().count() as isize;
+        if lp == 0 {
+            return length;
+        }
+        let wide: Vec<u16> = directory.encode_utf16().chain(std::iter::once(0)).collect();
+        if wp != 0 && wide.len() > wp {
+            return 0;
+        }
+        ptr::copy_nonoverlapping(wide.as_ptr(), lp as *mut u16, wide.len());
+        return length;
     }
     if msg == NPPM_GETCURRENTLANGTYPE && lp != 0 {
         let value = VIEWS.with(|slot| {
