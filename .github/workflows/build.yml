@@ -310,6 +310,11 @@ jobs:
         timeout-minutes: 6
         shell: bash
         run: python3 .github/scripts/windows-trim-parity.py --gui-notifications "$RNP_WINDOWS_GUI_TEST_BINARY"
+      - name: Windows GUI native plugin scan and command execution
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
+        timeout-minutes: 6
+        shell: bash
+        run: python .github/scripts/windows-trim-parity.py --gui-native-plugin "$RNP_WINDOWS_GUI_TEST_BINARY"
       - name: Windows native paste, undo and redo with disk assertions
         if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
         shell: bash

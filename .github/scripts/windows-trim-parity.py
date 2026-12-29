@@ -74,6 +74,7 @@ def main():
     mode.add_argument("--non-edit-accelerators", action="store_true")
     mode.add_argument("--accelerator-effects", action="store_true")
     mode.add_argument("--rights", action="store_true")
+    mode.add_argument("--gui-native-plugin", type=Path, metavar="BINARY")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -335,6 +336,8 @@ def main():
             plugin_fixtures = [("host", "ParityHost")]
         elif args.rights:
             plugin_fixtures = [("rights", "ParityRights")]
+        elif args.gui_native_plugin:
+            plugin_fixtures = [("append", "ParityAppend")]
         elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
@@ -428,6 +431,13 @@ def main():
                 raise AssertionError(f"GUI notification sequence differs: {actual!r}")
             for name, sender, token in actual:
                 print(f"GUI notification matches: {name} sender_is_main={sender} buffer={token}", flush=True)
+        if args.gui_native_plugin:
+            subprocess.run([
+                os.sys.executable, str(Path(__file__).with_name("desktop-gui-save.py")),
+                str(args.gui_native_plugin), "native-plugin",
+            ], env={**os.environ, "RNP_NATIVE_PLUGIN_DLL": str(plugins["append"])},
+                check=True, timeout=180)
+            return
         trace = root / "notifications.txt"
         env = {**os.environ, "RNP_NOTIFICATION_TRACE": str(trace)} if args.notifications else None
         startup_files = [str(document)]

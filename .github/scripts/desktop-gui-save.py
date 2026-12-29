@@ -669,6 +669,30 @@ def windows_input(process, log, mode):
                 print(f"win32 GUI (open-tabs): Save {name}: {peer} {result}; bytes={actual.hex()}", flush=True)
             print(f"win32 GUI (open-tabs): {name} active, saved bytes match, other file unchanged")
         return
+    if mode == "native-plugin":
+        # Install the CI-built fixture into the temporary HOME plugin directory.
+        plugins_dir = log.parent / ".rnotepad-plus-plus" / "plugins"
+        plugins_dir.mkdir(parents=True, exist_ok=True)
+        dll = plugins_dir / "ParityAppend.dll"
+        source = os.environ.get("RNP_NATIVE_PLUGIN_DLL")
+        if not source or not Path(source).is_file():
+            raise RuntimeError(f"Native plugin source DLL missing: {source}")
+        shutil.copyfile(source, dll)
+        click(*locator(b"RNP_GUI_PLUGINS"))
+        click(*locator(b"RNP_GUI_SCAN_NATIVE"))
+        expect_action(process, log, b"RNP_GUI_STATUS 1 native plugin(s), 1 command(s)", "native plugin scan")
+        click(*locator(b"RNP_GUI_NATIVE_CMD 0"))
+        expect_action(process, log, b"RNP_GUI_STATUS Ran native plugin command Append parity marker", "native plugin command run")
+        expect_action(process, log, b"RNP_GUI_VIEW 0 document.txt 30", "native plugin append length")
+        offset = log.stat().st_size
+        click(*save)
+        expect_action(process, log, b"RNP_GUI_SAVED", "successful Save after native plugin append", offset=offset)
+        expected = b"Original text\n [native plugin]"
+        actual = document.read_bytes()
+        if actual != expected:
+            raise AssertionError(f"Native plugin Save mismatch: expected {expected!r}, got {actual!r}")
+        print("win32 GUI (native-plugin): scanned DLL command and saved appended bytes", flush=True)
+        return
     if mode != "save":
         click(*find, hover="find")
         type_letters("needle")
@@ -703,7 +727,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo", "print-pdf"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo", "print-pdf", "native-plugin"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -738,7 +762,7 @@ def main():
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
-                    if mode in ("open-tabs", "undo-redo"):
+                    if mode in ("open-tabs", "undo-redo", "native-plugin"):
                         return 0
                     if mode == "print-pdf" and os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
                         deadline = time.monotonic() + 10

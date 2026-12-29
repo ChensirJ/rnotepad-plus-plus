@@ -449,6 +449,34 @@ impl RNotepadApp {
         };
     }
 
+    #[cfg(windows)]
+    fn execute_native_plugin_command(
+        &mut self,
+        ctx: &egui::Context,
+        path: &std::path::Path,
+        label: &str,
+    ) {
+        let (anchor, caret) = self.editor_selection(ctx);
+        let document_path = self
+            .state
+            .active_document()
+            .path
+            .as_ref()
+            .map(|path| path.to_string_lossy().into_owned());
+        match unsafe {
+            crate::notepadpp_plugin::run_command_with_document(
+                path,
+                label,
+                &mut self.state,
+                anchor.min(caret)..anchor.max(caret),
+                document_path.as_deref(),
+            )
+        } {
+            Ok(()) => self.status = format!("Ran native plugin command {label}"),
+            Err(error) => self.status = format!("Native plugin {label}: {error}"),
+        }
+    }
+
     fn new_document(&mut self) {
         self.state.new_document();
         #[cfg(windows)]
@@ -2105,7 +2133,14 @@ impl eframe::App for RNotepadApp {
                 if ui.button("Settings").clicked() {
                     self.show_settings = !self.show_settings;
                 }
-                if ui.button("Plugins").clicked() {
+                let plugins_button = ui.button("Plugins");
+                if report_gui_test {
+                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                        let point = (plugins_button.rect.center() + offset) * scale;
+                        eprintln!("RNP_GUI_PLUGINS {:.0} {:.0}", point.x, point.y);
+                    }
+                }
+                if plugins_button.clicked() {
                     self.show_plugins = !self.show_plugins;
                 }
                 #[cfg(windows)]
@@ -2366,25 +2401,7 @@ impl eframe::App for RNotepadApp {
         });
         #[cfg(windows)]
         if let Some((path, label)) = pending_native_plugin.take() {
-            let (anchor, caret) = self.editor_selection(ctx);
-            let document_path = self
-                .state
-                .active_document()
-                .path
-                .as_ref()
-                .map(|path| path.to_string_lossy().into_owned());
-            match unsafe {
-                crate::notepadpp_plugin::run_command_with_document(
-                    &path,
-                    &label,
-                    &mut self.state,
-                    anchor.min(caret)..anchor.max(caret),
-                    document_path.as_deref(),
-                )
-            } {
-                Ok(()) => self.status = format!("Ran native plugin command {label}"),
-                Err(error) => self.status = format!("Native plugin {label}: {error}"),
-            }
+            self.execute_native_plugin_command(ctx, &path, &label);
         }
         if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
             && self.last_reported_status != self.status
@@ -2432,12 +2449,43 @@ impl eframe::App for RNotepadApp {
                 }
                 #[cfg(windows)]
                 {
-                    if ui.button("Scan native plugin DLL commands").clicked() {
+                    let report_gui_test = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
+                    let scan_button = ui.button("Scan native plugin DLL commands");
+                    if report_gui_test {
+                        if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                            let point = (scan_button.rect.center() + offset) * scale;
+                            eprintln!("RNP_GUI_SCAN_NATIVE {:.0} {:.0}", point.x, point.y);
+                        }
+                    }
+                    if scan_button.clicked() {
                         self.scan_native_plugin_commands();
                         self.status = self.native_plugin_status.clone();
                     }
                     if !self.native_plugin_status.is_empty() {
                         ui.label(&self.native_plugin_status);
+                    }
+                    let commands: Vec<_> = self.native_plugin_commands.clone();
+                    for (index, command) in commands.iter().enumerate() {
+                        let response = ui.button(format!(
+                            "Native: {}: {}",
+                            command.plugin, command.label
+                        ));
+                        if report_gui_test {
+                            if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                let point = (response.rect.center() + offset) * scale;
+                                eprintln!(
+                                    "RNP_GUI_NATIVE_CMD {index} {:.0} {:.0}",
+                                    point.x, point.y
+                                );
+                            }
+                        }
+                        if response.clicked() {
+                            self.execute_native_plugin_command(
+                                ctx,
+                                &command.path,
+                                &command.label,
+                            );
+                        }
                     }
                 }
                 for manifest in self.plugins.manifests() {
@@ -2664,6 +2712,16 @@ impl eframe::App for RNotepadApp {
                         !folded.is_empty()
                     );
                 }
+            }
+            if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
+                // Advertise the active document and text length so native GUI
+                // tests can assert view/tab state without decoding status text.
+                eprintln!(
+                    "RNP_GUI_VIEW {} {} {}",
+                    self.state.active,
+                    self.state.active_document().title,
+                    self.state.active_document().text.len()
+                );
             }
             if editable
                 && folded.is_empty()
