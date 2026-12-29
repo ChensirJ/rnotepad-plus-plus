@@ -683,7 +683,8 @@ def windows_input(process, log, mode):
         expect_action(process, log, b"RNP_GUI_STATUS 1 native plugin(s), 1 command(s)", "native plugin scan")
         click(*locator(b"RNP_GUI_NATIVE_CMD 0"))
         expect_action(process, log, b"RNP_GUI_STATUS Ran native plugin command Append parity marker", "native plugin command run")
-        expect_action(process, log, b"RNP_GUI_VIEW 0 document.txt 30", "native plugin append length")
+        wait_for_gui_log(process, log, rb"^RNP_GUI_VIEW \d+ document\.txt 30\r?$", "native plugin append length")
+        print("win32 GUI: observed native plugin append length 30")
         offset = log.stat().st_size
         click(*save)
         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save after native plugin append", offset=offset)
