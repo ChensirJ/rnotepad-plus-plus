@@ -258,6 +258,17 @@ struct CommunicationInfo {
 
 type MessageProc = unsafe extern "C" fn(u32, usize, isize) -> isize;
 
+#[repr(C)]
+struct WinMessage {
+    window: Window,
+    message: u32,
+    wp: usize,
+    lp: isize,
+    time: u32,
+    point: [i32; 2],
+    private: u32,
+}
+
 struct LoadedPlugin {
     module_name: String,
     message_proc: MessageProc,
@@ -283,6 +294,15 @@ extern "system" {
     fn DestroyWindow(window: Window) -> i32;
     fn SetWindowLongPtrW(window: Window, index: i32, value: isize) -> isize;
     fn DefWindowProcW(window: Window, message: u32, wp: usize, lp: isize) -> isize;
+    fn PeekMessageW(
+        message: *mut WinMessage,
+        window: Window,
+        min: u32,
+        max: u32,
+        remove: u32,
+    ) -> i32;
+    fn TranslateMessage(message: *const WinMessage) -> i32;
+    fn DispatchMessageW(message: *const WinMessage) -> isize;
 }
 
 struct ViewContext {
@@ -1157,6 +1177,25 @@ pub unsafe fn run_dual_view_command(
     Ok(())
 }
 
+/// Process queued thread messages for a bounded period so a plugin worker
+/// thread blocked in `SendMessage` to the host/editor can be delivered while
+/// the bridge's view context is still active.
+unsafe fn pump_messages(duration: std::time::Duration) {
+    let deadline = std::time::Instant::now() + duration;
+    let mut message: WinMessage = std::mem::zeroed();
+    while std::time::Instant::now() < deadline {
+        let mut processed = false;
+        while PeekMessageW(&mut message, ptr::null_mut(), 0, 0, 1) != 0 { // PM_REMOVE
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+            processed = true;
+        }
+        if !processed {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+}
+
 unsafe fn run_view_command(
     path: &Path,
     name: &str,
@@ -1284,6 +1323,13 @@ unsafe fn run_view_command(
     trace("invoking command");
     command();
     trace("command returned");
+    if let Ok(milliseconds) = std::env::var("RNP_NOTEPADPP_ASYNC_PUMP_MS") {
+        if let Ok(milliseconds) = milliseconds.parse::<u64>() {
+            trace("pumping async messages");
+            pump_messages(std::time::Duration::from_millis(milliseconds));
+            trace("async pump finished");
+        }
+    }
     let views = VIEWS
         .with(|slot| slot.borrow_mut().take())
         .ok_or("Plugin document missing")?;

@@ -687,3 +687,21 @@ fn notepadpp_plugin_relay_parity() {
     );
     println!("Notepad++ v8.8.8 inter-plugin relay: messageProc delivery, internalMsg, source module and payload match");
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires Windows CI-built async DLL and Notepad++ output"]
+fn notepadpp_plugin_async_parity() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_ASYNC_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_ASYNC_DLL").unwrap());
+    let official = std::fs::read(oracle.join("async-edited.bin")).unwrap();
+    assert!(official == b"async fixture [async]", "unexpected official bytes: {official:?}");
+    std::env::set_var("RNP_NOTEPADPP_ASYNC_PUMP_MS", "1000");
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "async fixture".into();
+    unsafe { run_command(&dll, "Start async append", &mut editor, 0..0) }.unwrap();
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    println!("Notepad++ v8.8.8 async plugin callback: delayed SendMessage append matches");
+    std::env::remove_var("RNP_NOTEPADPP_ASYNC_PUMP_MS");
+}

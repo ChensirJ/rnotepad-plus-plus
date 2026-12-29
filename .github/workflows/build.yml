@@ -113,6 +113,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 8
         run: python .github/scripts/windows-trim-parity.py --plugin-relay
+      - name: Notepad++ v8.8.8 async plugin callback comparison
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 8
+        run: python .github/scripts/windows-trim-parity.py --async-plugin
       - name: CLI workflow regression
         run: cargo test --features gui --test cli_workflow
       - name: Search and replace workflow regression

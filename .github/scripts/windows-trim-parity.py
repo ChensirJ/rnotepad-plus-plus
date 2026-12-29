@@ -76,6 +76,7 @@ def main():
     mode.add_argument("--rights", action="store_true")
     mode.add_argument("--gui-native-plugin", type=Path, metavar="BINARY")
     mode.add_argument("--plugin-relay", action="store_true")
+    mode.add_argument("--async-plugin", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -341,6 +342,8 @@ def main():
             plugin_fixtures = [("append", "ParityAppend")]
         elif args.plugin_relay:
             plugin_fixtures = [("relay", "ParityRelay"), ("relay_source", "ParityRelaySource")]
+        elif args.async_plugin:
+            plugin_fixtures = [("async", "ParityAsync")]
         elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
@@ -940,6 +943,25 @@ def main():
                         check=True, timeout=120)
                     return
 
+                if args.async_plugin:
+                    command = find_command(user.GetMenu(frame), "Start async append")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the async probe command")
+                    send(frame, 0x0111, command)
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b" [async]"):
+                        time.sleep(0.05)
+                    if not contents().endswith(b" [async]"):
+                        raise AssertionError(f"Async append did not arrive: {contents()!r}")
+                    (root / "async-edited.bin").write_bytes(contents())
+                    print("Notepad++ v8.8.8 async plugin fixture captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_plugin_async_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_ASYNC_ORACLE": str(root),
+                            "RNP_ASYNC_DLL": str(plugins["async"])},
+                        check=True, timeout=120)
+                    return
                 if args.plugin_relay:
                     command = find_command(user.GetMenu(frame), "Relay to target plugin")
                     if command is None:
