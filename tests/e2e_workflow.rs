@@ -3757,26 +3757,34 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(start.parse::<usize>().unwrap(), open_paren);
     assert_eq!(end.parse::<usize>().unwrap(), close_paren + 1);
 
-    // Folding.
+    // Folding: the official trace records SCI_GETFOLDEXPANDED per header
+    // line, so a folded header is 0 and an expanded header is 1.
+    let expanded = |editor: &EditorState, line: usize| -> u8 {
+        u8::from(!editor.active_document().folded_headers.contains(&line))
+    };
     editor.fold_all();
-    assert_eq!(format!("{},{}", editor.active_document().folded_headers.contains(&0), editor.active_document().folded_headers.contains(&1)), map["fold_all"]);
+    assert_eq!(format!("{},{}", expanded(&editor, 0), expanded(&editor, 1)), map["fold_all"]);
     assert_eq!(map["fold_all"], "0,0");
     editor.unfold_all();
-    assert_eq!(format!("{},{}", editor.active_document().folded_headers.contains(&0), editor.active_document().folded_headers.contains(&1)), map["unfold_all"]);
+    assert_eq!(format!("{},{}", expanded(&editor, 0), expanded(&editor, 1)), map["unfold_all"]);
     assert_eq!(map["unfold_all"], "1,1");
     assert_eq!(editor.fold_at(editor.line_start_offset(1)), Some(1));
+    assert_eq!(expanded(&editor, 1).to_string(), map["fold_current"]);
     assert_eq!(map["fold_current"], "0");
     assert_eq!(editor.unfold_at(editor.line_start_offset(1)), Some(1));
+    assert_eq!(expanded(&editor, 1).to_string(), map["unfold_current"]);
     assert_eq!(map["unfold_current"], "1");
     editor.fold_level(1, true);
+    assert_eq!(expanded(&editor, 0).to_string(), map["fold_level1"]);
     assert_eq!(map["fold_level1"], "0");
-    assert_eq!(editor.active_document().folded_headers.contains(&0), true);
     editor.fold_level(1, false);
+    assert_eq!(expanded(&editor, 0).to_string(), map["unfold_level1"]);
     assert_eq!(map["unfold_level1"], "1");
     editor.fold_level(2, true);
+    assert_eq!(expanded(&editor, 1).to_string(), map["fold_level2"]);
     assert_eq!(map["fold_level2"], "0");
-    assert_eq!(editor.active_document().folded_headers.contains(&1), true);
     editor.fold_level(2, false);
+    assert_eq!(expanded(&editor, 1).to_string(), map["unfold_level2"]);
     assert_eq!(map["unfold_level2"], "1");
 
     // Tab navigation and moving with mixed lengths. Official fixture starts
