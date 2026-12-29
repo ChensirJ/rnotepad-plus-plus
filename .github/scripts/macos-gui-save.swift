@@ -306,10 +306,12 @@ if mode == "print-pdf" {
     }
     clickControl(0) // Find
     Thread.sleep(forTimeInterval: 0.2)
+    key(0, flags: .maskCommand) // Select any stale Find text.
     for code: CGKeyCode in [45, 14, 14, 2, 37, 14] { key(code) } // needle
-    Thread.sleep(forTimeInterval: 0.25)
+    Thread.sleep(forTimeInterval: 0.3)
     clickControl(2) // Replace
     Thread.sleep(forTimeInterval: 0.2)
+    key(0, flags: .maskCommand) // Select any stale Replace text.
     for code: CGKeyCode in [35, 0, 17, 8, 4] { key(code) } // patch
     Thread.sleep(forTimeInterval: 0.25)
     clickControl(mode == "miss-replace" ? 2 : 4)
