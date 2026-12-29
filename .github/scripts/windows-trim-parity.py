@@ -453,7 +453,11 @@ def main():
                         raise RuntimeError(f"Notepad++ exited: {process.returncode}")
                     for frame in windows(None, "Notepad++", process.pid):
                         for candidate in windows(frame, "Scintilla", process.pid):
-                            if send(candidate, 2006) == len(fixture):  # SCI_GETLENGTH
+                            length = send(candidate, 2006)  # SCI_GETLENGTH
+                            if args.accelerator_effects and length in (len(fixture), len(b"peer A\n"), len(b"peer B longer\n")):
+                                view = candidate
+                                break
+                            if not args.accelerator_effects and length == len(fixture):
                                 view = candidate
                                 break
                         if view is not None:
@@ -467,6 +471,16 @@ def main():
                     return bytes(send(view, 2007, i) & 255  # SCI_GETCHARAT
                                  for i in range(send(view, 2006)))
 
+                if args.accelerator_effects:
+                    # Multiple startup tabs: activate the effects.cpp tab before
+                    # verifying its bytes or sending command chords.
+                    for index in range(3):
+                        send(frame, 1052, 0, index)  # NPPM_ACTIVATEDOC main view
+                        time.sleep(0.15)
+                        if send(view, 2006) == len(fixture):
+                            break
+                    else:
+                        raise RuntimeError("Notepad++ did not open the effects.cpp fixture")
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
                 if args.accelerator_effects:
