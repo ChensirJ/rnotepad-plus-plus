@@ -688,9 +688,12 @@ def windows_input(process, log, mode):
         actual = (log.parent / "document.txt").read_bytes()
         if actual != b"editedview":
             raise AssertionError(f"Split view Save mismatch: expected b'editedview', got {actual!r}")
-        click(*locator(b"RNP_GUI_SECONDARY_MOVE"))
-        wait_for_gui_log(process, log, rb"^RNP_GUI_VIEW 0 document\.txt 10\r?$",
-                         "document moved back to primary view")
+        offset = log.stat().st_size
+        click(*locator(b"RNP_GUI_SPLIT_MOVE"))
+        wait_for_gui_log(process, log, rb"^RNP_GUI_STATUS Moved document to other view\r?$",
+                         "document moved back to primary view", offset=offset)
+        wait_for_gui_log(process, log, rb"^RNP_GUI_VIEW 1 document\.txt 10\r?$",
+                         "document active in primary view", offset=offset)
         offset = log.stat().st_size
         click(*locator(b"RNP_GUI_EDITOR"))
         press(ord("A"), 0x11)

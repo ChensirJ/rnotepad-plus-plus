@@ -2665,7 +2665,7 @@ impl eframe::App for RNotepadApp {
                             let point = (secondary_move.rect.center() + offset) * scale;
                             eprintln!("RNP_GUI_SECONDARY_MOVE {:.0} {:.0}", point.x, point.y);
                         }
-                        if secondary_move.clicked() {
+                        if secondary_move.clicked() && self.active_pane == 1 {
                             self.move_active_document_to_other_view();
                             self.status = "Moved document to other view".into();
                         }
