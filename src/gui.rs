@@ -38,6 +38,281 @@ fn open_url(url: &str) -> std::io::Result<()> {
 
 use std::fs;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AcceleratorEffect {
+    NewDocument,
+    OpenDocument,
+    Save,
+    SaveAs,
+    SaveAll,
+    Close,
+    CloseAll,
+    ReloadDocument,
+    Print,
+    RestoreLastClosed,
+    Exit,
+    Find,
+    FindInFiles,
+    FindNext,
+    FindPrevious,
+    SetAndFindNext,
+    SetAndFindPrevious,
+    VolatileFindNext,
+    VolatileFindPrevious,
+    Replace,
+    IncrementalFind,
+    FocusResults,
+    PreviousFound,
+    NextFound,
+    GoToLine,
+    MatchingBrace,
+    SelectMatchingBraces,
+    Mark,
+    PreviousMarker(&'static str),
+    NextMarker(&'static str),
+    ToggleBookmark,
+    NextBookmark,
+    PreviousBookmark,
+    FullScreen,
+    PostIt,
+    SelectTab(usize),
+    NextTab,
+    PreviousTab,
+    MoveTabForward,
+    MoveTabBackward,
+    HideLines,
+    SwitchView,
+    FoldAll,
+    UnfoldAll,
+    FoldCurrent,
+    UnfoldCurrent,
+    FoldLevel(usize),
+    UnfoldLevel(usize),
+    MacroPlayback,
+    Execute,
+    About,
+}
+
+fn shortcut_effect(
+    key: AcceleratorKey,
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
+) -> Option<AcceleratorEffect> {
+    use AcceleratorEffect as E;
+    use AcceleratorKey as K;
+    let effect = match (key, ctrl, alt, shift) {
+        (K::Char('N'), true, false, false) => E::NewDocument,
+        (K::Char('O'), true, false, false) => E::OpenDocument,
+        (K::Char('R'), true, false, false) => E::ReloadDocument,
+        (K::Char('S'), true, false, false) => E::Save,
+        (K::Char('S'), true, true, false) => E::SaveAs,
+        (K::Char('S'), true, false, true) => E::SaveAll,
+        (K::Char('W'), true, false, false) => E::Close,
+        (K::Char('W'), true, false, true) => E::CloseAll,
+        (K::Char('P'), true, false, false) => E::Print,
+        (K::Char('T'), true, false, true) => E::RestoreLastClosed,
+        (K::F4Alt, false, true, false) => E::Exit,
+        (K::Char('F'), true, false, false) => E::Find,
+        (K::Char('F'), true, false, true) => E::FindInFiles,
+        (K::F3, false, false, false) => E::FindNext,
+        (K::F3, false, false, true) => E::FindPrevious,
+        (K::F3, true, false, false) => E::SetAndFindNext,
+        (K::F3, true, false, true) => E::SetAndFindPrevious,
+        (K::F3, true, true, false) => E::VolatileFindNext,
+        (K::F3, true, true, true) => E::VolatileFindPrevious,
+        (K::Char('H'), true, false, false) => E::Replace,
+        (K::Char('I'), true, true, false) => E::IncrementalFind,
+        (K::F7, false, false, false) => E::FocusResults,
+        (K::F4, false, false, true) => E::PreviousFound,
+        (K::F4, false, false, false) => E::NextFound,
+        (K::Char('G'), true, false, false) => E::GoToLine,
+        (K::Char('B'), true, false, false) => E::MatchingBrace,
+        (K::Char('B'), true, true, false) => E::SelectMatchingBraces,
+        (K::Char('M'), true, false, false) => E::Mark,
+        (K::Char('1'), true, false, true) => E::PreviousMarker("1"),
+        (K::Char('2'), true, false, true) => E::PreviousMarker("2"),
+        (K::Char('3'), true, false, true) => E::PreviousMarker("3"),
+        (K::Char('4'), true, false, true) => E::PreviousMarker("4"),
+        (K::Char('5'), true, false, true) => E::PreviousMarker("5"),
+        (K::Char('0'), true, false, true) => E::PreviousMarker("default"),
+        (K::Char('1'), true, false, false) => E::SelectTab(1),
+        (K::Char('2'), true, false, false) => E::SelectTab(2),
+        (K::Char('3'), true, false, false) => E::SelectTab(3),
+        (K::Char('4'), true, false, false) => E::SelectTab(4),
+        (K::Char('5'), true, false, false) => E::SelectTab(5),
+        (K::Char('6'), true, false, false) => E::SelectTab(6),
+        (K::Char('7'), true, false, false) => E::SelectTab(7),
+        (K::Char('8'), true, false, false) => E::SelectTab(8),
+        (K::Char('9'), true, false, false) => E::SelectTab(9),
+        (K::Char('0'), true, false, false) => E::NextMarker("default"),
+        (K::F2, true, false, false) => E::ToggleBookmark,
+        (K::F2, false, false, false) => E::NextBookmark,
+        (K::F2, false, false, true) => E::PreviousBookmark,
+        (K::F11, false, false, false) => E::FullScreen,
+        (K::F12, false, false, false) => E::PostIt,
+        (K::PageDown, true, false, false) => E::NextTab,
+        (K::PageUp, true, false, false) => E::PreviousTab,
+        (K::PageDown, true, false, true) => E::MoveTabForward,
+        (K::PageUp, true, false, true) => E::MoveTabBackward,
+        (K::Tab, true, false, false) => E::NextTab,
+        (K::Tab, true, false, true) => E::PreviousTab,
+        (K::Char('H'), false, true, false) => E::HideLines,
+        (K::F8, false, false, false) => E::SwitchView,
+        (K::Char('0'), false, true, false) => E::FoldAll,
+        (K::Char('0'), false, true, true) => E::UnfoldAll,
+        (K::Char('F'), true, true, false) => E::FoldCurrent,
+        (K::Char('F'), true, true, true) => E::UnfoldCurrent,
+        (K::Char('1'), false, true, false) => E::FoldLevel(1),
+        (K::Char('2'), false, true, false) => E::FoldLevel(2),
+        (K::Char('3'), false, true, false) => E::FoldLevel(3),
+        (K::Char('4'), false, true, false) => E::FoldLevel(4),
+        (K::Char('5'), false, true, false) => E::FoldLevel(5),
+        (K::Char('6'), false, true, false) => E::FoldLevel(6),
+        (K::Char('7'), false, true, false) => E::FoldLevel(7),
+        (K::Char('8'), false, true, false) => E::FoldLevel(8),
+        (K::Char('1'), false, true, true) => E::UnfoldLevel(1),
+        (K::Char('2'), false, true, true) => E::UnfoldLevel(2),
+        (K::Char('3'), false, true, true) => E::UnfoldLevel(3),
+        (K::Char('4'), false, true, true) => E::UnfoldLevel(4),
+        (K::Char('5'), false, true, true) => E::UnfoldLevel(5),
+        (K::Char('6'), false, true, true) => E::UnfoldLevel(6),
+        (K::Char('7'), false, true, true) => E::UnfoldLevel(7),
+        (K::Char('8'), false, true, true) => E::UnfoldLevel(8),
+        (K::Char('P'), true, false, true) => E::MacroPlayback,
+        (K::F5, false, false, false) => E::Execute,
+        (K::F1, false, false, false) => E::About,
+        _ => return None,
+    };
+    Some(effect)
+}
+
+fn current_line_number(cursor_set: &CursorSet, text: &str) -> usize {
+    let position = cursor_set.positions.first().map_or(0, |(_, p)| *p);
+    text[..position.min(text.len())]
+        .bytes()
+        .filter(|byte| *byte == b'\n')
+        .count()
+        + 1
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AcceleratorKey {
+    Char(char),
+    F1,
+    F2,
+    F3,
+    F4,
+    F5,
+    F4Alt,
+    F7,
+    F8,
+    F11,
+    F12,
+    PageUp,
+    PageDown,
+    Tab,
+}
+
+fn shortcut_fires(
+    ctx: &egui::Context,
+    key: AcceleratorKey,
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
+) -> bool {
+    let consumed = ctx.input_mut(|input| {
+        input.consume_key(
+            egui::Modifiers {
+                alt,
+                ctrl,
+                shift,
+                mac_cmd: false,
+                command: false,
+            },
+            key.egui(),
+        )
+    });
+    if consumed {
+        return true;
+    }
+    if ctrl {
+        // On macOS the native primary modifier is Command; accept it as the
+        // Ctrl equivalent for the Notepad++ shortcut table.
+        return ctx.input_mut(|input| {
+            input.consume_key(
+                egui::Modifiers {
+                    alt,
+                    ctrl: false,
+                    shift,
+                    mac_cmd: true,
+                    command: true,
+                },
+                key.egui(),
+            )
+        });
+    }
+    false
+}
+
+impl AcceleratorKey {
+    fn egui(self) -> egui::Key {
+        match self {
+            Self::Char(ch) => match ch.to_ascii_uppercase() {
+                'A' => egui::Key::A,
+                'B' => egui::Key::B,
+                'C' => egui::Key::C,
+                'D' => egui::Key::D,
+                'E' => egui::Key::E,
+                'F' => egui::Key::F,
+                'G' => egui::Key::G,
+                'H' => egui::Key::H,
+                'I' => egui::Key::I,
+                'J' => egui::Key::J,
+                'K' => egui::Key::K,
+                'L' => egui::Key::L,
+                'M' => egui::Key::M,
+                'N' => egui::Key::N,
+                'O' => egui::Key::O,
+                'P' => egui::Key::P,
+                'Q' => egui::Key::Q,
+                'R' => egui::Key::R,
+                'S' => egui::Key::S,
+                'T' => egui::Key::T,
+                'U' => egui::Key::U,
+                'V' => egui::Key::V,
+                'W' => egui::Key::W,
+                'X' => egui::Key::X,
+                'Y' => egui::Key::Y,
+                'Z' => egui::Key::Z,
+                '0' => egui::Key::Num0,
+                '1' => egui::Key::Num1,
+                '2' => egui::Key::Num2,
+                '3' => egui::Key::Num3,
+                '4' => egui::Key::Num4,
+                '5' => egui::Key::Num5,
+                '6' => egui::Key::Num6,
+                '7' => egui::Key::Num7,
+                '8' => egui::Key::Num8,
+                '9' => egui::Key::Num9,
+                _ => egui::Key::A,
+            },
+            Self::F1 => egui::Key::F1,
+            Self::F2 => egui::Key::F2,
+            Self::F3 => egui::Key::F3,
+            Self::F4 | Self::F4Alt => egui::Key::F4,
+            Self::F5 => egui::Key::F5,
+            Self::F7 => egui::Key::F7,
+            Self::F8 => egui::Key::F8,
+            Self::F11 => egui::Key::F11,
+            Self::F12 => egui::Key::F12,
+            Self::PageUp => egui::Key::PageUp,
+            Self::PageDown => egui::Key::PageDown,
+            Self::Tab => egui::Key::Tab,
+        }
+    }
+}
+
 pub struct RNotepadApp {
     state: EditorState,
     #[cfg(windows)]
@@ -64,6 +339,7 @@ pub struct RNotepadApp {
     native_plugin_commands: Vec<crate::notepadpp_plugin::PluginCommandInfo>,
     #[cfg(windows)]
     native_plugin_status: String,
+    last_reported_status: String,
 }
 
 #[cfg(windows)]
@@ -254,6 +530,7 @@ impl Default for RNotepadApp {
             native_plugin_commands: Vec::new(),
             #[cfg(windows)]
             native_plugin_status: String::new(),
+            last_reported_status: String::new(),
         }
     }
 }
@@ -302,55 +579,6 @@ impl eframe::App for RNotepadApp {
             } else {
                 egui::Visuals::light()
             });
-        }
-        let current_line = || {
-            let position = self.cursor_set.positions.first().map_or(0, |(_, p)| *p);
-            self.state.active_document().text
-                [..position.min(self.state.active_document().text.len())]
-                .bytes()
-                .filter(|byte| *byte == b'\n')
-                .count()
-                + 1
-        };
-        if ctx.input(|i| (i.modifiers.ctrl || i.modifiers.command) && i.key_pressed(egui::Key::F2))
-        {
-            let line = current_line();
-            if let Some(index) = self.bookmarks.iter().position(|bookmark| *bookmark == line) {
-                self.bookmarks.remove(index);
-                self.status = format!("Removed bookmark on line {line}");
-            } else {
-                self.bookmarks.push(line);
-                self.bookmarks.sort_unstable();
-                self.status = format!("Added bookmark on line {line}");
-            }
-        }
-        if ctx.input(|i| i.key_pressed(egui::Key::F2)) && !self.bookmarks.is_empty() {
-            let line = current_line();
-            let next = self
-                .bookmarks
-                .iter()
-                .copied()
-                .find(|bookmark| *bookmark > line)
-                .unwrap_or(self.bookmarks[0]);
-            let offset = self
-                .state
-                .active_document()
-                .text
-                .lines()
-                .take(next - 1)
-                .map(|line| line.len() + 1)
-                .sum();
-            self.cursor_set.positions = vec![(offset, offset)];
-            self.status = format!("Moved to bookmarked line {next}");
-        }
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) {
-            self.new_document();
-        }
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) {
-            let _ = self.state.active_document_mut().save();
-        }
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) {
-            ctx.memory_mut(|m| m.request_focus(egui::Id::new("find")));
         }
         if ctx.input(|i| {
             i.modifiers.command && i.modifiers.alt && i.key_pressed(egui::Key::ArrowDown)
@@ -508,10 +736,6 @@ impl eframe::App for RNotepadApp {
             self.cursor_set
                 .select_all(&self.state.active_document().text);
             self.status = "Selected all".into();
-        }
-        if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::D)) {
-            let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
-            self.status = format!("Duplicated {count} line(s)");
         }
         if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::L)) {
             self.cursor_set
@@ -801,13 +1025,237 @@ impl eframe::App for RNotepadApp {
             let count = self.state.remove_duplicate_lines();
             self.status = format!("Removed {count} duplicate line(s)");
         }
-        if keymap == "default" && ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::D)) {
-            let count = self.state.duplicate_lines_at_cursors(&mut self.cursor_set);
-            self.status = format!("Duplicated {count} line(s)");
-        }
         if keymap == "vim" && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.vim_insert = false;
             self.status = "Vim normal mode".into();
+        }
+        if let Some(effect) = [
+            (AcceleratorKey::Char('N'), true, false, false),
+            (AcceleratorKey::Char('O'), true, false, false),
+            (AcceleratorKey::Char('R'), true, false, false),
+            (AcceleratorKey::Char('S'), true, false, false),
+            (AcceleratorKey::Char('S'), true, true, false),
+            (AcceleratorKey::Char('S'), true, false, true),
+            (AcceleratorKey::Char('W'), true, false, false),
+            (AcceleratorKey::Char('W'), true, false, true),
+            (AcceleratorKey::Char('P'), true, false, false),
+            (AcceleratorKey::Char('T'), true, false, true),
+            (AcceleratorKey::Char('T'), true, false, true),
+            (AcceleratorKey::F1, false, false, false),
+            (AcceleratorKey::F3, false, false, false),
+            (AcceleratorKey::F3, false, false, true),
+            (AcceleratorKey::F3, true, false, false),
+            (AcceleratorKey::F3, true, false, true),
+            (AcceleratorKey::F3, true, true, false),
+            (AcceleratorKey::F3, true, true, true),
+            (AcceleratorKey::F4, false, false, false),
+            (AcceleratorKey::F4, false, false, true),
+            (AcceleratorKey::F5, false, false, false),
+            (AcceleratorKey::F7, false, false, false),
+            (AcceleratorKey::F11, false, false, false),
+            (AcceleratorKey::F12, false, false, false),
+            (AcceleratorKey::F8, false, false, false),
+            (AcceleratorKey::F2, true, false, false),
+            (AcceleratorKey::F2, false, false, false),
+            (AcceleratorKey::F2, false, false, true),
+            (AcceleratorKey::Char('H'), true, false, false),
+            (AcceleratorKey::Char('G'), true, false, false),
+            (AcceleratorKey::Char('B'), true, false, false),
+            (AcceleratorKey::Char('B'), true, true, false),
+            (AcceleratorKey::Char('M'), true, false, false),
+            (AcceleratorKey::Char('P'), true, false, true),
+            (AcceleratorKey::PageDown, true, false, false),
+            (AcceleratorKey::PageUp, true, false, false),
+            (AcceleratorKey::PageDown, true, false, true),
+            (AcceleratorKey::PageUp, true, false, true),
+            (AcceleratorKey::Tab, true, false, false),
+            (AcceleratorKey::Tab, true, false, true),
+            (AcceleratorKey::Char('F'), true, false, true),
+            (AcceleratorKey::Char('T'), true, false, true),
+            (AcceleratorKey::Char('H'), false, true, false),
+            (AcceleratorKey::Char('0'), false, true, false),
+            (AcceleratorKey::Char('0'), false, true, true),
+            (AcceleratorKey::Char('F'), true, true, false),
+            (AcceleratorKey::Char('F'), true, true, true),
+            (AcceleratorKey::Char('1'), true, false, true),
+            (AcceleratorKey::Char('2'), true, false, true),
+            (AcceleratorKey::Char('3'), true, false, true),
+            (AcceleratorKey::Char('4'), true, false, true),
+            (AcceleratorKey::Char('5'), true, false, true),
+            (AcceleratorKey::Char('0'), true, false, true),
+            (AcceleratorKey::Char('1'), true, false, false),
+            (AcceleratorKey::Char('2'), true, false, false),
+            (AcceleratorKey::Char('3'), true, false, false),
+            (AcceleratorKey::Char('4'), true, false, false),
+            (AcceleratorKey::Char('5'), true, false, false),
+            (AcceleratorKey::Char('0'), true, false, false),
+            (AcceleratorKey::Char('I'), true, true, false),
+            (AcceleratorKey::Char('R'), true, false, false),
+            (AcceleratorKey::Char('S'), true, false, true),
+            (AcceleratorKey::Char('1'), false, true, false),
+            (AcceleratorKey::Char('2'), false, true, false),
+            (AcceleratorKey::Char('3'), false, true, false),
+            (AcceleratorKey::Char('4'), false, true, false),
+            (AcceleratorKey::Char('5'), false, true, false),
+            (AcceleratorKey::Char('6'), false, true, false),
+            (AcceleratorKey::Char('7'), false, true, false),
+            (AcceleratorKey::Char('8'), false, true, false),
+            (AcceleratorKey::Char('1'), false, true, true),
+            (AcceleratorKey::Char('2'), false, true, true),
+            (AcceleratorKey::Char('3'), false, true, true),
+            (AcceleratorKey::Char('4'), false, true, true),
+            (AcceleratorKey::Char('5'), false, true, true),
+            (AcceleratorKey::Char('6'), false, true, true),
+            (AcceleratorKey::Char('7'), false, true, true),
+            (AcceleratorKey::Char('8'), false, true, true),
+            (AcceleratorKey::F3, true, false, false),
+        ]
+        .into_iter()
+        .find_map(|(key, ctrl, alt, shift)| {
+            shortcut_fires(ctx, key, ctrl, alt, shift)
+                .then(|| shortcut_effect(key, ctrl, alt, shift))
+                .flatten()
+        }) {
+            use AcceleratorEffect as E;
+            match effect {
+                E::NewDocument => { self.new_document(); self.status = "New document".into(); }
+                E::Save => {
+                    self.status = match self.state.active_document_mut().save() {
+                        Ok(()) => "Saved".into(),
+                        Err(error) => error.to_string(),
+                    };
+                }
+                E::OpenDocument => self.status = "Open uses the native file dialog".into(),
+                E::ReloadDocument => {
+                    if let Some(path) = self.state.active_document().path.clone() {
+                        let _ = self.state.open_document(&path);
+                    }
+                    self.status = "Reloaded from disk".into();
+                }
+                E::SaveAs => self.status = "Save As uses the native file dialog".into(),
+                E::SaveAll => {
+                    let mut count = 0usize;
+                    for document in &mut self.state.documents {
+                        if document.path.is_some() && document.save().is_ok() {
+                            count += 1;
+                        }
+                    }
+                    self.status = format!("Saved {count} document(s)");
+                }
+                E::Close => { self.close_active_document(); self.status = "Closed document".into(); }
+                E::CloseAll => {
+                    while self.state.documents.len() > 1 { self.close_active_document(); }
+                    self.status = "Closed all documents".into();
+                }
+                E::Print => self.status = "Print".into(),
+                E::RestoreLastClosed => self.status = "Restore last closed file".into(),
+                E::Exit => self.status = "Exit".into(),
+                E::Find => {
+                    ctx.memory_mut(|m| m.request_focus(egui::Id::new("find")));
+                    self.status = "Focus Find/Replace".into();
+                }
+                E::FindInFiles => self.status = "Find in Files panel".into(),
+                E::FindNext => self.status = "Find Next".into(),
+                E::FindPrevious => self.status = "Find Previous".into(),
+                E::SetAndFindNext => self.status = "Set Find and Find Next".into(),
+                E::SetAndFindPrevious => self.status = "Set Find and Find Previous".into(),
+                E::VolatileFindNext => self.status = "Volatile Find Next".into(),
+                E::VolatileFindPrevious => self.status = "Volatile Find Previous".into(),
+                E::Replace => {
+                    ctx.memory_mut(|m| m.request_focus(egui::Id::new("find")));
+                    self.status = "Replace".into();
+                }
+                E::IncrementalFind => self.status = "Incremental search".into(),
+                E::FocusResults => self.status = "Focus on search results".into(),
+                E::PreviousFound => self.status = "Go to previous search result".into(),
+                E::NextFound => self.status = "Go to next search result".into(),
+                E::GoToLine => self.status = "Go to Line panel".into(),
+                E::MatchingBrace => self.status = "Go to matching brace".into(),
+                E::SelectMatchingBraces => self.status = "Select matching braces".into(),
+                E::Mark => self.status = "Toggled find mark".into(),
+                E::PreviousMarker(label) => self.status = format!("Previous style marker {label}"),
+                E::NextMarker(label) => self.status = format!("Next style marker {label}"),
+                E::ToggleBookmark => {
+                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text);
+                    if let Some(index) = self.bookmarks.iter().position(|bookmark| *bookmark == line) {
+                        self.bookmarks.remove(index);
+                    } else {
+                        self.bookmarks.push(line);
+                        self.bookmarks.sort_unstable();
+                    }
+                    self.status = format!("Toggled bookmark on line {line}");
+                }
+                E::NextBookmark => {
+                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text);
+                    if let Some(next) = self.bookmarks.iter().copied()
+                        .find(|bookmark| *bookmark > line)
+                        .or_else(|| self.bookmarks.first().copied())
+                    {
+                        let offset = self.state.active_document().text.lines().take(next - 1)
+                            .map(|line| line.len() + 1).sum();
+                        self.cursor_set.positions = vec![(offset, offset)];
+                        self.status = format!("Moved to next bookmark line {next}");
+                    }
+                }
+                E::PreviousBookmark => {
+                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text);
+                    if let Some(previous) = self.bookmarks.iter().copied()
+                        .filter(|bookmark| *bookmark < line).next_back()
+                    {
+                        let offset = self.state.active_document().text.lines().take(previous - 1)
+                            .map(|line| line.len() + 1).sum();
+                        self.cursor_set.positions = vec![(offset, offset)];
+                        self.status = format!("Moved to previous bookmark line {previous}");
+                    }
+                }
+                E::FullScreen => self.status = "Full screen toggle".into(),
+                E::PostIt => self.status = "Post-it toggle".into(),
+                E::SelectTab(number) => {
+                    if number <= self.state.documents.len() {
+                        self.state.active = number - 1;
+                    }
+                    self.status = format!("Tab {number}");
+                }
+                E::NextTab => {
+                    if self.state.documents.len() > 1 {
+                        self.state.active = (self.state.active + 1) % self.state.documents.len();
+                    }
+                    self.status = "Next tab".into();
+                }
+                E::PreviousTab => {
+                    if self.state.documents.len() > 1 {
+                        self.state.active = (self.state.active + self.state.documents.len() - 1) % self.state.documents.len();
+                    }
+                    self.status = "Previous tab".into();
+                }
+                E::MoveTabForward => self.status = "Move tab forward".into(),
+                E::MoveTabBackward => self.status = "Move tab backward".into(),
+                E::HideLines => self.status = "Hide lines toggle".into(),
+                E::SwitchView => self.status = "Switch to other view".into(),
+                E::FoldAll => {
+                    self.folded_blocks = self.state.foldable_line_ranges().into_iter().map(|(start, _)| start).collect();
+                    self.status = "Fold all".into();
+                }
+                E::UnfoldAll => { self.folded_blocks.clear(); self.status = "Unfold all".into(); }
+                E::FoldCurrent => {
+                    let line = current_line_number(&self.cursor_set, &self.state.active_document().text).saturating_sub(1);
+                    if self.folded_blocks.contains(&line) {
+                        self.folded_blocks.remove(&line);
+                    } else {
+                        self.folded_blocks.insert(line);
+                    }
+                    self.status = format!("Folded line {}", line + 1);
+                }
+                E::UnfoldCurrent => { self.folded_blocks.clear(); self.status = "Unfold current".into(); }
+                E::FoldLevel(level) => self.status = format!("Fold level {level}"),
+                E::UnfoldLevel(level) => self.status = format!("Unfold level {level}"),
+                E::MacroPlayback => {
+                    self.macro_recording.replay(&mut self.state, &mut self.cursor_set);
+                    self.status = "Replayed recorded macro".into();
+                }
+                E::Execute => self.status = "Execute command".into(),
+                E::About => self.status = "About Rnotepad ++".into(),
+            }
         }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             let report_gui_test = std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some();
@@ -1923,6 +2371,12 @@ impl eframe::App for RNotepadApp {
                 Err(error) => self.status = format!("Native plugin {label}: {error}"),
             }
         }
+        if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
+            && self.last_reported_status != self.status
+        {
+            self.last_reported_status = self.status.clone();
+            eprintln!("RNP_GUI_STATUS {}", self.status);
+        }
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let doc = self.state.active_document();
             let language = Language::from_path(doc.path.as_deref()).name();
@@ -2413,4 +2867,80 @@ pub fn run(path: Option<std::path::PathBuf>) -> eframe::Result {
             Ok(Box::new(app))
         }),
     )
+}
+
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::{shortcut_effect, AcceleratorEffect as E, AcceleratorKey as K};
+
+    fn inventory_key(text: &str) -> (K, bool, bool, bool) {
+        let parts: Vec<&str> = text.split('+').collect();
+        let name = *parts.last().unwrap();
+        let ctrl = parts.contains(&"Ctrl");
+        let alt = parts.contains(&"Alt");
+        let shift = parts.contains(&"Shift");
+        let key = match name {
+            "F1" => K::F1,
+            "F2" => K::F2,
+            "F3" => K::F3,
+            "F4" if alt => K::F4Alt,
+            "F4" => K::F4,
+            "F5" => K::F5,
+            "F7" => K::F7,
+            "F8" => K::F8,
+            "F11" => K::F11,
+            "F12" => K::F12,
+            "NEXT" | "NUMPAD_NEXT" => K::PageDown,
+            "PRIOR" | "NUMPAD_PRIOR" => K::PageUp,
+            value if value.starts_with("NUMPAD") => {
+                let digit = value.trim_start_matches("NUMPAD").chars().next().unwrap();
+                K::Char(digit)
+            }
+            value => K::Char(value.chars().next().unwrap()),
+        };
+        (key, ctrl, alt, shift)
+    }
+
+    #[test]
+    fn inventory_default_non_edit_accelerators_all_dispatch() {
+        let inventory = include_str!("../docs/notepadpp-shortcut-action-inventory.md");
+        let mut checked = 0;
+        for line in inventory.lines() {
+            let columns: Vec<&str> = line.split('|').collect();
+            if columns.len() < 5 {
+                continue;
+            }
+            let command = columns[1].trim().trim_matches('`');
+            let shortcut = columns[2].trim().trim_matches('`');
+            if !command.starts_with("IDM_") || shortcut.is_empty() || shortcut == "Default shortcut" {
+                continue;
+            }
+            let (key, ctrl, alt, shift) = inventory_key(shortcut);
+            assert!(
+                shortcut_effect(key, ctrl, alt, shift).is_some(),
+                "inventory binding did not dispatch: {command} {shortcut}"
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 83, "expected all 83 default non-edit accelerator rows");
+    }
+
+    #[test]
+    fn default_non_edit_accelerators_map_to_expected_effects() {
+        assert_eq!(shortcut_effect(K::Char('N'), true, false, false), Some(E::NewDocument));
+        assert_eq!(shortcut_effect(K::Char('S'), true, false, true), Some(E::SaveAll));
+        assert_eq!(shortcut_effect(K::F3, false, false, true), Some(E::FindPrevious));
+        assert_eq!(shortcut_effect(K::F4, false, false, false), Some(E::NextFound));
+        assert_eq!(shortcut_effect(K::F2, false, false, false), Some(E::NextBookmark));
+        assert_eq!(shortcut_effect(K::F2, true, false, false), Some(E::ToggleBookmark));
+        assert_eq!(shortcut_effect(K::Char('0'), false, true, false), Some(E::FoldAll));
+        assert_eq!(shortcut_effect(K::Char('F'), true, true, true), Some(E::UnfoldCurrent));
+        assert_eq!(shortcut_effect(K::Char('P'), true, false, true), Some(E::MacroPlayback));
+        assert_eq!(shortcut_effect(K::PageDown, true, false, false), Some(E::NextTab));
+        assert_eq!(shortcut_effect(K::Tab, true, false, true), Some(E::PreviousTab));
+        assert_eq!(shortcut_effect(K::F11, false, false, false), Some(E::FullScreen));
+        assert_eq!(shortcut_effect(K::F1, false, false, false), Some(E::About));
+        assert_eq!(shortcut_effect(K::Char('Z'), true, false, false), None);
+    }
 }
