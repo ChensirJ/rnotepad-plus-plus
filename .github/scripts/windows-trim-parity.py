@@ -77,6 +77,7 @@ def main():
     mode.add_argument("--gui-native-plugin", type=Path, metavar="BINARY")
     mode.add_argument("--plugin-relay", action="store_true")
     mode.add_argument("--async-plugin", action="store_true")
+    mode.add_argument("--split-notifications", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -330,7 +331,7 @@ def main():
         fixtures = Path(__file__).resolve().parents[2] / "fixtures"
         plugins = {}
         plugin_fixtures = [("append", "ParityAppend"), ("selection", "ParitySelection")]
-        if args.notifications:
+        if args.notifications or args.split_notifications:
             plugin_fixtures = [("notifications", "ParityNotifications")]
         elif args.dual_view:
             plugin_fixtures = [("views", "ParityViews")]
@@ -445,12 +446,19 @@ def main():
                 check=True, timeout=180)
             return
         trace = root / "notifications.txt"
-        env = {**os.environ, "RNP_NOTIFICATION_TRACE": str(trace)} if args.notifications else None
+        env = {**os.environ, "RNP_NOTIFICATION_TRACE": str(trace)} if args.notifications or args.split_notifications else None
         startup_files = [str(document)]
         if copy_tabs:
             peer = document_dir / "前 α.txt"
             peer.write_bytes(b"peer\n")
             startup_files.insert(0, str(peer))
+        if args.split_notifications:
+            primary = document_dir / "primary.txt"
+            secondary = document_dir / "secondary.txt"
+            primary.write_bytes(b"primary view\n")
+            secondary.write_bytes(b"secondary view\n")
+            fixture = b"primary view\n"
+            startup_files = [str(primary), str(secondary)]
         if args.accelerator_effects:
             peer_a = document_dir / "peer_a.txt"
             peer_b = document_dir / "peer_b.txt"
@@ -1147,6 +1155,39 @@ def main():
                         "cargo", "test", "--test", "e2e_workflow",
                         test, "--", "--exact", "--nocapture",
                     ], env={**os.environ, "RNP_COPY_TABS_ORACLE": str(root)}, check=True, timeout=120)
+                    return
+                if args.split_notifications:
+                    deadline = time.monotonic() + 10
+                    while not trace.exists() or "READY " not in trace.read_text(encoding="ascii"):
+                        if time.monotonic() >= deadline or process.poll() is not None:
+                            raise RuntimeError("Notepad++ split notification probe did not observe READY")
+                        time.sleep(0.1)
+                    # Split the view and move the second tab into it, then switch views.
+                    send(frame, 0x0111, 10001)  # IDM_VIEW_GOTO_ANOTHER_VIEW
+                    time.sleep(0.3)
+                    send(view, 0x0111, 0)
+                    send(frame, 0x0111, 41001)  # IDM_VIEW_SWITCHTO_OTHER_VIEW (approx)
+                    time.sleep(0.3)
+                    send(frame, 0x0111, 41003)  # IDM_FILE_CLOSE
+                    user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+                    if not user.PostMessageW(frame, 0x0010, 0, 0):
+                        raise c.WinError(c.get_last_error())
+                    if process.wait(timeout=15) != 0:
+                        raise RuntimeError(f"Notepad++ split notification shutdown exited with {process.returncode}")
+                    rows = notification_rows(trace)
+                    bridge_trace = root / "bridge-split-notifications.txt"
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_lifecycle_probe_split_views", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_NOTIFICATION_TRACE": str(bridge_trace),
+                            "RNP_NOTIFICATION_DLL": str(plugins["notifications"]),
+                            "RNP_NOTIFICATION_DOCUMENT": str(document)}, check=True, timeout=120)
+                    official = fixture_notifications(rows)
+                    bridge = fixture_notifications(notification_rows(bridge_trace))
+                    if bridge != official:
+                        raise AssertionError(f"Split notification mismatch:\nNotepad++ {official!r}\nrnotepad++ {bridge!r}")
+                    for name, sender, buffer_id in bridge:
+                        print(f"Split-view notification matches: {name} sender_is_main={sender} buffer={buffer_id}", flush=True)
                     return
                 if args.notifications:
                     deadline = time.monotonic() + 10
