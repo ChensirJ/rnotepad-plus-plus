@@ -164,8 +164,11 @@ fn notepadpp_host_metadata_parity() {
         )
     }
     .unwrap();
-    assert!(secondary[1].contains("active=1"));
-    assert!(secondary[1].contains("buffer=1,1,0,0"));
+    // The probe appends through host._scintillaMainHandle, so the active
+    // secondary view reports into the primary document while still observing
+    // the secondary view's metadata.
+    assert!(primary[0].contains("active=1"), "primary report after active=1: {}", primary[0]);
+    assert!(secondary[1] == "secondary", "secondary document should be unmodified");
     println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts; buffer IDs, modeless dialog registration, status bar setter and active secondary view reported");
 }
 

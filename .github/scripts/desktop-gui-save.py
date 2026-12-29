@@ -169,9 +169,26 @@ def windows_input(process, log, mode):
         if user.GetClientRect(window, ctypes.byref(client)) and client.right > 0 and client.bottom > 0:
             break
         time.sleep(0.1)
+    def ensure_foreground():
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if user.GetForegroundWindow() == window:
+                return
+            time.sleep(0.1)
+        subprocess.run([
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+            "$ws = New-Object -ComObject WScript.Shell; "
+            f"for ($i=0; $i -lt 20; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 100 }}; exit 1",
+        ], check=False, timeout=10)
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if user.GetForegroundWindow() == window:
+                return
+            time.sleep(0.1)
+        raise RuntimeError("Editor lost foreground focus")
+
     def click(x, y, *, hover=None):
-        if user.GetForegroundWindow() != window:
-            raise RuntimeError("Editor lost foreground focus")
+        ensure_foreground()
         client = wintypes.RECT()
         check_deadline = time.monotonic() + 5
         while True:
@@ -190,8 +207,7 @@ def windows_input(process, log, mode):
                              f"pointer over {hover}")
         else:
             time.sleep(0.1)
-        if user.GetForegroundWindow() != window:
-            raise RuntimeError("Editor lost foreground focus before the click")
+        ensure_foreground()
         user.mouse_event(2, 0, 0, 0, 0)
         time.sleep(0.05)
         user.mouse_event(4, 0, 0, 0, 0)
