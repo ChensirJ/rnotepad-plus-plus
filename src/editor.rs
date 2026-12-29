@@ -5018,6 +5018,29 @@ fn move_vertical_to(text: &str, pos: usize, delta: isize, tab: usize) -> usize {
     offset
 }
 
+fn move_vertical_to_after_tab(text: &str, pos: usize, delta: isize, tab: usize) -> usize {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let line = line_at(text, pos) as isize;
+    let column = column_at(text, pos, tab);
+    let target = (line + delta).clamp(0, lines.len().saturating_sub(1) as isize) as usize;
+    let target_line = lines[target].strip_suffix('\r').unwrap_or(lines[target]);
+    let mut offset: usize = lines.iter().take(target).map(|line| line.len() + 1).sum();
+    let mut current = 0;
+    for ch in target_line.chars() {
+        let next = if ch == '\t' {
+            (current / tab + 1) * tab
+        } else {
+            current + 1
+        };
+        offset += ch.len_utf8();
+        if next >= column {
+            break;
+        }
+        current = next;
+    }
+    offset
+}
+
 fn set_line_indentation(text: &mut String, line: usize, indent: usize, tab: usize, use_tabs: bool) -> usize {
     let start = line_start_by_index(text, line);
     let end_line = line_end(text, start);
@@ -5819,15 +5842,17 @@ impl EditorState {
                 }
             }
             ScintillaAction::LinesJoin => {
-                // Upstream Editor::LinesJoin joins consecutive display lines;
-                // with no wrapping, delete the current line's EOL (like Delete
-                // at line end) when not at the final line.
+                // Upstream Editor::LinesJoin deletes the EOL of each line in
+                // the target range and inserts one separating space when the
+                // previous character is not already a space.
                 let pos = caret.min(text.len());
                 let line_end_pos = line_end(&text, pos);
                 if line_end_pos < text.len() {
                     let end = char_end(&text, line_end_pos);
+                    let previous = prev_char(&text, line_end_pos).map(|(_, ch)| ch);
+                    let replacement = if previous == Some(' ') { "" } else { " " };
                     let mut ranges = [(line_end_pos, end)];
-                    self.replace_selections(&mut ranges, "");
+                    self.replace_selections(&mut ranges, replacement);
                     *selection = move_after_delete(anchor, caret, line_end_pos, end - line_end_pos);
                 }
             }
@@ -5860,27 +5885,37 @@ impl EditorState {
                 // document fixtures only endpoints clamp to document bounds.
                 let page_lines = 37isize;
                 let delta = if down { page_lines } else { -page_lines };
-                let target = move_vertical_to(&text, caret, delta, tab);
+                let current_line = line_at(&text, caret) as isize;
+                let target_line = current_line + delta;
+                let total_lines = line_count(&text) as isize;
+                let target = if target_line >= total_lines {
+                    text.len()
+                } else if target_line < 0 {
+                    0
+                } else {
+                    move_vertical_to(&text, caret, delta, tab)
+                };
                 if extend {
                     *selection = (anchor, target);
                 } else {
                     collapse(selection, target);
                 }
             }
-            ScintillaAction::LineDownRectExtend
-            | ScintillaAction::LineUpRectExtend
-            | ScintillaAction::CharLeftRectExtend
+            ScintillaAction::LineDownRectExtend | ScintillaAction::LineUpRectExtend => {
+                // Rectangular vertical movement lands after a tab that crosses
+                // the target column rather than before it.
+                let delta = if action == ScintillaAction::LineDownRectExtend { 1 } else { -1 };
+                let target = move_vertical_to_after_tab(&text, caret, delta, tab);
+                *selection = (anchor, target);
+            }
+            ScintillaAction::CharLeftRectExtend
             | ScintillaAction::CharRightRectExtend
             | ScintillaAction::HomeRectExtend
             | ScintillaAction::VCHomeRectExtend
             | ScintillaAction::LineEndRectExtend
             | ScintillaAction::PageUpRectExtend
             | ScintillaAction::PageDownRectExtend => {
-                // Rectangular extension requires a viewport; with an empty
-                // selection it behaves as the corresponding stream extend.
                 let stream = match action {
-                    ScintillaAction::LineDownRectExtend => ScintillaAction::LineDownExtend,
-                    ScintillaAction::LineUpRectExtend => ScintillaAction::LineUpExtend,
                     ScintillaAction::CharLeftRectExtend => ScintillaAction::CharLeftExtend,
                     ScintillaAction::CharRightRectExtend => ScintillaAction::CharRightExtend,
                     ScintillaAction::HomeRectExtend => ScintillaAction::HomeExtend,
