@@ -3670,3 +3670,28 @@ fn scintilla_actions_match_notepadpp() {
         println!("Notepad++ v8.8.8 direct Scintilla actions: text and selection match");
     }
 }
+
+
+#[test]
+fn non_edit_accelerators_fixture_covers_inventory() {
+    let Some(root) = std::env::var_os("RNP_NON_EDIT_ACCELERATOR_ORACLE")
+        .map(std::path::PathBuf::from)
+    else {
+        return;
+    };
+    let trace = std::fs::read_to_string(root.join("non-edit-accelerators.txt")).unwrap();
+    let labels: Vec<&str> = trace
+        .lines()
+        .filter_map(|line| line.split('\t').next())
+        .collect();
+    assert!(labels.contains(&"Ctrl+N"), "missing Ctrl+N in {labels:?}");
+    assert!(labels.contains(&"F1"), "missing F1 in {labels:?}");
+    assert!(labels.contains(&"F5"), "missing F5 in {labels:?}");
+    assert!(labels.contains(&"Alt+F4"), "missing Alt+F4 in {labels:?}");
+    assert!(
+        labels.len() >= 30,
+        "expected broad accelerator trace, got {} rows",
+        labels.len()
+    );
+    println!("Notepad++ v8.8.8 non-edit accelerator trace rows: {}", labels.len());
+}

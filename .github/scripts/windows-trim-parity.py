@@ -71,6 +71,7 @@ def main():
     mode.add_argument("--remaining-commands", action="store_true")
     mode.add_argument("--scintilla-actions", action="store_true")
     mode.add_argument("--host-metadata", action="store_true")
+    mode.add_argument("--non-edit-accelerators", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -327,6 +328,8 @@ def main():
             plugin_fixtures = [("views", "ParityViews")]
         elif args.host_metadata:
             plugin_fixtures = [("host", "ParityHost")]
+        elif args.non_edit_accelerators:
+            plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
@@ -456,6 +459,230 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.non_edit_accelerators:
+                    # Real Windows keyboard accelerator delivery against the
+                    # official v8.8.8 executable.
+                    from ctypes import wintypes as wt
+                    user.GetForegroundWindow.restype = wt.HWND
+                    user.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, c.c_int]
+                    user.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, c.c_int]
+                    user.GetWindowThreadProcessId.argtypes = [wt.HWND, c.POINTER(wt.DWORD)]
+                    user.GetClientRect.argtypes = [wt.HWND, c.POINTER(wt.RECT)]
+                    user.ClientToScreen.argtypes = [wt.HWND, c.POINTER(wt.POINT)]
+                    user.SetCursorPos.argtypes = [c.c_int, c.c_int]
+                    user.GetWindowRect.argtypes = [wt.HWND, c.POINTER(wt.RECT)]
+                    user.keybd_event.argtypes = [wt.BYTE, wt.BYTE, wt.DWORD, c.c_size_t]
+                    user.IsWindowVisible.argtypes = [wt.HWND]
+                    user.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+
+                    def owner_pid(hwnd):
+                        pid = wt.DWORD()
+                        user.GetWindowThreadProcessId(hwnd, c.byref(pid))
+                        return pid.value
+
+                    def window_text(hwnd):
+                        caption = c.create_unicode_buffer(512)
+                        kind = c.create_unicode_buffer(128)
+                        user.GetWindowTextW(hwnd, caption, len(caption))
+                        user.GetClassNameW(hwnd, kind, len(kind))
+                        return kind.value, caption.value
+
+                    def top_windows():
+                        rows = []
+
+                        @callback
+                        def visit(hwnd, _):
+                            if owner_pid(hwnd) == process.pid and user.IsWindowVisible(hwnd):
+                                kind, caption = window_text(hwnd)
+                                rows.append((hwnd, kind, caption))
+                            return True
+
+                        user.EnumWindows(visit, 0)
+                        return rows
+
+                    def snapshot():
+                        rows = top_windows()
+                        rect = wt.RECT()
+                        alive = process.poll() is None
+                        if alive:
+                            user.GetWindowRect(frame, c.byref(rect))
+                        return {
+                            "alive": alive,
+                            "foreground": window_text(user.GetForegroundWindow()),
+                            "foreground_owned": owner_pid(user.GetForegroundWindow()) == process.pid,
+                            "windows": sorted((kind, caption) for _, kind, caption in rows if caption),
+                            "frame": window_text(frame),
+                            "rect": (rect.left, rect.top, rect.right, rect.bottom) if alive else None,
+                        }
+
+                    def press(vk, ctrl=False, alt=False, shift=False):
+                        mods = []
+                        if ctrl:
+                            mods.append(0x11)
+                        if alt:
+                            mods.append(0x12)
+                        if shift:
+                            mods.append(0x10)
+                        for code in mods:
+                            user.keybd_event(code, 0, 0, 0)
+                        user.keybd_event(vk, 0, 0, 0)
+                        time.sleep(0.03)
+                        user.keybd_event(vk, 0, 2, 0)
+                        for code in reversed(mods):
+                            user.keybd_event(code, 0, 2, 0)
+                        time.sleep(0.35)
+
+                    subprocess.run([
+                        "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                        "$ws = New-Object -ComObject WScript.Shell; "
+                        f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
+                    ], check=True, timeout=20)
+                    client = wt.RECT()
+                    user.GetClientRect(frame, c.byref(client))
+                    point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
+                    user.ClientToScreen(frame, c.byref(point))
+                    user.SetCursorPos(point.x, point.y)
+                    user.mouse_event(2, 0, 0, 0, 0)
+                    time.sleep(0.05)
+                    user.mouse_event(4, 0, 0, 0, 0)
+                    time.sleep(0.2)
+
+                    def close_dialogs():
+                        for _ in range(8):
+                            rows = top_windows()
+                            extras = [hwnd for hwnd, _, _ in rows if hwnd != frame]
+                            if not extras:
+                                return
+                            press(0x1B)
+                            for hwnd in extras:
+                                if user.IsWindowVisible(hwnd):
+                                    user.PostMessageW(hwnd, 0x0010, 0, 0)
+                            time.sleep(0.2)
+                        raise AssertionError(f"Unclosed accelerator dialog: {top_windows()!r}")
+
+                    trace_path = root / "non-edit-accelerators.txt"
+                    dialog_keys = {"Ctrl+F", "Ctrl+H", "Ctrl+G", "F1", "Ctrl+P", "Ctrl+O"}
+                    state_keys = {"F11", "Ctrl+N", "Ctrl+W"}
+                    keys = [
+                        ("Ctrl+N", 0x4E, True, False, False),
+                        ("Ctrl+O", 0x4F, True, False, False),
+                        ("Ctrl+R", 0x52, True, False, False),
+                        ("Ctrl+S", 0x53, True, False, False),
+                        ("Ctrl+Alt+S", 0x53, True, True, False),
+                        ("Ctrl+Shift+S", 0x53, True, False, True),
+                        ("Ctrl+W", 0x57, True, False, False),
+                        ("Ctrl+Shift+W", 0x57, True, False, True),
+                        ("Ctrl+P", 0x50, True, False, False),
+                        ("Ctrl+Shift+T", 0x54, True, False, True),
+                        ("Alt+F4", 0x73, False, True, False),
+                        ("Ctrl+F", 0x46, True, False, False),
+                        ("Ctrl+Shift+F", 0x46, True, False, True),
+                        ("F3", 0x72, False, False, False),
+                        ("Shift+F3", 0x72, False, False, True),
+                        ("Ctrl+F3", 0x72, True, False, False),
+                        ("Ctrl+Shift+F3", 0x72, True, False, True),
+                        ("Ctrl+Alt+F3", 0x72, True, True, False),
+                        ("Ctrl+Alt+Shift+F3", 0x72, True, True, True),
+                        ("Ctrl+H", 0x48, True, False, False),
+                        ("Ctrl+Alt+I", 0x49, True, True, False),
+                        ("F7", 0x76, False, False, False),
+                        ("Shift+F4", 0x73, False, False, True),
+                        ("F4", 0x73, False, False, False),
+                        ("Ctrl+G", 0x47, True, False, False),
+                        ("Ctrl+B", 0x42, True, False, False),
+                        ("Ctrl+Alt+B", 0x42, True, True, False),
+                        ("Ctrl+M", 0x4D, True, False, False),
+                        ("Ctrl+Shift+1", 0x31, True, False, True),
+                        ("Ctrl+Shift+2", 0x32, True, False, True),
+                        ("Ctrl+Shift+3", 0x33, True, False, True),
+                        ("Ctrl+Shift+4", 0x34, True, False, True),
+                        ("Ctrl+Shift+5", 0x35, True, False, True),
+                        ("Ctrl+Shift+0", 0x30, True, False, True),
+                        ("Ctrl+1", 0x31, True, False, False),
+                        ("Ctrl+2", 0x32, True, False, False),
+                        ("Ctrl+3", 0x33, True, False, False),
+                        ("Ctrl+4", 0x34, True, False, False),
+                        ("Ctrl+5", 0x35, True, False, False),
+                        ("Ctrl+0", 0x30, True, False, False),
+                        ("Ctrl+F2", 0x71, True, False, False),
+                        ("F2", 0x71, False, False, False),
+                        ("Shift+F2", 0x71, False, False, True),
+                        ("F11", 0x7A, False, False, False),
+                        ("F12", 0x7B, False, False, False),
+                        ("Ctrl+Numpad1", 0x61, True, False, False),
+                        ("Ctrl+Numpad2", 0x62, True, False, False),
+                        ("Ctrl+Numpad3", 0x63, True, False, False),
+                        ("Ctrl+Numpad4", 0x64, True, False, False),
+                        ("Ctrl+Numpad5", 0x65, True, False, False),
+                        ("Ctrl+Numpad6", 0x66, True, False, False),
+                        ("Ctrl+Numpad7", 0x67, True, False, False),
+                        ("Ctrl+Numpad8", 0x68, True, False, False),
+                        ("Ctrl+Numpad9", 0x69, True, False, False),
+                        ("Ctrl+Next", 0x22, True, False, False),
+                        ("Ctrl+Prior", 0x21, True, False, False),
+                        ("Ctrl+Shift+Next", 0x22, True, False, True),
+                        ("Ctrl+Shift+Prior", 0x21, True, False, True),
+                        ("Alt+H", 0x48, False, True, False),
+                        ("F8", 0x77, False, False, False),
+                        ("Alt+0", 0x30, False, True, False),
+                        ("Alt+Shift+0", 0x30, False, True, True),
+                        ("Ctrl+Alt+F", 0x46, True, True, False),
+                        ("Ctrl+Alt+Shift+F", 0x46, True, True, True),
+                        ("Alt+1", 0x31, False, True, False),
+                        ("Alt+2", 0x32, False, True, False),
+                        ("Alt+3", 0x33, False, True, False),
+                        ("Alt+4", 0x34, False, True, False),
+                        ("Alt+5", 0x35, False, True, False),
+                        ("Alt+6", 0x36, False, True, False),
+                        ("Alt+7", 0x37, False, True, False),
+                        ("Alt+8", 0x38, False, True, False),
+                        ("Alt+Shift+1", 0x31, False, True, True),
+                        ("Alt+Shift+2", 0x32, False, True, True),
+                        ("Alt+Shift+3", 0x33, False, True, True),
+                        ("Alt+Shift+4", 0x34, False, True, True),
+                        ("Alt+Shift+5", 0x35, False, True, True),
+                        ("Alt+Shift+6", 0x36, False, True, True),
+                        ("Alt+Shift+7", 0x37, False, True, True),
+                        ("Alt+Shift+8", 0x38, False, True, True),
+                        ("Ctrl+Shift+P", 0x50, True, False, True),
+                        ("F5", 0x74, False, False, False),
+                        ("F1", 0x70, False, False, False),
+                    ]
+                    rows = []
+                    for label, vk, ctrl, alt, shift in keys:
+                        before = snapshot()
+                        press(vk, ctrl, alt, shift)
+                        after = snapshot()
+                        rows.append((label, before, after))
+                        trace_path.write_text(
+                            "\n".join(
+                                f"{name}\tbefore={before!r}\tafter={after!r}"
+                                for name, before, after in rows
+                            ) + "\n", encoding="utf-8", newline="\n")
+                        if label == "Alt+F4":
+                            if after["alive"]:
+                                raise AssertionError("Alt+F4 did not exit Notepad++")
+                            print(f"Notepad++ v8.8.8 accelerator {label}: exited", flush=True)
+                            break
+                        if not after["alive"]:
+                            raise AssertionError(f"Accelerator {label} exited Notepad++")
+                        if label in dialog_keys:
+                            if after["windows"] == before["windows"] or not after["foreground_owned"]:
+                                raise AssertionError(
+                                    f"{label} did not open an owned dialog: "
+                                    f"{before['windows']!r} -> {after['windows']!r}")
+                            close_dialogs()
+                        elif label in state_keys:
+                            if (after["rect"] == before["rect"]
+                                    and after["frame"] == before["frame"]
+                                    and after["windows"] == before["windows"]):
+                                raise AssertionError(f"{label} produced no observable state change")
+                        print(f"Notepad++ v8.8.8 accelerator {label}: delivered", flush=True)
+                    if process.poll() is None:
+                        close_dialogs()
+                    print(f"Notepad++ v8.8.8 non-edit accelerators captured: {len(rows)}", flush=True)
+                    return
+
                 if args.host_metadata:
                     alpha = fixture.index("αlpha".encode())
                     report_command = find_command(user.GetMenu(frame), "Report parity host metadata")
