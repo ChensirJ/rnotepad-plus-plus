@@ -90,7 +90,7 @@ This supplements the [menu edit-command inventory](notepadpp-edit-command-invent
 | 2436 | `SCI_STUTTEREDPAGEUPEXTEND` | `Unbound` | — | Unverified |
 | 2437 | `SCI_STUTTEREDPAGEDOWN` | `Unbound` | — | Unverified |
 | 2438 | `SCI_STUTTEREDPAGEDOWNEXTEND` | `Unbound` | — | Unverified |
-| 2326 | `SCI_DELETEBACK` | `BACK`, `Shift+BACK` | — | [Direct comparison wired; pending](notepadpp-parity.md#versioned-edit-command-comparison) |
+| 2326 | `SCI_DELETEBACK` | `BACK`, `Shift+BACK` | — | [Direct comparison passed](notepadpp-parity.md#versioned-edit-command-comparison) in [Windows job 162181822947](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52428491154/job/162181822947) |
 | 2344 | `SCI_DELETEBACKNOTLINE` | `Unbound` | — | Unverified |
 | 2335 | `SCI_DELWORDLEFT` | `Ctrl+BACK` | — | Unverified |
 | 2336 | `SCI_DELWORDRIGHT` | `Ctrl+DELETE` | — | Unverified |
