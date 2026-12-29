@@ -902,6 +902,7 @@ impl Drop for EditorWindow {
 }
 
 /// One command exported by a Notepad++ Unicode plugin DLL.
+#[derive(Clone)]
 pub struct PluginCommandInfo {
     pub path: PathBuf,
     pub plugin: String,
