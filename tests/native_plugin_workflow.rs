@@ -47,6 +47,75 @@ fn notepadpp_dual_view_parity() {
 
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
+#[ignore = "requires the Windows CI-built host metadata DLL and Notepad++ output"]
+fn notepadpp_host_metadata_parity() {
+    use rnotepad_plus_plus::{
+        editor::EditorState,
+        language::Language,
+        notepadpp_plugin::run_command_with_document,
+    };
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_HOST_METADATA_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_HOST_METADATA_DLL").unwrap());
+    let document = std::fs::read_to_string(oracle.join("host-metadata-path.txt")).unwrap();
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let alpha = fixture.find('α').unwrap();
+    let selection = alpha..alpha + "αlpha".len();
+
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    unsafe {
+        run_command_with_document(
+            &dll,
+            "Report parity host metadata",
+            &mut editor,
+            selection.clone(),
+            Some(&document),
+        )
+    }
+    .unwrap();
+    let official = std::fs::read(oracle.join("host-metadata-edited.bin")).unwrap();
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    unsafe {
+        run_command_with_document(
+            &dll,
+            "Set parity language rust",
+            &mut editor,
+            selection.clone(),
+            Some(&document),
+        )
+    }
+    .unwrap();
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        std::fs::read(oracle.join("host-language-edited.bin")).unwrap().as_slice()
+    );
+
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    editor.set_language(Language::Rust);
+    unsafe {
+        run_command_with_document(
+            &dll,
+            "Report parity host metadata",
+            &mut editor,
+            selection,
+            Some(&document),
+        )
+    }
+    .unwrap();
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        std::fs::read(oracle.join("host-language-report-edited.bin")).unwrap().as_slice()
+    );
+    println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts");
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
 #[ignore = "requires the Windows CI-built notification probe DLL"]
 fn notepadpp_lifecycle_probe() {
     use rnotepad_plus_plus::notepadpp_plugin::NotificationSession;

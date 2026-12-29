@@ -70,6 +70,7 @@ def main():
     mode.add_argument("--mime-plugin", action="store_true")
     mode.add_argument("--remaining-commands", action="store_true")
     mode.add_argument("--scintilla-actions", action="store_true")
+    mode.add_argument("--host-metadata", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -324,6 +325,8 @@ def main():
             plugin_fixtures = [("notifications", "ParityNotifications")]
         elif args.dual_view:
             plugin_fixtures = [("views", "ParityViews")]
+        elif args.host_metadata:
+            plugin_fixtures = [("host", "ParityHost")]
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
             plugin_dir = executable.parent / "plugins" / stem
             plugin_dir.mkdir(parents=True)
@@ -453,6 +456,39 @@ def main():
 
                 if contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
+                if args.host_metadata:
+                    alpha = fixture.index("αlpha".encode())
+                    report_command = find_command(user.GetMenu(frame), "Report parity host metadata")
+                    set_lang_command = find_command(user.GetMenu(frame), "Set parity language rust")
+                    if report_command is None or set_lang_command is None:
+                        raise RuntimeError("Notepad++ did not register the host metadata probe commands")
+                    send(view, 2160, alpha, alpha + 6)
+                    send(frame, 0x0111, report_command)
+                    (root / "host-metadata-edited.bin").write_bytes(contents())
+                    (root / "host-metadata-selection.txt").write_bytes(
+                        f"{send(view, 2143)} {send(view, 2145)}\n".encode("ascii"))
+                    (root / "host-metadata-path.txt").write_bytes(str(document).encode("utf-8"))
+                    send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError("Notepad++ host metadata undo did not restore fixture")
+                    send(view, 2160, alpha, alpha + 6)
+                    send(frame, 0x0111, set_lang_command)
+                    (root / "host-language-edited.bin").write_bytes(contents())
+                    send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError("Notepad++ host language undo did not restore fixture")
+                    send(view, 2160, alpha, alpha + 6)
+                    send(frame, 0x0111, report_command)
+                    (root / "host-language-report-edited.bin").write_bytes(contents())
+                    print("Notepad++ v8.8.8 host metadata and language fixtures captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_host_metadata_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_HOST_METADATA_ORACLE": str(root),
+                            "RNP_HOST_METADATA_DLL": str(plugins["host"]),
+                            "RNP_HOST_METADATA_DOCUMENT": str(document)},
+                        check=True, timeout=120)
+                    return
                 if args.dual_view:
                     command = find_command(user.GetMenu(frame), "Report parity views")
                     if command is None:

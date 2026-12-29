@@ -31,7 +31,21 @@ const SCI_REPLACETARGET: u32 = 2194;
 const SCI_GETSELECTIONS: u32 = 2570;
 const SCI_GETEOLMODE: u32 = 2030;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
-const NPPM_GETPLUGINSCONFIGDIR: u32 = 2034;
+const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
+const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
+const NPPM_GETNBOPENFILES: u32 = 2031;
+const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
+const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
+const NPPM_GETCURRENTVIEW: u32 = 2112;
+const NPPM_GETFULLCURRENTPATH: u32 = 4025;
+const NPPM_GETCURRENTDIRECTORY: u32 = 4026;
+const NPPM_GETFILENAME: u32 = 4027;
+const NPPM_GETNAMEPART: u32 = 4028;
+const NPPM_GETEXTPART: u32 = 4029;
+const NPPM_GETCURRENTWORD: u32 = 4030;
+const NPPM_GETCURRENTLINE: u32 = 4033;
+const NPPM_GETCURRENTCOLUMN: u32 = 4034;
+const NPPM_GETCURRENTLINESTR: u32 = 4036;
 
 #[repr(C)]
 struct TextRange {
@@ -55,6 +69,7 @@ struct PluginDocument {
     bytes: Vec<u8>,
     selection: Range<usize>,
     target: Range<usize>,
+    lang: i32,
 }
 
 #[repr(C)]
@@ -247,6 +262,7 @@ struct ViewContext {
 
 thread_local! {
     static VIEWS: RefCell<Option<ViewContext>> = const { RefCell::new(None) };
+    static CURRENT_PATH: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 struct ViewContextGuard;
@@ -254,6 +270,9 @@ struct ViewContextGuard;
 impl Drop for ViewContextGuard {
     fn drop(&mut self) {
         VIEWS.with(|slot| {
+            slot.borrow_mut().take();
+        });
+        CURRENT_PATH.with(|slot| {
             slot.borrow_mut().take();
         });
     }
@@ -440,12 +459,204 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
 
 struct EditorWindow(Window);
 
+unsafe fn write_wide_buffer(lp: isize, wp: usize, text: &str) -> isize {
+    if lp == 0 {
+        return 0;
+    }
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    if wp != 0 && wide.len() > wp {
+        return 0;
+    }
+    ptr::copy_nonoverlapping(wide.as_ptr(), lp as *mut u16, wide.len());
+    1
+}
+
+fn lang_type_for(language: crate::language::Language) -> i32 {
+    use crate::language::Language as L;
+    match language {
+        L::Plain => 0,
+        L::Cpp => 3,
+        L::CSharp => 4,
+        L::Java => 6,
+        L::Html => 8,
+        L::Ini => 13,
+        L::Sql => 17,
+        L::Css => 20,
+        L::Python => 22,
+        L::Ruby => 36,
+        L::Yaml => 49,
+        L::Json => 57,
+        L::JavaScript => 58,
+        L::Swift => 64,
+        L::Rust => 81,
+        L::TypeScript => 85,
+        L::Go => 90,
+        L::Toml => 92,
+        _ => 0,
+    }
+}
+
+fn path_file_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
+fn path_directory(path: &str) -> &str {
+    match path.rfind(['\\', '/']) {
+        Some(index) if index == 0 => &path[..1],
+        Some(index) => &path[..index],
+        None => "",
+    }
+}
+
+fn path_name_part(file: &str) -> &str {
+    match file.rfind('.') {
+        Some(index) => &file[..index],
+        None => file,
+    }
+}
+
+fn path_extension(file: &str) -> &str {
+    match file.rfind('.') {
+        Some(index) => &file[index..],
+        None => "",
+    }
+}
+
+fn caret_line_and_column(bytes: &[u8], caret: usize, tab: usize) -> (isize, isize) {
+    let caret = caret.min(bytes.len());
+    let line = bytes[..caret].iter().filter(|byte| **byte == b'\n').count() as isize;
+    let line_start = bytes[..caret]
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |index| index + 1);
+    let mut column = 0isize;
+    let mut index = line_start;
+    while index < caret {
+        match bytes[index] {
+            b'\t' => column = (column / tab as isize + 1) * tab as isize,
+            b'\r' | b'\n' => break,
+            byte if byte < 0x80 || byte >= 0xc0 => column += 1,
+            _ => {}
+        }
+        index += 1;
+    }
+    (line, column)
+}
+
+fn line_bytes_around(bytes: &[u8], caret: usize) -> Vec<u8> {
+    let caret = caret.min(bytes.len());
+    let start = bytes[..caret]
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |index| index + 1);
+    let mut end = start;
+    while end < bytes.len() {
+        let byte = bytes[end];
+        end += 1;
+        if byte == b'\n' {
+            break;
+        }
+    }
+    bytes[start..end].to_vec()
+}
+
 unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
     trace_plugin_message("host", msg);
     if msg == NPPM_GETCURRENTSCINTILLA && lp != 0 {
         let active = VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active));
         (lp as *mut i32).write(active as i32);
         return 1;
+    }
+    if msg == NPPM_GETCURRENTVIEW {
+        return VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active as isize));
+    }
+    if msg == NPPM_GETNBOPENFILES {
+        return VIEWS.with(|slot| {
+            slot.borrow().as_ref().map_or(0, |views| match lp {
+                0 => views.documents.iter().filter(|doc| doc.is_some()).count() as isize,
+                1 => isize::from(views.documents[0].is_some()),
+                2 => isize::from(views.documents[1].is_some()),
+                _ => 0,
+            })
+        });
+    }
+    if msg == NPPM_GETCURRENTDOCINDEX {
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return -1 };
+            let view = if lp == 1 { 1 } else { 0 };
+            if views.documents[view].is_some() { 0 } else { -1 }
+        });
+    }
+    if msg == NPPM_GETCURRENTLANGTYPE && lp != 0 {
+        let value = VIEWS.with(|slot| {
+            slot.borrow().as_ref().map_or(0, |views| {
+                views.documents[views.active].as_ref().map_or(0, |doc| doc.lang)
+            })
+        });
+        (lp as *mut i32).write(value);
+        return 1;
+    }
+    if msg == NPPM_SETCURRENTLANGTYPE {
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            if let Some(doc) = views.documents[views.active].as_mut() {
+                doc.lang = lp as i32;
+                return 1;
+            }
+            0
+        });
+    }
+    if matches!(
+        msg,
+        NPPM_GETFULLCURRENTPATH
+            | NPPM_GETCURRENTDIRECTORY
+            | NPPM_GETFILENAME
+            | NPPM_GETNAMEPART
+            | NPPM_GETEXTPART
+    ) {
+        let Some(path) = CURRENT_PATH.with(|slot| slot.borrow().clone()) else {
+            return write_wide_buffer(lp, wp, "");
+        };
+        let file = path_file_name(&path);
+        let text = match msg {
+            NPPM_GETCURRENTDIRECTORY => path_directory(&path),
+            NPPM_GETFILENAME => file,
+            NPPM_GETNAMEPART => path_name_part(file),
+            NPPM_GETEXTPART => path_extension(file),
+            _ => path.as_str(),
+        };
+        return write_wide_buffer(lp, wp, text);
+    }
+    if msg == NPPM_GETCURRENTLINE || msg == NPPM_GETCURRENTCOLUMN {
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return 0 };
+            let Some(doc) = views.documents[views.active].as_ref() else {
+                return 0;
+            };
+            let (line, column) = caret_line_and_column(&doc.bytes, doc.selection.end, 4);
+            if msg == NPPM_GETCURRENTLINE { line } else { column }
+        });
+    }
+    if msg == NPPM_GETCURRENTWORD || msg == NPPM_GETCURRENTLINESTR {
+        let text = VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return String::new() };
+            let Some(doc) = views.documents[views.active].as_ref() else {
+                return String::new();
+            };
+            if msg == NPPM_GETCURRENTWORD {
+                let start = doc.selection.start.min(doc.selection.end).min(doc.bytes.len());
+                let end = doc.selection.start.max(doc.selection.end).min(doc.bytes.len());
+                String::from_utf8_lossy(&doc.bytes[start..end]).into_owned()
+            } else {
+                String::from_utf8_lossy(&line_bytes_around(&doc.bytes, doc.selection.end))
+                    .into_owned()
+            }
+        });
+        return write_wide_buffer(lp, wp, &text);
     }
     if msg == NPPM_GETPLUGINSCONFIGDIR && lp != 0 {
         // Plugins expect a UTF-16 buffer at lp (the same wParam/lParam shape
@@ -512,7 +723,49 @@ pub unsafe fn run_command(
     if text.get(selection.clone()).is_none() {
         return Err("Invalid UTF-8 selection range".into());
     }
-    let [edited, _] = run_view_command(path.as_ref(), name, [Some(text), None], 0, selection)?;
+    let lang = lang_type_for(editor.active_language());
+    let [edited, _] = run_view_command(
+        path.as_ref(),
+        name,
+        [Some(text), None],
+        0,
+        selection,
+        None,
+        lang,
+    )?;
+    let edited = edited.ok_or("Plugin document missing")?;
+    if edited != *text {
+        editor.replace_selections(&mut [(0, text.len())], &edited);
+    }
+    Ok(())
+}
+
+/// Invoke a command with a document path and language visible through host
+/// messages such as `NPPM_GETFULLCURRENTPATH` and `NPPM_GETCURRENTLANGTYPE`.
+///
+/// # Safety
+/// The DLL must obey the same requirements as [`run_append_command`].
+pub unsafe fn run_command_with_document(
+    path: impl AsRef<Path>,
+    name: &str,
+    editor: &mut EditorState,
+    selection: Range<usize>,
+    document_path: Option<&str>,
+) -> Result<(), String> {
+    let text = &editor.active_document().text;
+    if text.get(selection.clone()).is_none() {
+        return Err("Invalid UTF-8 selection range".into());
+    }
+    let lang = lang_type_for(editor.active_language());
+    let [edited, _] = run_view_command(
+        path.as_ref(),
+        name,
+        [Some(text), None],
+        0,
+        selection,
+        document_path.map(str::to_owned),
+        lang,
+    )?;
     let edited = edited.ok_or("Plugin document missing")?;
     if edited != *text {
         editor.replace_selections(&mut [(0, text.len())], &edited);
@@ -540,6 +793,8 @@ pub unsafe fn run_dual_view_command(
         [Some(&documents[0]), Some(&documents[1])],
         active,
         0..0,
+        None,
+        0,
     )?;
     *documents = [
         primary.ok_or("Primary plugin document missing")?,
@@ -554,6 +809,8 @@ unsafe fn run_view_command(
     texts: [Option<&str>; 2],
     active: usize,
     selection: Range<usize>,
+    document_path: Option<String>,
+    lang: i32,
 ) -> Result<[Option<String>; 2], String> {
     if VIEWS.with(|slot| slot.borrow().is_some()) {
         return Err("A Notepad++ command is already running on this thread".into());
@@ -588,11 +845,14 @@ unsafe fn run_view_command(
         .as_ref()
         .map_or(ptr::null_mut(), |window| window.0);
     let host = create_message_window(host_window)?;
+    let document_path = document_path.map(|path| path.replace('/', "\\"));
+    CURRENT_PATH.with(|slot| *slot.borrow_mut() = document_path.clone());
     let mut documents = texts.map(|text| {
         text.map(|text| PluginDocument {
             bytes: text.as_bytes().to_vec(),
             selection: 0..0,
             target: 0..0,
+            lang,
         })
     });
     documents[active]
