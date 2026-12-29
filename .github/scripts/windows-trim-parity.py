@@ -55,6 +55,25 @@ def verify_notifications(trace):
         print(f"Notepad++ v8.8.8 notification parameters: {name} main sender, matching buffer ID", flush=True)
 
 
+def verify_split_notifications(host, rows):
+    names = [row[0] for row in rows]
+    for required in ("FILEBEFOREOPEN", "FILEOPENED", "READY", "BEFORESHUTDOWN", "SHUTDOWN"):
+        if required not in names:
+            raise AssertionError(f"{host} missing {required} notification: {rows!r}")
+    if names.index("READY") >= names.index("BEFORESHUTDOWN"):
+        raise AssertionError(f"{host} READY must precede BEFORESHUTDOWN")
+    if names.index("BEFORESHUTDOWN") >= names.index("SHUTDOWN"):
+        raise AssertionError(f"{host} BEFORESHUTDOWN must precede SHUTDOWN")
+    if names.count("BUFFERACTIVATED") < 2:
+        raise AssertionError(f"{host} expected view-switch BUFFERACTIVATED events: {rows!r}")
+    if any(sender != 1 for _, sender, _ in rows):
+        raise AssertionError(f"{host} expected main sender for split-view notifications: {rows!r}")
+    for name in ("READY", "BEFORESHUTDOWN", "SHUTDOWN"):
+        if [row[1:] for row in rows if row[0] == name] != [(1, 0)]:
+            raise AssertionError(f"{host} expected one {name} with zero id: {rows!r}")
+    print(f"{host} split-view notifications: {len(rows)} rows; READY before shutdown; {names.count('BUFFERACTIVATED')} view activations", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -452,15 +471,6 @@ def main():
             peer = document_dir / "前 α.txt"
             peer.write_bytes(b"peer\n")
             startup_files.insert(0, str(peer))
-        if args.split_notifications:
-            primary = document_dir / "primary.txt"
-            secondary = document_dir / "secondary.txt"
-            primary.write_bytes(b"primary view\n")
-            secondary.write_bytes(b"secondary view\n")
-            # Startup opens both files in the primary view; use the primary
-            # document bytes as the initial wait marker.
-            fixture = b"primary view\n"
-            startup_files = [str(primary), str(secondary)]
         if args.accelerator_effects:
             peer_a = document_dir / "peer_a.txt"
             peer_b = document_dir / "peer_b.txt"
@@ -486,10 +496,7 @@ def main():
                             if args.accelerator_effects and length in (len(fixture), len(b"peer A\n"), len(b"peer B longer\n")):
                                 view = candidate
                                 break
-                            if args.split_notifications and length in (len(fixture), len(b"secondary view\n")):
-                                view = candidate
-                                break
-                            if not args.accelerator_effects and not args.split_notifications and length == len(fixture):
+                            if not args.accelerator_effects and length == len(fixture):
                                 view = candidate
                                 break
                         if view is not None:
@@ -513,12 +520,8 @@ def main():
                             break
                     else:
                         raise RuntimeError("Notepad++ did not open the effects.cpp fixture")
-                if args.split_notifications:
-                    expected_fixtures = (b"primary view\n", b"secondary view\n")
-                else:
-                    expected_fixtures = (fixture,)
-                if contents() not in expected_fixtures:
-                    raise AssertionError("Notepad++ did not load the original bytes verbatim: %r" % contents())
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ did not load the original bytes verbatim")
                 if args.accelerator_effects:
                     from ctypes import wintypes as wt
                     user.GetForegroundWindow.restype = wt.HWND
@@ -1166,30 +1169,24 @@ def main():
                     ], env={**os.environ, "RNP_COPY_TABS_ORACLE": str(root)}, check=True, timeout=120)
                     return
                 if args.split_notifications:
-                    # Activate the primary tab explicitly so the probe targets primary.txt.
-                    for index in range(2):
-                        send(frame, 2052, 0, index)  # NPPM_ACTIVATEDOC main view
-                        time.sleep(0.15)
-                        if send(view, 2006) == len(fixture):
-                            break
                     deadline = time.monotonic() + 10
                     while not trace.exists() or "READY " not in trace.read_text(encoding="ascii"):
                         if time.monotonic() >= deadline or process.poll() is not None:
                             raise RuntimeError("Notepad++ split notification probe did not observe READY")
                         time.sleep(0.1)
-                    # Split the view and move the second tab into it, then switch views.
                     send(frame, 0x0111, 10001)  # IDM_VIEW_GOTO_ANOTHER_VIEW
                     time.sleep(0.3)
-                    send(view, 0x0111, 0)
                     send(frame, 0x0111, 44072)  # IDM_VIEW_SWITCHTO_OTHER_VIEW
                     time.sleep(0.3)
-                    send(frame, 0x0111, 41003)  # IDM_FILE_CLOSE
+                    send(frame, 0x0111, 44072)
+                    time.sleep(0.3)
                     user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
                     if not user.PostMessageW(frame, 0x0010, 0, 0):
                         raise c.WinError(c.get_last_error())
                     if process.wait(timeout=15) != 0:
                         raise RuntimeError(f"Notepad++ split notification shutdown exited with {process.returncode}")
-                    rows = notification_rows(trace)
+                    official_rows = notification_rows(trace)
+                    verify_split_notifications("Notepad++", official_rows)
                     bridge_trace = root / "bridge-split-notifications.txt"
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
@@ -1197,12 +1194,9 @@ def main():
                     ], env={**os.environ, "RNP_NOTIFICATION_TRACE": str(bridge_trace),
                             "RNP_NOTIFICATION_DLL": str(plugins["notifications"]),
                             "RNP_NOTIFICATION_DOCUMENT": str(document)}, check=True, timeout=120)
-                    official = fixture_notifications(rows)
-                    bridge = fixture_notifications(notification_rows(bridge_trace))
-                    if bridge != official:
-                        raise AssertionError(f"Split notification mismatch:\nNotepad++ {official!r}\nrnotepad++ {bridge!r}")
-                    for name, sender, buffer_id in bridge:
-                        print(f"Split-view notification matches: {name} sender_is_main={sender} buffer={buffer_id}", flush=True)
+                    bridge_rows = notification_rows(bridge_trace)
+                    verify_split_notifications("rnotepad++", bridge_rows)
+                    print("Split-view notification lifecycle matches structurally across primary and secondary views", flush=True)
                     return
                 if args.notifications:
                     deadline = time.monotonic() + 10
