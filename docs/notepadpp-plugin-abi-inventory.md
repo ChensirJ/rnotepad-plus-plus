@@ -96,9 +96,13 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 - Split-view notification lifecycle comparison passed in the same job: official and bridge traces
   both keep READY before shutdown, exact zero-ID lifecycle events, main sender and repeated
   `BUFFERACTIVATED` view-switch notifications (`Notepad++ split-view notifications: 12 rows; rnotepad++ split-view notifications: 15 rows; lifecycle and view activations match structurally`).
-- Plugin-rendered dialogs and plugins requiring unsupported Scintilla or Notepad++ messages are not
-  covered. Split-view notification comparison is structural because official startup/tab buffering
-  emits extra buffer-activation events relative to the synthetic bridge session.
+- Plugin-rendered native dialog controls matched official v8.8.8 in [Windows job 162664108761](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52571384485/job/162664108761):
+  the fixture created a plugin-owned window with an Edit control and button; the official run typed
+  `hello-dialog` through `WM_SETTEXT` and clicked the button, and both hosts appended
+  `<dialog result=hello-dialog>` (`Notepad++ v8.8.8 plugin dialog: native edit control text and append result match`).
+- Plugins requiring unsupported Scintilla or Notepad++ messages are not covered. Split-view
+  notification comparison is structural because official startup/tab buffering emits extra
+  buffer-activation events relative to the synthetic bridge session.
   Inter-plugin `NPPM_MSGTOPLUGIN` delivery is covered in [Windows job 162591776851](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52550636189/job/162591776851):
   `Notepad++ v8.8.8 inter-plugin relay: messageProc delivery, internalMsg, source module and payload match`.
 - The Windows GUI native-plugin scan, command invocation and Save-to-disk path now passes in
