@@ -543,7 +543,6 @@ def main():
                         time.sleep(0.05)
 
                     lines = []
-                    lines.append(("effects_index", str(effects_index)))
                     goto_line(2)
                     press(0x71, ctrl=True)  # Ctrl+F2 toggle bookmark
                     lines.append(("bookmark_add", str(marker(2))))
@@ -610,6 +609,7 @@ def main():
                         raise RuntimeError("Did not locate effects.cpp startup tab")
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
+                    lines.append(("effects_index", str(effects_index)))
                     lines.append(("start_len", str(send(view, 2006))))
                     lines.append(("tab_select_eff_len", str(send(view, 2006))))
                     numpad = [0x63, 0x60, 0x62][effects_index]  # by 1-based tab index
