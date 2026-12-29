@@ -645,7 +645,7 @@ def main():
     elif mode in ("replace-save", "miss-replace", "miss-save"):
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
-    with tempfile.TemporaryDirectory(prefix="rnp-gui-") as directory:
+    with tempfile.TemporaryDirectory(prefix="rnp-gui-", ignore_cleanup_errors=True) as directory:
         root = Path(directory).resolve(strict=True)
         document = root / "document.txt"
         document.write_bytes(original)
@@ -727,10 +727,16 @@ def main():
                 if process.poll() is None and sys.platform == "win32":
                     subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    # Give Windows time to close the child's inherited log handle before
+                    # TemporaryDirectory cleanup removes gui.log.
+                    try:
+                        process.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        pass
                 if process.poll() is None:
                     process.kill()
                 try:
-                    process.wait(timeout=5)
+                    process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
