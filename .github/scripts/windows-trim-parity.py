@@ -475,7 +475,7 @@ def main():
                     # Multiple startup tabs: activate the effects.cpp tab before
                     # verifying its bytes or sending command chords.
                     for index in range(3):
-                        send(frame, 1052, 0, index)  # NPPM_ACTIVATEDOC main view
+                        send(frame, 2052, 0, index)  # NPPM_ACTIVATEDOC main view
                         time.sleep(0.15)
                         if send(view, 2006) == len(fixture):
                             break
@@ -598,7 +598,7 @@ def main():
                     # distinct lengths) and activate it via NPPM_ACTIVATEDOC.
                     effects_index = None
                     for index in range(3):
-                        send(frame, 1052, 0, index)  # NPPM_ACTIVATEDOC main view
+                        send(frame, 2052, 0, index)  # NPPM_ACTIVATEDOC main view
                         time.sleep(0.1)
                         if send(view, 2006) == len(fixture):
                             effects_index = index
