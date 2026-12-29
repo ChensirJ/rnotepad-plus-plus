@@ -2875,8 +2875,12 @@ mod shortcut_tests {
     use super::{shortcut_effect, AcceleratorEffect as E, AcceleratorKey as K};
 
     fn inventory_key(text: &str) -> (K, bool, bool, bool) {
-        let parts: Vec<&str> = text.split('+').collect();
+        let mut parts: Vec<&str> = text.split('+').collect();
         let name = *parts.last().unwrap();
+        if name == "ADD" {
+            parts.pop();
+            parts.push("NUMPAD_ADD");
+        }
         let ctrl = parts.contains(&"Ctrl");
         let alt = parts.contains(&"Alt");
         let shift = parts.contains(&"Shift");

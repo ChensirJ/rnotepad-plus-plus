@@ -117,6 +117,11 @@ viewports.
 
 ## Default application accelerators outside the edit menu (83 bindings)
 
+All 83 bindings are now wired in `src/gui.rs` (`shortcut_effect` and
+`shortcut_fires`) and a Rust unit test parses this table to assert that every
+row dispatches. This is implementation-level coverage only; native Windows
+binary/accelerator comparison remains pending.
+
 | Command | Default shortcut | Native accelerator parity |
 |---|---|---|
 | `IDM_FILE_NEW` | `Ctrl+N` | Unverified |
