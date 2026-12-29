@@ -510,7 +510,7 @@ def main():
                             "alive": alive,
                             "foreground": window_text(user.GetForegroundWindow()),
                             "foreground_owned": owner_pid(user.GetForegroundWindow()) == process.pid,
-                            "windows": sorted((kind, caption) for _, kind, caption in rows if caption),
+                            "windows": sorted((kind, caption) for _, kind, caption in rows),
                             "frame": window_text(frame),
                             "rect": (rect.left, rect.top, rect.right, rect.bottom) if alive else None,
                         }
@@ -550,7 +550,13 @@ def main():
                     def close_dialogs():
                         for _ in range(8):
                             rows = top_windows()
-                            extras = [hwnd for hwnd, _, caption in rows if hwnd != frame and caption]
+                            foreground = user.GetForegroundWindow()
+                            extras = [
+                                hwnd for hwnd, kind, caption in rows
+                                if hwnd != frame and (
+                                    caption or (kind == "#32770" and hwnd == foreground)
+                                )
+                            ]
                             if not extras:
                                 return
                             press(0x1B)
