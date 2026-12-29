@@ -3689,9 +3689,10 @@ fn non_edit_accelerators_fixture_covers_inventory() {
     assert!(labels.contains(&"F5"), "missing F5 in {labels:?}");
     assert!(labels.contains(&"Alt+F4"), "missing Alt+F4 in {labels:?}");
     assert!(
-        labels.len() >= 30,
+        labels.len() >= 80,
         "expected broad accelerator trace, got {} rows",
         labels.len()
     );
+    assert_eq!(labels.last().copied(), Some("Alt+F4"));
     println!("Notepad++ v8.8.8 non-edit accelerator trace rows: {}", labels.len());
 }

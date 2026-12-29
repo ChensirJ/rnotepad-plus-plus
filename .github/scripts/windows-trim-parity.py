@@ -648,6 +648,8 @@ def main():
                         ("F5", 0x74, False, False, False),
                         ("F1", 0x70, False, False, False),
                     ]
+                    keys = [row for row in keys if row[0] != "Alt+F4"]
+                    keys.append(("Alt+F4", 0x73, False, True, False))
                     rows = []
                     for label, vk, ctrl, alt, shift in keys:
                         before = snapshot()
@@ -704,6 +706,11 @@ def main():
                     if process.poll() is None:
                         close_dialogs()
                     print(f"Notepad++ v8.8.8 non-edit accelerators captured: {len(rows)}", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "e2e_workflow",
+                        "non_edit_accelerators_fixture_covers_inventory", "--", "--exact", "--nocapture",
+                    ], env={**os.environ, "RNP_NON_EDIT_ACCELERATOR_ORACLE": str(root)},
+                        check=True, timeout=120)
                     return
 
                 if args.host_metadata:
