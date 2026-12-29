@@ -170,21 +170,29 @@ def windows_input(process, log, mode):
             break
         time.sleep(0.1)
     def ensure_foreground():
-        deadline = time.monotonic() + 3
+        def foreground_matches():
+            current = user.GetForegroundWindow()
+            if current == window:
+                return True
+            owner_process = wintypes.DWORD()
+            user.GetWindowThreadProcessId(current, ctypes.byref(owner_process))
+            return owner_process.value == process.pid
+        deadline = time.monotonic() + 1
         while time.monotonic() < deadline:
-            if user.GetForegroundWindow() == window:
+            if foreground_matches():
                 return
             time.sleep(0.1)
-        subprocess.run([
-            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-            "$ws = New-Object -ComObject WScript.Shell; "
-            f"for ($i=0; $i -lt 20; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 100 }}; exit 1",
-        ], check=False, timeout=10)
-        deadline = time.monotonic() + 3
-        while time.monotonic() < deadline:
-            if user.GetForegroundWindow() == window:
-                return
-            time.sleep(0.1)
+        for _ in range(2):
+            subprocess.run([
+                "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                "$ws = New-Object -ComObject WScript.Shell; "
+                f"for ($i=0; $i -lt 20; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 100 }}; exit 1",
+            ], check=False, timeout=10)
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                if foreground_matches():
+                    return
+                time.sleep(0.1)
         raise RuntimeError("Editor lost foreground focus")
 
     def click(x, y, *, hover=None):
