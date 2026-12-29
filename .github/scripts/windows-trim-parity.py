@@ -457,6 +457,8 @@ def main():
             secondary = document_dir / "secondary.txt"
             primary.write_bytes(b"primary view\n")
             secondary.write_bytes(b"secondary view\n")
+            # Startup opens both files in the primary view; use the primary
+            # document bytes as the initial wait marker.
             fixture = b"primary view\n"
             startup_files = [str(primary), str(secondary)]
         if args.accelerator_effects:
@@ -1157,6 +1159,12 @@ def main():
                     ], env={**os.environ, "RNP_COPY_TABS_ORACLE": str(root)}, check=True, timeout=120)
                     return
                 if args.split_notifications:
+                    # Activate the primary tab explicitly so the probe targets primary.txt.
+                    for index in range(2):
+                        send(frame, 2052, 0, index)  # NPPM_ACTIVATEDOC main view
+                        time.sleep(0.15)
+                        if send(view, 2006) == len(fixture):
+                            break
                     deadline = time.monotonic() + 10
                     while not trace.exists() or "READY " not in trace.read_text(encoding="ascii"):
                         if time.monotonic() >= deadline or process.poll() is not None:
