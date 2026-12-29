@@ -653,6 +653,22 @@ def main():
                         before = snapshot()
                         press(vk, ctrl, alt, shift)
                         after = snapshot()
+                        if (label in dialog_keys and after["windows"] == before["windows"]) or (
+                            label in state_keys and after["rect"] == before["rect"]
+                            and after["frame"] == before["frame"]
+                            and after["windows"] == before["windows"]
+                        ):
+                            # Software-rendered hosted runners sometimes drop
+                            # the first injected chord while the window is
+                            # settling; refocus the editor and retry once.
+                            user.SetCursorPos(point.x, point.y)
+                            user.mouse_event(2, 0, 0, 0, 0)
+                            time.sleep(0.05)
+                            user.mouse_event(4, 0, 0, 0, 0)
+                            time.sleep(0.4)
+                            press(vk, ctrl, alt, shift)
+                            time.sleep(0.8)
+                            after = snapshot()
                         rows.append((label, before, after))
                         trace_path.write_text(
                             "\n".join(
@@ -669,7 +685,7 @@ def main():
                         if label in dialog_keys:
                             if after["windows"] == before["windows"] or not after["foreground_owned"]:
                                 raise AssertionError(
-                                    f"{label} did not open an owned dialog: "
+                                    f"{label} did not open an owned dialog: foreground={after['foreground']!r} owned={after['foreground_owned']} "
                                     f"{before['windows']!r} -> {after['windows']!r}")
                             close_dialogs()
                         elif label in state_keys:
