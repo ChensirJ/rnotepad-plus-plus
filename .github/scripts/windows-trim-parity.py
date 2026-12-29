@@ -699,8 +699,8 @@ def main():
                                 raise AssertionError(f"{label} produced no observable state change")
                         print(
                             f"Notepad++ v8.8.8 accelerator {label}: delivered "
-                            f"foreground={after['foreground']!r} windows={after['windows']!r} "
-                            f"rect={after['rect']!r}",
+                            f"foreground={ascii(after['foreground'])} "
+                            f"windows={ascii(after['windows'])} rect={after['rect']!r}",
                             flush=True,
                         )
                         if label != "Alt+F4":
