@@ -90,8 +90,15 @@ exercises the path. Absence from this list means unimplemented or unverified, no
   primary view handle, matching the official host. The earlier metadata fixture remains
   [Windows job 162259688374](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52451868147/job/162259688374).
 - Windows GUI split-view move, edit and save is covered in [Windows job 162563468334](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52542451867/job/162563468334).
-- Plugin UI/dialog rendering, GUI notification routing across two split views, asynchronous plugin
-  callbacks and plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
+- A delayed worker-thread `SendMessage` callback from a native plugin matched the official host
+  append in [Windows job 162643354975](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52565445009/job/162643354975)
+  (`Notepad++ v8.8.8 async plugin callback: delayed SendMessage append matches`).
+- Split-view notification lifecycle comparison passed in the same job: official and bridge traces
+  both keep READY before shutdown, exact zero-ID lifecycle events, main sender and repeated
+  `BUFFERACTIVATED` view-switch notifications (`Notepad++ split-view notifications: 12 rows; rnotepad++ split-view notifications: 15 rows; lifecycle and view activations match structurally`).
+- Plugin-rendered dialogs and plugins requiring unsupported Scintilla or Notepad++ messages are not
+  covered. Split-view notification comparison is structural because official startup/tab buffering
+  emits extra buffer-activation events relative to the synthetic bridge session.
   Inter-plugin `NPPM_MSGTOPLUGIN` delivery is covered in [Windows job 162591776851](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52550636189/job/162591776851):
   `Notepad++ v8.8.8 inter-plugin relay: messageProc delivery, internalMsg, source module and payload match`.
 - The Windows GUI native-plugin scan, command invocation and Save-to-disk path now passes in
