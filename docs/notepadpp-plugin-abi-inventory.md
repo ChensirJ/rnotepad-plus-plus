@@ -71,7 +71,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_ALLOCATEINDICATOR` | 2137 | Allocate sequential indicator IDs from `9..21`; write 0 and return 0 on overflow | Rights fixture |
 | `NPPM_SETMENUITEMCHECK` | 2064 | Record plugin menu check state and return 1 | Rights fixture |
 | `NPPM_GETMENUHANDLE` | 2049 | Return stable non-null handles for main and plugin menu choices, null otherwise | Rights fixture |
-| `NPPM_MSGTOPLUGIN` | 2071 | Return 0 for unknown destination module; inter-plugin relay remains unimplemented | Rights fixture |
+| `NPPM_MSGTOPLUGIN` | 2071 | Relay `CommunicationInfo` to another loaded plugin by full module name through its `messageProc(NPPM_MSGTOPLUGIN, ...)`; return 0 for unknown destination | Dual-plugin relay fixture and rights fixture |
 
 ## Verified unmodified release plugins (Windows x64)
 
@@ -91,8 +91,9 @@ exercises the path. Absence from this list means unimplemented or unverified, no
   [Windows job 162259688374](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52451868147/job/162259688374).
 - Windows GUI split-view move, edit and save is covered in [Windows job 162563468334](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52542451867/job/162563468334).
 - Plugin UI/dialog rendering, GUI notification routing across two split views, asynchronous plugin
-  callbacks, inter-plugin `NPPM_MSGTOPLUGIN` relay delivery and plugins requiring unsupported
-  Scintilla or Notepad++ messages are not covered.
+  callbacks and plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
+  Inter-plugin `NPPM_MSGTOPLUGIN` delivery is covered in [Windows job 162591776851](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52550636189/job/162591776851):
+  `Notepad++ v8.8.8 inter-plugin relay: messageProc delivery, internalMsg, source module and payload match`.
 - The Windows GUI native-plugin scan, command invocation and Save-to-disk path now passes in
   [Windows job 162519672781](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52529694915/job/162519672781)
   (log: `win32 GUI (native-plugin): scanned DLL command and saved appended bytes`).
@@ -102,7 +103,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
   `NPPM_SETMENUITEMCHECK`, `NPPM_GETMENUHANDLE` and the unknown-module failure of
   `NPPM_MSGTOPLUGIN` matched official v8.8.8 in [Windows job 162489527663](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52520811766/job/162489527663)
   (log: `Notepad++ v8.8.8 plugin rights: NPP paths, command/marker/indicator allocators, menu handles and relay failure match`).
-  Inter-plugin `NPPM_MSGTOPLUGIN` delivery to a second loaded plugin is still unimplemented.
+  Inter-plugin `NPPM_MSGTOPLUGIN` delivery to a second loaded plugin now matches official v8.8.8 in
+  [Windows job 162591776851](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52550636189/job/162591776851).
 - The host metadata fixture compares one mixed-EOL document with selection on Windows x64;
   primary and active-secondary view checks use synthetic document state in the bridge because
   the official probe always appends through the primary handle. `NPPM_GETNBOPENFILES`,
