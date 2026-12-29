@@ -43,6 +43,7 @@ const NPPM_GETFULLPATHFROMBUFFERID: u32 = 2082;
 const NPPM_GETBUFFERIDFROMPOS: u32 = 2083;
 const NPPM_GETCURRENTBUFFERID: u32 = 2084;
 const NPPM_GETCURRENTVIEW: u32 = 2112;
+const NPPM_MSGTOPLUGIN: u32 = 2071;
 const NPPM_GETMENUHANDLE: u32 = 2049;
 const NPPM_ALLOCATECMDID: u32 = 2105;
 const NPPM_ALLOCATEMARKER: u32 = 2106;
@@ -248,6 +249,21 @@ struct FuncItem {
     shortcut: *mut c_void,
 }
 
+#[repr(C)]
+struct CommunicationInfo {
+    internal_msg: i64,
+    src_module_name: *const u16,
+    info: *mut c_void,
+}
+
+type MessageProc = unsafe extern "C" fn(u32, usize, isize) -> isize;
+
+struct LoadedPlugin {
+    module_name: String,
+    message_proc: MessageProc,
+    _library: libloading::Library,
+}
+
 #[link(name = "user32")]
 extern "system" {
     fn CreateWindowExW(
@@ -305,6 +321,7 @@ thread_local! {
     static MARKERS: RefCell<IdAllocator> = const { RefCell::new(IdAllocator::new(1, 15)) };
     static INDICATORS: RefCell<IdAllocator> = const { RefCell::new(IdAllocator::new(9, 21)) };
     static MENU_CHECKS: RefCell<Vec<(u32, bool)>> = const { RefCell::new(Vec::new()) };
+    static RELAY_PLUGINS: RefCell<Vec<LoadedPlugin>> = const { RefCell::new(Vec::new()) };
 }
 
 struct ViewContextGuard;
@@ -319,6 +336,7 @@ impl Drop for ViewContextGuard {
         });
         MODELESS_DIALOGS.with(|slot| slot.borrow_mut().clear());
         MENU_CHECKS.with(|slot| slot.borrow_mut().clear());
+        RELAY_PLUGINS.with(|slot| slot.borrow_mut().clear());
     }
 }
 
@@ -788,6 +806,31 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         ptr::copy_nonoverlapping(wide.as_ptr(), lp as *mut u16, wide.len());
         return length;
     }
+    if msg == NPPM_MSGTOPLUGIN {
+        if wp == 0 || lp == 0 {
+            return 0;
+        }
+        // wParam is the UTF-16 destination module name; lParam is a
+        // CommunicationInfo pointer. Notepad++ matches the full module name.
+        let mut length = 0usize;
+        let name_ptr = wp as *const u16;
+        while *name_ptr.add(length) != 0 {
+            length += 1;
+        }
+        let destination = String::from_utf16_lossy(slice::from_raw_parts(name_ptr, length));
+        return RELAY_PLUGINS.with(|slot| {
+            let plugins = slot.borrow();
+            if let Some(plugin) = plugins
+                .iter()
+                .find(|plugin| plugin.module_name.eq_ignore_ascii_case(&destination))
+            {
+                (plugin.message_proc)(msg, wp, lp);
+                1
+            } else {
+                0
+            }
+        });
+    }
     if msg == NPPM_GETCURRENTLANGTYPE && lp != 0 {
         let value = VIEWS.with(|slot| {
             slot.borrow().as_ref().map_or(0, |views| {
@@ -1156,6 +1199,39 @@ unsafe fn run_view_command(
         .as_ref()
         .map_or(ptr::null_mut(), |window| window.0);
     let host = create_message_window(host_window)?;
+    if let Ok(module_path) = std::env::var("RNP_NOTEPADPP_RELAY_DLL") {
+        let target = Path::new(&module_path);
+        let relay_library = libloading::Library::new(target).map_err(|err| err.to_string())?;
+        let set_info = *relay_library
+            .get::<unsafe extern "C" fn(NppData)>(b"setInfo\0")
+            .map_err(|err| err.to_string())?;
+        let unicode = *relay_library
+            .get::<unsafe extern "C" fn() -> i32>(b"isUnicode\0")
+            .map_err(|err| err.to_string())?;
+        if unicode() == 0 {
+            return Err("Relay plugin must support Unicode".into());
+        }
+        let message_proc = *relay_library
+            .get::<unsafe extern "C" fn(u32, usize, isize) -> isize>(b"messageProc\0")
+            .map_err(|err| err.to_string())?;
+        set_info(NppData {
+            main: host.0,
+            primary: window.0,
+            secondary: secondary_handle,
+        });
+        let module_name = target
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("")
+            .to_string();
+        RELAY_PLUGINS.with(|slot| {
+            slot.borrow_mut().push(LoadedPlugin {
+                module_name,
+                message_proc: std::mem::transmute(message_proc),
+                _library: relay_library,
+            })
+        });
+    }
     let document_paths = document_paths.map(|path| path.map(|path| path.replace('/', "\\")));
     CURRENT_PATH.with(|slot| *slot.borrow_mut() = document_paths[0].clone());
     let mut documents = {

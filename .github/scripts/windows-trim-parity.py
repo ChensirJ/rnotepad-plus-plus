@@ -75,6 +75,7 @@ def main():
     mode.add_argument("--accelerator-effects", action="store_true")
     mode.add_argument("--rights", action="store_true")
     mode.add_argument("--gui-native-plugin", type=Path, metavar="BINARY")
+    mode.add_argument("--plugin-relay", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -338,6 +339,8 @@ def main():
             plugin_fixtures = [("rights", "ParityRights")]
         elif args.gui_native_plugin:
             plugin_fixtures = [("append", "ParityAppend")]
+        elif args.plugin_relay:
+            plugin_fixtures = [("relay", "ParityRelay"), ("relay_source", "ParityRelaySource")]
         elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
@@ -937,6 +940,23 @@ def main():
                         check=True, timeout=120)
                     return
 
+                if args.plugin_relay:
+                    command = find_command(user.GetMenu(frame), "Relay to target plugin")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the relay source command")
+                    send(frame, 0x0111, command)
+                    time.sleep(0.2)
+                    report = contents()
+                    (root / "relay-edited.bin").write_bytes(report)
+                    print("Notepad++ v8.8.8 plugin relay fixture captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_plugin_relay_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_RELAY_ORACLE": str(root),
+                            "RNP_RELAY_SOURCE_DLL": str(plugins["relay_source"]),
+                            "RNP_RELAY_DLL": str(plugins["relay"])},
+                        check=True, timeout=120)
+                    return
                 if args.rights:
                     command = find_command(user.GetMenu(frame), "Report parity rights")
                     if command is None:

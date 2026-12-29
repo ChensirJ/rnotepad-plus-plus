@@ -661,3 +661,22 @@ fn notepadpp_plugin_rights_parity() {
     assert_eq!(editor.active_document().text.as_bytes(), official.as_bytes());
     println!("Notepad++ v8.8.8 plugin rights: NPP paths, command/marker/indicator allocators, menu handles and relay failure match");
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires Windows CI-built relay DLLs and Notepad++ output"]
+fn notepadpp_plugin_relay_parity() {
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_RELAY_ORACLE").unwrap());
+    let source = std::path::PathBuf::from(std::env::var_os("RNP_RELAY_SOURCE_DLL").unwrap());
+    let target = std::path::PathBuf::from(std::env::var_os("RNP_RELAY_DLL").unwrap());
+    let official = std::fs::read(oracle.join("relay-edited.bin")).unwrap();
+    let expected = b"\n<relay target msg=17185 src=ParityRelaySource.dll payload=hello-relay>\n<relay-source ok=1 unknown=0>";
+    assert_eq!(official.as_slice(), [b"relay fixture".as_slice(), expected.as_slice()].concat().as_slice());
+    std::env::set_var("RNP_NOTEPADPP_RELAY_DLL", &target);
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = "relay fixture".into();
+    unsafe { run_command(&source, "Relay to target plugin", &mut editor, 0..0) }.unwrap();
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    println!("Notepad++ v8.8.8 inter-plugin relay: messageProc delivery, internalMsg, source module and payload match");
+}
