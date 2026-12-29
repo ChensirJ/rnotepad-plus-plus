@@ -13,7 +13,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `getFuncsArray` | UTF-16 command table; `&` mnemonic tolerant lookup | URL Plugin, NppConverter, mimeTools |
 | `beNotified` | Synchronous lifecycle notifications with `NPPN_*` codes | Notification fixture and GUI notification trace |
 | `messageProc` | Host window message entry point | Bridge fixture trace |
-| `getName` / `getFuncsArray` enumeration | `notepadpp_plugin::list_commands` reads UTF-16 command labels without invoking commands; the Windows GUI Plugin manager scans `~/.rnotepad-plus-plus/plugins/*.dll` and exposes `Native Plugins: <plugin>: <label>` menu entries that run the command against the active document | `fixtures/notepadpp_host/ParityHost.cpp` command-table assertion and `fixtures/notepadpp_probe_rust` cross-platform loader test; GUI scan relies on the same Windows ABI and is not yet exercised by a native GUI test |
+| `getName` / `getFuncsArray` enumeration | `notepadpp_plugin::list_commands` reads UTF-16 command labels without invoking commands; the Windows GUI Plugin manager scans `~/.rnotepad-plus-plus/plugins/*.dll`, exposes `Native Plugins: <plugin>: <label>` menu entries and a clickable command list that runs against the active document | `fixtures/notepadpp_host/ParityHost.cpp` command-table assertion, `fixtures/notepadpp_probe_rust` cross-platform loader test, and the Windows GUI scan/run/save fixture in [Windows job 162519672781](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52529694915/job/162519672781) |
 
 ## Scintilla messages (primary or selected active view)
 
@@ -91,9 +91,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
   [Windows job 162259688374](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52451868147/job/162259688374).
 - Plugin UI/dialog rendering, split-view live GUI interaction, asynchronous plugin callbacks and
   plugins requiring unsupported Scintilla or Notepad++ messages are not covered.
-- Native plugin command discovery is present in the Plugin manager and Native Plugins menu, but
-  no native-GUI test clicks a discovered command; the command path is exercised through the
-  synchronous bridge fixtures only.
+- The Windows GUI native-plugin scan, command invocation and Save-to-disk path now passes in
+  [Windows job 162519672781](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52529694915/job/162519672781)
+  (log: `win32 GUI (native-plugin): scanned DLL command and saved appended bytes`).
+  Plugin-native dialogs/windows rendered by a DLL remain uncovered.
 - `NPPM_GETNPPDIRECTORY`, `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETPLUGINHOMEPATH`,
   `NPPM_ALLOCATECMDID`, `NPPM_ALLOCATEMARKER`, `NPPM_ALLOCATEINDICATOR`,
   `NPPM_SETMENUITEMCHECK`, `NPPM_GETMENUHANDLE` and the unknown-module failure of
