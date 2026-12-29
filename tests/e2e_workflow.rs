@@ -3719,6 +3719,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(editor.toggle_bookmark_at(editor.line_start_offset(2)).1, true);
     assert_eq!(map["bookmark_add"], "1");
     assert_eq!(editor.toggle_bookmark_at(editor.line_start_offset(2)).1, false);
+    assert_eq!(map["bookmark_remove"], "0");
     assert_eq!(map["bookmark_markers"], "1,0,1");
     editor.toggle_bookmark_at(editor.line_start_offset(1));
     editor.toggle_bookmark_at(editor.line_start_offset(4));
