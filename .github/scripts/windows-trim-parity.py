@@ -687,6 +687,10 @@ def main():
                                 raise AssertionError(
                                     f"{label} did not open an owned dialog: foreground={after['foreground']!r} owned={after['foreground_owned']} "
                                     f"{before['windows']!r} -> {after['windows']!r}")
+                        if label != "Alt+F4":
+                            # Close any dialog a previous chord left open (for
+                            # example Save As from Save All on an untitled tab)
+                            # so each binding begins from the same frame state.
                             close_dialogs()
                         elif label in state_keys:
                             # Window title/geometry changes are checked via the
