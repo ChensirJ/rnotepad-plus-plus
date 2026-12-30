@@ -761,9 +761,6 @@ def main():
                     # forward and backward through the document.
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
-                    focus_frame()
-                    # focus_frame clicks the editor centre, so position the caret
-                    # afterwards to start the search at byte 0.
                     send(view, 2025, 0)  # SCI_GOTOPOS 0
                     press(0x46, ctrl=True)  # Ctrl+F
                     find_dialog = None
