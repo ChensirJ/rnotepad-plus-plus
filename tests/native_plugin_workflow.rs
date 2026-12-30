@@ -840,7 +840,11 @@ fn notepadpp_encoding_boundaries_parity() {
         run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 0, 0)
     }
     .unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), appended);
+    assert!(editor.active_document().text.as_bytes().ends_with(appended));
+    assert_eq!(
+        &editor.active_document().text.as_bytes()[..editor.active_document().text.len() - appended.len()],
+        "café\r\nsecond\n".as_bytes()
+    );
     let _ = std::fs::remove_dir_all(&dir);
     println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view and UTF-16LE no BOM detection/save match");
 }
