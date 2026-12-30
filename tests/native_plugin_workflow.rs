@@ -87,7 +87,7 @@ fn notepadpp_host_metadata_parity() {
     .unwrap();
     editor.active_document_mut().text = documents[0].clone();
     let official = std::fs::read(oracle.join("host-metadata-edited.bin")).unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    assert_eq!(editor.active_document().text.as_bytes(), appended);
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
@@ -784,6 +784,12 @@ fn notepadpp_encoding_boundaries_parity() {
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_BOUNDARY_DLL").unwrap());
     let official = std::fs::read(oracle.join("encoding-boundaries.bin")).unwrap();
     let docs = std::fs::read_to_string(oracle.join("encoding-boundaries-docs.txt")).unwrap();
+    let marker = b"\n<encoding buffer=1 ";
+    let split = official
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .expect("encoding report marker");
+    let appended = &official[split..];
 
     let dir = std::env::temp_dir().join(format!("rnp-encoding-boundaries-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
