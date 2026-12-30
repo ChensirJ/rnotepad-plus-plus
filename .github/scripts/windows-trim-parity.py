@@ -541,6 +541,8 @@ def main():
                     user.GetDlgItem.argtypes = [wt.HWND, c.c_int]
                     user.GetDlgItem.restype = wt.HWND
                     user.IsWindowVisible.argtypes = [wt.HWND]
+                    user.GetWindowLongPtrW.argtypes = [wt.HWND, c.c_int]
+                    user.GetWindowLongPtrW.restype = c.c_ssize_t
                     user.SendMessageW.argtypes = [wt.HWND, wt.UINT, pointer, w.LPARAM]
                     user.SendMessageW.restype = w.LPARAM
                     user.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
@@ -990,6 +992,51 @@ def main():
                         after_restore = send(frame, 2031, 0, 0)
                     lines.append(("restore_counts", f"{before_close},{after_close},{after_restore}"))
                     lines.append(("restore_len", str(send(view, 2006))))
+
+                    # F11 toggles fullscreen window style and restores it.
+                    style_before = user.GetWindowLongPtrW(frame, -16)  # GWL_STYLE
+                    focus_frame()
+                    press(0x7A)  # F11
+                    style_full = user.GetWindowLongPtrW(frame, -16)
+                    press(0x7A)  # F11 restore
+                    style_restored = user.GetWindowLongPtrW(frame, -16)
+                    lines.append(("fullscreen_style", f"{style_before},{style_full},{style_restored}"))
+
+                    # F5 opens the Run dialog; F1 opens About.
+                    focus_frame()
+                    press(0x74)  # F5
+                    run_dialog = 0
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            title = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(candidate, title, len(title))
+                            if title.value.startswith("Run"):
+                                run_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
+                        if run_dialog:
+                            break
+                        time.sleep(0.05)
+                    lines.append(("execute_dialog", str(run_dialog)))
+                    time.sleep(0.2)
+                    focus_frame()
+                    press(0x70)  # F1
+                    about_dialog = 0
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            title = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(candidate, title, len(title))
+                            if title.value:
+                                about_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
+                        if about_dialog:
+                            break
+                        time.sleep(0.05)
+                    lines.append(("about_dialog", str(about_dialog)))
+                    time.sleep(0.2)
 
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(

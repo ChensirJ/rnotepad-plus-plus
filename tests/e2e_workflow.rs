@@ -3945,6 +3945,18 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert!(restore.restore_last_closed());
     assert_eq!(restore.active_document().text.len().to_string(), map["restore_len"]);
 
+    // F11 changes the frame style while fullscreen and restores the original
+    // style on the second press; F5/F1 open Run and About dialogs.
+    let styles: Vec<i64> = map["fullscreen_style"]
+        .split(',')
+        .map(|value| value.parse().unwrap())
+        .collect();
+    assert_eq!(styles.len(), 3);
+    assert_ne!(styles[0], styles[1], "F11 must change window style");
+    assert_eq!(styles[0], styles[2], "second F11 must restore style");
+    assert_eq!(map["execute_dialog"], "1");
+    assert_eq!(map["about_dialog"], "1");
+
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
     assert_eq!(map["open_before_new"], map["tab_count"]);
