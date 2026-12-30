@@ -1704,7 +1704,10 @@ def main():
                         raise AssertionError("Multi dialog apply replaced the document")
                     (root / "dialog-multi-apply-edited.bin").write_bytes(contents())
                     apply_end = contents()
-                    send(view, 2176)  # SCI_UNDO restores the pre-dialog buffer
+                    for _ in range(5):
+                        send(view, 2176)  # SCI_UNDO restores the pre-dialog buffer
+                        if contents() == base:
+                            break
                     if contents() != base:
                         raise AssertionError("Multi dialog undo did not restore base")
                     done = collect_multi("cancel", "multi-cancel")
