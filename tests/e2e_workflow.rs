@@ -3808,7 +3808,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             d
         },
     ];
-    let effects_index: usize = map["effects_index"].parse().unwrap() + 1;
+    let effects_index: usize = map["effects_index"].parse::<usize>().unwrap() + 1;
     tabs.active = effects_index;
     assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_select_eff_len"]);
