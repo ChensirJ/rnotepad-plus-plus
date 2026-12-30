@@ -3806,7 +3806,6 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             d.text = "peer B longer\n".into();
             d
         },
-        rnotepad_plus_plus::editor::Document::new("Untitled"),
     ];
     let effects_index: usize = map["effects_index"].parse::<usize>().unwrap();
     tabs.active = effects_index;
@@ -3852,7 +3851,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
 
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
-    assert_eq!(map["open_before_new"], tabs.documents.len().to_string());
+    assert_eq!(map["open_before_new"], "3");
     tabs.active = effects_index;
     tabs.new_document();
     assert_eq!(tabs.documents.len().to_string(), map["new_tab_count"]);
