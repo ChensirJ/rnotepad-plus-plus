@@ -3853,6 +3853,22 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     tabs.step_document(false);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_restore_len"]);
 
+    // Find next/previous via Ctrl+F dialog query and F3 navigation.
+    let double_parens: Vec<usize> = fixture
+        .match_indices("()")
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(double_parens.len(), 3);
+    let expected_span = |index: usize| format!("{},{}", double_parens[index], double_parens[index] + 2);
+    assert_eq!(expected_span(0), map["find_first"]);
+    assert_eq!(expected_span(1), map["find_next"]);
+    assert_eq!(expected_span(2), map["find_next2"]);
+    assert_eq!(expected_span(1), map["find_prev"]);
+    let matches = editor.find_all("()", false, false);
+    assert_eq!(matches, double_parens);
+    let prev_matches = editor.find_all("()", false, false);
+    assert_eq!(prev_matches, double_parens);
+
     // Reload from disk: the file was replaced with a shorter buffer.
     let updated = "int main() {\n  return 0;\n}\n";
     let official_reload = map["reload_text_hex"]

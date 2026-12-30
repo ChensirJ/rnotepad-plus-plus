@@ -538,6 +538,11 @@ def main():
                     user.ClientToScreen.argtypes = [wt.HWND, c.POINTER(wt.POINT)]
                     user.SetCursorPos.argtypes = [c.c_int, c.c_int]
                     user.keybd_event.argtypes = [wt.BYTE, wt.BYTE, wt.DWORD, c.c_size_t]
+                    user.GetDlgItem.argtypes = [wt.HWND, c.c_int]
+                    user.GetDlgItem.restype = wt.HWND
+                    user.SendMessageW.argtypes = [wt.HWND, wt.UINT, pointer, w.LPARAM]
+                    user.SendMessageW.restype = w.LPARAM
+                    user.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
 
                     subprocess.run([
                         "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
@@ -692,6 +697,44 @@ def main():
                     press(0x57, ctrl=True)  # Ctrl+W closes the empty tab
                     lines.append(("close_tab_count", str(send(frame, 2031, 0, 0))))
                     lines.append(("close_tab_len", str(send(view, 2006))))
+
+                    # Ctrl+F opens the Find dialog; typing a query and pressing
+                    # Find Next selects the first match, then F3 / Shift+F3 walk
+                    # forward and backward through the document.
+                    send(frame, 2052, 0, effects_index)
+                    time.sleep(0.1)
+                    send(view, 2025, 0)  # SCI_GOTOPOS 0
+                    press(0x46, ctrl=True)  # Ctrl+F
+                    find_dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 1601):
+                                find_dialog = candidate
+                                break
+                        if find_dialog:
+                            break
+                        time.sleep(0.05)
+                    if not find_dialog:
+                        raise RuntimeError("Notepad++ Find dialog did not appear")
+                    find_combo = user.GetDlgItem(find_dialog, 1601)
+                    find_next_button = user.GetDlgItem(find_dialog, 1723)
+                    if not find_combo or not find_next_button:
+                        raise RuntimeError("Notepad++ Find dialog missing controls")
+                    query = c.create_unicode_buffer("()")
+                    user.SendMessageW(find_combo, 0x000C, 0,
+                                      c.cast(query, c.c_void_p).value)  # WM_SETTEXT
+                    user.SendMessageW(find_next_button, 0x00F5, 0, 0)  # BM_CLICK
+                    time.sleep(0.2)
+                    lines.append(("find_first", f"{send(view, 2143)},{send(view, 2145)}"))
+                    user.PostMessageW(find_dialog, 0x0010, 0, 0)  # WM_CLOSE
+                    time.sleep(0.2)
+                    press(0x72)  # F3 find next
+                    lines.append(("find_next", f"{send(view, 2143)},{send(view, 2145)}"))
+                    press(0x72)
+                    lines.append(("find_next2", f"{send(view, 2143)},{send(view, 2145)}"))
+                    press(0x72, shift=True)
+                    lines.append(("find_prev", f"{send(view, 2143)},{send(view, 2145)}"))
 
                     # Reload from disk after replacing the file.
                     send(frame, 2052, 0, effects_index)
