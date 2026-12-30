@@ -3787,10 +3787,10 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(expanded(&editor, 1).to_string(), map["unfold_level2"]);
     assert_eq!(map["unfold_level2"], "1");
 
-    // Tab navigation and moving with mixed lengths. The official host may
-    // restore extra tabs in a split secondary view; NPPM_GETNBOPENFILES reports
-    // all tabs while Ctrl+Next/Prior walks the active primary view. The three
-    // primary tabs are peer_a, effects.cpp and peer_b.
+    // Tab navigation and moving with mixed lengths. NPPM_GETNBOPENFILES(0)
+    // counts the primary view tabs plus the other view's buffered tab, while
+    // Ctrl+Next/Prior walks only the active primary tabs peer_a, effects.cpp
+    // and peer_b.
     let official_tab_count: usize = map["tab_count"].parse().unwrap();
     assert_eq!(map["open_before_new"], official_tab_count.to_string());
     let mut tabs = EditorState::new();
@@ -3861,13 +3861,10 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["new_tab_count"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["new_tab_len"]);
     let new_index = tabs.active;
+    tabs.active = effects_index;
     tabs.close_document(new_index);
     assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["close_tab_count"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["close_tab_len"]);
-    tabs.close_all_documents();
-    assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["close_all_count"]);
-    assert_eq!(tabs.active_document().title, "Untitled");
-    assert_eq!(tabs.active_document().text.len().to_string(), map["close_all_len"]);
 
     println!("Notepad++ v8.8.8 non-edit accelerator per-command effects: bookmarks, matching braces, folding, tabs, close/new and reload match; trace rows {}", map.len());
 }

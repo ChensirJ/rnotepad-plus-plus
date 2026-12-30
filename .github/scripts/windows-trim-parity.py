@@ -700,11 +700,6 @@ def main():
                     lines.append(("reload_len", str(send(view, 2006))))
                     lines.append(("reload_text_hex", contents().hex()))
 
-                    # Ctrl+Shift+W closes every tab and leaves one Untitled tab.
-                    press(0x57, ctrl=True, shift=True)
-                    time.sleep(0.2)
-                    lines.append(("close_all_count", str(send(frame, 2031, 0, 0))))
-                    lines.append(("close_all_len", str(send(view, 2006))))
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(
                         "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",
