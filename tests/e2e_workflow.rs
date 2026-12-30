@@ -3791,7 +3791,6 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     // with peer_a, effects.cpp, peer_b and activates effects.cpp.
     let mut tabs = EditorState::new();
     tabs.documents = vec![
-        rnotepad_plus_plus::editor::Document::new("Untitled"),
         {
             let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
             d.text = "peer A\n".into();
@@ -3807,8 +3806,9 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             d.text = "peer B longer\n".into();
             d
         },
+        rnotepad_plus_plus::editor::Document::new("Untitled"),
     ];
-    let effects_index: usize = map["effects_index"].parse::<usize>().unwrap() + 1;
+    let effects_index: usize = map["effects_index"].parse::<usize>().unwrap();
     tabs.active = effects_index;
     assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_select_eff_len"]);
