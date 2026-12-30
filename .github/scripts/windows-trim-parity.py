@@ -1069,6 +1069,16 @@ def main():
                         if open_dialog:
                             break
                         time.sleep(0.05)
+                    if not open_dialog:
+                        user.PostMessageW(frame, 0x0111, 41002, 0)  # IDM_FILE_OPEN
+                        time.sleep(0.2)
+                        for candidate in windows(None, "#32770", process.pid):
+                            title = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(candidate, title, len(title))
+                            if title.value.strip().startswith("Open"):
+                                open_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
                     lines.append(("open_dialog", str(open_dialog)))
                     time.sleep(0.2)
 
@@ -1086,6 +1096,14 @@ def main():
                         if find_files_dialog:
                             break
                         time.sleep(0.05)
+                    if not find_files_dialog:
+                        user.PostMessageW(frame, 0x0111, 43013, 0)  # IDM_SEARCH_FINDINFILES
+                        time.sleep(0.2)
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 1652) and user.GetDlgItem(candidate, 1653):
+                                find_files_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
                     lines.append(("find_files_dialog", str(find_files_dialog)))
                     time.sleep(0.2)
 
