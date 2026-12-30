@@ -142,8 +142,13 @@ impl AutocompleteConfig {
             }
             let closing = raw.starts_with('/');
             let self_closing = raw.trim_end().ends_with('/');
-            let body = raw.trim_start_matches('/').trim_end_matches('/').trim();
-            let name_end = body.find(|c: char| c.is_whitespace()).unwrap_or(body.len());
+            let body = raw
+                .trim_start_matches('/')
+                .trim_end_matches('/')
+                .trim();
+            let name_end = body
+                .find(|c: char| c.is_whitespace())
+                .unwrap_or(body.len());
             let tag_name = &body[..name_end];
             let attributes = parse_attributes(&body[name_end..]);
             let attr = |key: &str| {
@@ -239,7 +244,8 @@ impl AutocompleteConfig {
                     });
                 }
                 "Param" => {
-                    if let (Some(overload), Some(param)) = (current_overload.as_mut(), attr("name"))
+                    if let (Some(overload), Some(param)) =
+                        (current_overload.as_mut(), attr("name"))
                     {
                         overload.params.push(param.to_string());
                     }
@@ -370,7 +376,9 @@ impl AutocompleteConfig {
     }
 
     pub fn is_word_char(&self, ch: char) -> bool {
-        ch.is_ascii_alphanumeric() || ch == '_' || self.additional_word_char.contains(ch)
+        ch.is_ascii_alphanumeric()
+            || ch == '_'
+            || self.additional_word_char.contains(ch)
     }
 }
 
@@ -499,11 +507,7 @@ fn tokenize_line(line: &str, config: &AutocompleteConfig) -> Vec<(String, bool)>
 impl AutocompleteConfig {
     /// Reproduce `FunctionCallTip::getCursorFunction` token parsing for the
     /// text on the caret line before the caret.
-    pub fn function_context_at(
-        &self,
-        line_prefix: &str,
-        caret: usize,
-    ) -> Option<FunctionCallContext> {
+    pub fn function_context_at(&self, line_prefix: &str, caret: usize) -> Option<FunctionCallContext> {
         let chars: Vec<char> = line_prefix.chars().collect();
         if chars.len() < 2 || chars.len() >= 256 {
             return None;
@@ -705,10 +709,7 @@ mod tests {
         assert_eq!(printf.overloads.len(), 1);
         assert_eq!(printf.overloads[0].ret_val, "int");
         assert_eq!(printf.overloads[0].description, "formatted output");
-        assert_eq!(
-            printf.overloads[0].params,
-            vec!["const char *format", "..."]
-        );
+        assert_eq!(printf.overloads[0].params, vec!["const char *format", "..."]);
     }
 
     #[test]

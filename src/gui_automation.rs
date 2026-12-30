@@ -167,10 +167,7 @@ pub fn replay_with_output(actions: &[GuiAction], editor: &mut EditorState) -> Re
             GuiAction::SetSelection { anchor, caret } => {
                 selection = Some((*anchor, *caret));
             }
-            GuiAction::InsertDateTime {
-                long,
-                custom_format,
-            } => {
+            GuiAction::InsertDateTime { long, custom_format } => {
                 let (anchor, caret) = selection.unwrap_or((0, 0));
                 let parts = crate::editor::DateTimeParts::now_local();
                 let caret = editor.insert_datetime_now(
@@ -251,9 +248,7 @@ pub fn replay_with_output(actions: &[GuiAction], editor: &mut EditorState) -> Re
                 if let Some(list) = editor.api_completion_list(*caret) {
                     output.changed += 1;
                     output.last_list = Some(list.items);
-                    if let Some(candidate) =
-                        output.last_list.as_ref().and_then(|items| items.first())
-                    {
+                    if let Some(candidate) = output.last_list.as_ref().and_then(|items| items.first()) {
                         if let Some(updated) = editor.accept_completion(*caret, candidate) {
                             selection = Some((updated, updated));
                         }
@@ -264,9 +259,7 @@ pub fn replay_with_output(actions: &[GuiAction], editor: &mut EditorState) -> Re
                 if let Some(list) = editor.current_file_completion_list(*caret) {
                     output.changed += 1;
                     output.last_list = Some(list.items);
-                    if let Some(candidate) =
-                        output.last_list.as_ref().and_then(|items| items.first())
-                    {
+                    if let Some(candidate) = output.last_list.as_ref().and_then(|items| items.first()) {
                         if let Some(updated) = editor.accept_completion(*caret, candidate) {
                             selection = Some((updated, updated));
                         }
@@ -322,8 +315,12 @@ pub fn replay_with_output(actions: &[GuiAction], editor: &mut EditorState) -> Re
                 case_sensitive,
                 whole_word,
             } => {
-                output.changed +=
-                    editor.replace_all_matching(query, value, *case_sensitive, *whole_word);
+                output.changed += editor.replace_all_matching(
+                    query,
+                    value,
+                    *case_sensitive,
+                    *whole_word,
+                );
             }
         }
     }
