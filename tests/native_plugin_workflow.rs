@@ -800,12 +800,14 @@ fn notepadpp_encoding_boundaries_parity() {
     std::fs::write(&utf16, b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00").unwrap();
     std::fs::write(&win1251, b"\xcf\xf0\xe8\xe2\xe5\xf2\r\n\xec\xe8\xf0\n").unwrap();
 
+    // On an en-US Windows runner Notepad++ resolves non-UTF-8 legacy
+    // documents through the system ANSI codepage (Windows-1252).
     let expected_texts = [
         "café\r\nsecond\n",
         "café\r\nsecond\n",
-        "Привет\r\nмир\n",
+        "Ïðèâåò\r\nìèð\n",
     ];
-    let expected_encodings = ["Windows-1252", "UTF-16LE", "Windows-1252"];
+    let expected_encodings = ["Windows-1252", "UTF-16LE-NoBOM", "Windows-1252"];
     for (index, (path, text, encoding)) in [
         (&win1252, expected_texts[0], expected_encodings[0]),
         (&utf16, expected_texts[1], expected_encodings[1]),

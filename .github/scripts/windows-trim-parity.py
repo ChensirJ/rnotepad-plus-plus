@@ -1400,6 +1400,7 @@ def main():
                             f"text={contents().hex()}")
                     send(frame, 2052, 0, 0)
                     time.sleep(0.1)
+                    send(view, 2025, 0)
                     send(frame, 0x0111, command)
                     time.sleep(0.2)
                     appended = contents()[len(fixture):]

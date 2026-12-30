@@ -198,6 +198,18 @@ fn decode_document_bytes(bytes: &[u8]) -> (String, &'static str) {
             ),
         };
     }
+    // Notepad++ detects UTF-16LE without BOM through IsTextUnicode; the
+    // alternating NUL high bytes below mirror that detection for text files.
+    if bytes.len() > 3
+        && bytes.len() % 2 == 0
+        && bytes[0] != 0
+        && bytes[1] == 0
+        && bytes.iter().skip(1).step_by(2).filter(|&&b| b == 0).count()
+            * 10
+            >= bytes.len() / 2 * 6
+    {
+        return (decode_utf16(bytes, true), "UTF-16LE-NoBOM");
+    }
     match String::from_utf8(bytes.to_vec()) {
         Ok(text) => (text, "UTF-8"),
         Err(error) => (
@@ -242,6 +254,13 @@ fn encode_document_text(output: &str, encoding: &str) -> io::Result<Vec<u8>> {
             let mut bytes = vec![0xFE, 0xFF];
             for unit in output.encode_utf16() {
                 bytes.extend_from_slice(&unit.to_be_bytes());
+            }
+            Ok(bytes)
+        }
+        "UTF-16LE-NoBOM" => {
+            let mut bytes = Vec::new();
+            for unit in output.encode_utf16() {
+                bytes.extend_from_slice(&unit.to_le_bytes());
             }
             Ok(bytes)
         }

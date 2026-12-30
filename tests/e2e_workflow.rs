@@ -2842,11 +2842,12 @@ fn editing_feature_matrix_preserves_crlf_and_encoding_on_save() {
 #[test]
 fn editing_feature_matrix_round_trips_utf_boms_and_utf16() {
     let dir = std::env::temp_dir();
-    let cases: [(&str, &[u8], &str); 4] = [
+    let cases: [(&str, &[u8], &str); 5] = [
         ("bom", &[0xEF, 0xBB, 0xBF, b'c', b'a', b'f', 0xC3, 0xA9, b'\n'], "UTF-8-BOM"),
         ("le", &[0xFF, 0xFE, b'c',0, b'a',0, b'f',0, 0xE9,0, b'\n',0], "UTF-16LE"),
         ("be", &[0xFE, 0xFF, 0,b'c', 0,b'a', 0,b'f', 0,0xE9, 0,b'\n'], "UTF-16BE"),
         ("ansi", &[b'c', b'a', b'f', 0xE9, b'\n'], "Windows-1252"),
+        ("nobom", &[b'c',0,b'a',0,b'f',0,0xE9,0,b'\n',0], "UTF-16LE-NoBOM"),
     ];
     for (name, bytes, encoding) in cases {
         let path = dir.join(format!("rnp-bom-{name}-{}.txt", std::process::id()));
