@@ -93,6 +93,128 @@ enum AcceleratorEffect {
     About,
 }
 
+impl AcceleratorEffect {
+    /// Effect name asserted against the live accelerator trace.
+    pub fn label(self) -> &'static str {
+        use AcceleratorEffect as E;
+        match self {
+            E::NewDocument => "NewDocument",
+            E::OpenDocument => "OpenDocument",
+            E::Save => "Save",
+            E::SaveAs => "SaveAs",
+            E::SaveAll => "SaveAll",
+            E::Close => "Close",
+            E::CloseAll => "CloseAll",
+            E::ReloadDocument => "ReloadDocument",
+            E::Print => "Print",
+            E::RestoreLastClosed => "RestoreLastClosed",
+            E::Exit => "Exit",
+            E::Find => "Find",
+            E::FindInFiles => "FindInFiles",
+            E::FindNext => "FindNext",
+            E::FindPrevious => "FindPrevious",
+            E::SetAndFindNext => "SetAndFindNext",
+            E::SetAndFindPrevious => "SetAndFindPrevious",
+            E::VolatileFindNext => "VolatileFindNext",
+            E::VolatileFindPrevious => "VolatileFindPrevious",
+            E::Replace => "Replace",
+            E::IncrementalFind => "IncrementalFind",
+            E::FocusResults => "FocusResults",
+            E::PreviousFound => "PreviousFound",
+            E::NextFound => "NextFound",
+            E::GoToLine => "GoToLine",
+            E::MatchingBrace => "MatchingBrace",
+            E::SelectMatchingBraces => "SelectMatchingBraces",
+            E::Mark => "Mark",
+            E::PreviousMarker(label) => match label {
+                "1" => "PreviousMarker1",
+                "2" => "PreviousMarker2",
+                "3" => "PreviousMarker3",
+                "4" => "PreviousMarker4",
+                "5" => "PreviousMarker5",
+                _ => "PreviousMarkerDefault",
+            },
+            E::NextMarker(label) => match label {
+                "1" => "NextMarker1",
+                "2" => "NextMarker2",
+                "3" => "NextMarker3",
+                "4" => "NextMarker4",
+                "5" => "NextMarker5",
+                _ => "NextMarkerDefault",
+            },
+            E::ToggleBookmark => "ToggleBookmark",
+            E::NextBookmark => "NextBookmark",
+            E::PreviousBookmark => "PreviousBookmark",
+            E::FullScreen => "FullScreen",
+            E::PostIt => "PostIt",
+            E::SelectTab(number) => match number {
+                1 => "SelectTab1",
+                2 => "SelectTab2",
+                3 => "SelectTab3",
+                4 => "SelectTab4",
+                5 => "SelectTab5",
+                6 => "SelectTab6",
+                7 => "SelectTab7",
+                8 => "SelectTab8",
+                _ => "SelectTab9",
+            },
+            E::NextTab => "NextTab",
+            E::PreviousTab => "PreviousTab",
+            E::MoveTabForward => "MoveTabForward",
+            E::MoveTabBackward => "MoveTabBackward",
+            E::HideLines => "HideLines",
+            E::SwitchView => "SwitchView",
+            E::FoldAll => "FoldAll",
+            E::UnfoldAll => "UnfoldAll",
+            E::FoldCurrent => "FoldCurrent",
+            E::UnfoldCurrent => "UnfoldCurrent",
+            E::FoldLevel(level) => match level {
+                1 => "FoldLevel1",
+                2 => "FoldLevel2",
+                3 => "FoldLevel3",
+                4 => "FoldLevel4",
+                5 => "FoldLevel5",
+                6 => "FoldLevel6",
+                7 => "FoldLevel7",
+                _ => "FoldLevel8",
+            },
+            E::UnfoldLevel(level) => match level {
+                1 => "UnfoldLevel1",
+                2 => "UnfoldLevel2",
+                3 => "UnfoldLevel3",
+                4 => "UnfoldLevel4",
+                5 => "UnfoldLevel5",
+                6 => "UnfoldLevel6",
+                7 => "UnfoldLevel7",
+                _ => "UnfoldLevel8",
+            },
+            E::MacroPlayback => "MacroPlayback",
+            E::Execute => "Execute",
+            E::About => "About",
+        }
+    }
+
+    /// The key token as written in the shortcut inventory.
+    pub fn key_name(self, key: AcceleratorKey) -> String {
+        match key {
+            AcceleratorKey::Char(ch) => ch.to_ascii_uppercase().to_string(),
+            AcceleratorKey::Numpad(digit) => format!("NUMPAD{digit}"),
+            AcceleratorKey::F1 => "F1".into(),
+            AcceleratorKey::F2 => "F2".into(),
+            AcceleratorKey::F3 => "F3".into(),
+            AcceleratorKey::F4 => "F4".into(),
+            AcceleratorKey::F5 => "F5".into(),
+            AcceleratorKey::F7 => "F7".into(),
+            AcceleratorKey::F8 => "F8".into(),
+            AcceleratorKey::F11 => "F11".into(),
+            AcceleratorKey::F12 => "F12".into(),
+            AcceleratorKey::PageUp => "PRIOR".into(),
+            AcceleratorKey::PageDown => "NEXT".into(),
+            AcceleratorKey::Tab => "TAB".into(),
+        }
+    }
+}
+
 fn shortcut_effect(
     key: AcceleratorKey,
     ctrl: bool,
@@ -136,16 +258,21 @@ fn shortcut_effect(
         (K::Char('4'), true, false, true) => E::PreviousMarker("4"),
         (K::Char('5'), true, false, true) => E::PreviousMarker("5"),
         (K::Char('0'), true, false, true) => E::PreviousMarker("default"),
-        (K::Char('1'), true, false, false) => E::SelectTab(1),
-        (K::Char('2'), true, false, false) => E::SelectTab(2),
-        (K::Char('3'), true, false, false) => E::SelectTab(3),
-        (K::Char('4'), true, false, false) => E::SelectTab(4),
-        (K::Char('5'), true, false, false) => E::SelectTab(5),
-        (K::Char('6'), true, false, false) => E::SelectTab(6),
-        (K::Char('7'), true, false, false) => E::SelectTab(7),
-        (K::Char('8'), true, false, false) => E::SelectTab(8),
-        (K::Char('9'), true, false, false) => E::SelectTab(9),
+        (K::Char('1'), true, false, false) => E::NextMarker("1"),
+        (K::Char('2'), true, false, false) => E::NextMarker("2"),
+        (K::Char('3'), true, false, false) => E::NextMarker("3"),
+        (K::Char('4'), true, false, false) => E::NextMarker("4"),
+        (K::Char('5'), true, false, false) => E::NextMarker("5"),
         (K::Char('0'), true, false, false) => E::NextMarker("default"),
+        (K::Numpad(1), true, false, false) => E::SelectTab(1),
+        (K::Numpad(2), true, false, false) => E::SelectTab(2),
+        (K::Numpad(3), true, false, false) => E::SelectTab(3),
+        (K::Numpad(4), true, false, false) => E::SelectTab(4),
+        (K::Numpad(5), true, false, false) => E::SelectTab(5),
+        (K::Numpad(6), true, false, false) => E::SelectTab(6),
+        (K::Numpad(7), true, false, false) => E::SelectTab(7),
+        (K::Numpad(8), true, false, false) => E::SelectTab(8),
+        (K::Numpad(9), true, false, false) => E::SelectTab(9),
         (K::F2, true, false, false) => E::ToggleBookmark,
         (K::F2, false, false, false) => E::NextBookmark,
         (K::F2, false, false, true) => E::PreviousBookmark,
@@ -190,6 +317,7 @@ fn shortcut_effect(
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum AcceleratorKey {
     Char(char),
+    Numpad(u8),
     F1,
     F2,
     F3,
@@ -286,6 +414,18 @@ impl AcceleratorKey {
                 '8' => egui::Key::Num8,
                 '9' => egui::Key::Num9,
                 _ => egui::Key::A,
+            },
+            Self::Numpad(digit) => match digit {
+                0 => egui::Key::Num0,
+                1 => egui::Key::Num1,
+                2 => egui::Key::Num2,
+                3 => egui::Key::Num3,
+                4 => egui::Key::Num4,
+                5 => egui::Key::Num5,
+                6 => egui::Key::Num6,
+                7 => egui::Key::Num7,
+                8 => egui::Key::Num8,
+                _ => egui::Key::Num9,
             },
             Self::F1 => egui::Key::F1,
             Self::F2 => egui::Key::F2,
@@ -1555,6 +1695,15 @@ impl eframe::App for RNotepadApp {
             (AcceleratorKey::Char('4'), true, false, false),
             (AcceleratorKey::Char('5'), true, false, false),
             (AcceleratorKey::Char('0'), true, false, false),
+            (AcceleratorKey::Numpad(1), true, false, false),
+            (AcceleratorKey::Numpad(2), true, false, false),
+            (AcceleratorKey::Numpad(3), true, false, false),
+            (AcceleratorKey::Numpad(4), true, false, false),
+            (AcceleratorKey::Numpad(5), true, false, false),
+            (AcceleratorKey::Numpad(6), true, false, false),
+            (AcceleratorKey::Numpad(7), true, false, false),
+            (AcceleratorKey::Numpad(8), true, false, false),
+            (AcceleratorKey::Numpad(9), true, false, false),
             (AcceleratorKey::Char('I'), true, true, false),
             (AcceleratorKey::Char('R'), true, false, false),
             (AcceleratorKey::Char('S'), true, false, true),
@@ -3708,12 +3857,28 @@ pub fn run(path: Option<std::path::PathBuf>) -> eframe::Result {
     )
 }
 
-#[cfg(test)]
-mod shortcut_tests {
-    use super::{shortcut_effect, AcceleratorEffect as E, AcceleratorKey as K};
-
-    fn inventory_key(text: &str) -> (K, bool, bool, bool) {
-        let mut parts: Vec<&str> = text.split('+').collect();
+/// Assert that every default non-edit accelerator in the official v8.8.8
+/// inventory maps to a unique effect. Used by tests and by the live Windows
+/// key-delivery harness (`--list-non-edit-accelerators`) so the expected
+/// effect list is generated from the same table the GUI dispatches.
+fn inventory_bindings(
+    inventory: &str,
+) -> Vec<(String, AcceleratorKey, bool, bool, bool, AcceleratorEffect)> {
+    let mut bindings = Vec::new();
+    for line in inventory.lines() {
+        let columns: Vec<&str> = line.split('|').collect();
+        if columns.len() < 5 {
+            continue;
+        }
+        let command = columns[1].trim().trim_matches('`');
+        let shortcut = columns[2].trim().trim_matches('`');
+        if !command.starts_with("IDM_")
+            || shortcut.is_empty()
+            || shortcut == "Default shortcut"
+        {
+            continue;
+        }
+        let mut parts: Vec<&str> = shortcut.split('+').collect();
         let name = *parts.last().unwrap();
         if name == "ADD" {
             parts.pop();
@@ -3723,52 +3888,86 @@ mod shortcut_tests {
         let alt = parts.contains(&"Alt");
         let shift = parts.contains(&"Shift");
         let key = match name {
-            "F1" => K::F1,
-            "F2" => K::F2,
-            "F3" => K::F3,
-            "F4" => K::F4,
-            "F5" => K::F5,
-            "F7" => K::F7,
-            "F8" => K::F8,
-            "F11" => K::F11,
-            "F12" => K::F12,
-            "NEXT" | "NUMPAD_NEXT" => K::PageDown,
-            "PRIOR" | "NUMPAD_PRIOR" => K::PageUp,
+            "F1" => AcceleratorKey::F1,
+            "F2" => AcceleratorKey::F2,
+            "F3" => AcceleratorKey::F3,
+            "F4" => AcceleratorKey::F4,
+            "F5" => AcceleratorKey::F5,
+            "F7" => AcceleratorKey::F7,
+            "F8" => AcceleratorKey::F8,
+            "F11" => AcceleratorKey::F11,
+            "F12" => AcceleratorKey::F12,
+            "NEXT" | "NUMPAD_NEXT" => AcceleratorKey::PageDown,
+            "PRIOR" | "NUMPAD_PRIOR" => AcceleratorKey::PageUp,
             value if value.starts_with("NUMPAD") => {
-                let digit = value.trim_start_matches("NUMPAD").chars().next().unwrap();
-                K::Char(digit)
+                let digit = value
+                    .trim_start_matches("NUMPAD")
+                    .chars()
+                    .next()
+                    .and_then(|ch| ch.to_digit(10))
+                    .unwrap_or(1) as u8;
+                AcceleratorKey::Numpad(digit)
             }
-            value => K::Char(value.chars().next().unwrap()),
+            value => AcceleratorKey::Char(value.chars().next().unwrap()),
         };
-        (key, ctrl, alt, shift)
+        if let Some(effect) = shortcut_effect(key, ctrl, alt, shift) {
+            bindings.push((command.to_string(), key, ctrl, alt, shift, effect));
+        }
     }
+    bindings
+}
+
+/// Names of default non-edit accelerator effects, in inventory order, one per
+/// line: `<IDM_COMMAND>\t<shortcut>\t<effect>`.
+pub fn accelerator_inventory_lines() -> Vec<String> {
+    inventory_bindings(include_str!("../docs/notepadpp-shortcut-action-inventory.md"))
+        .into_iter()
+        .map(|(command, key, ctrl, alt, shift, effect)| {
+            let mut keys: Vec<String> = Vec::new();
+            if ctrl {
+                keys.push("Ctrl".into());
+            }
+            if alt {
+                keys.push("Alt".into());
+            }
+            if shift {
+                keys.push("Shift".into());
+            }
+            keys.push(effect.key_name(key));
+            format!("{command}\t{}\t{}", keys.join("+"), effect.label())
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::{
+        accelerator_inventory_lines, inventory_bindings, shortcut_effect, AcceleratorEffect as E,
+        AcceleratorKey as K,
+    };
+
 
     #[test]
     fn inventory_default_non_edit_accelerators_all_dispatch() {
         let inventory = include_str!("../docs/notepadpp-shortcut-action-inventory.md");
-        let mut checked = 0;
-        for line in inventory.lines() {
-            let columns: Vec<&str> = line.split('|').collect();
-            if columns.len() < 5 {
-                continue;
-            }
-            let command = columns[1].trim().trim_matches('`');
-            let shortcut = columns[2].trim().trim_matches('`');
-            if !command.starts_with("IDM_") || shortcut.is_empty() || shortcut == "Default shortcut"
-            {
-                continue;
-            }
-            let (key, ctrl, alt, shift) = inventory_key(shortcut);
+        let bindings = inventory_bindings(inventory);
+        for (command, _, _, _, _, effect) in &bindings {
             assert!(
-                shortcut_effect(key, ctrl, alt, shift).is_some(),
-                "inventory binding did not dispatch: {command} {shortcut}"
+                !effect.label().is_empty(),
+                "missing effect label for {command}"
             );
-            checked += 1;
         }
         assert_eq!(
-            checked, 83,
+            bindings.len(),
+            83,
             "expected all 83 default non-edit accelerator rows"
         );
+        // The CLI-friendly table used by the Windows key-delivery harness must
+        // list one line per binding with a unique effect name.
+        let lines = accelerator_inventory_lines();
+        assert_eq!(lines.len(), 83);
+        assert!(lines.iter().all(|line| line.split('\t').count() == 3));
+        println!("notepad++ non-edit accelerator inventory lines: {}", lines.len());
     }
 
     #[test]

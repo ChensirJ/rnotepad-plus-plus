@@ -32,6 +32,17 @@ fn run() -> Result<(), String> {
         #[cfg(not(feature = "gui"))]
         return Err("GUI support is disabled; rebuild with --features gui".into());
     }
+    if first.as_deref() == Some("--list-non-edit-accelerators") {
+        #[cfg(feature = "gui")]
+        {
+            for line in rnotepad_plus_plus::gui::accelerator_inventory_lines() {
+                println!("{line}");
+            }
+            return Ok(());
+        }
+        #[cfg(not(feature = "gui"))]
+        return Err("GUI support is disabled; rebuild with --features gui".into());
+    }
     if first.as_deref() == Some("--version") || first.as_deref() == Some("-V") {
         println!("Rnotepad ++ {}", env!("CARGO_PKG_VERSION"));
         return Ok(());

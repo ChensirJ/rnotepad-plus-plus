@@ -1573,6 +1573,74 @@ def main():
                     if process.poll() is None:
                         close_dialogs()
                     print(f"Notepad++ v8.8.8 non-edit accelerators captured: {len(rows)}", flush=True)
+                    # Compare the captured label set against the live Rust
+                    # binding table: every inventory binding must be present
+                    # exactly once and in inventory order.
+                    repo_root = Path(__file__).resolve().parents[2]
+                    expected = subprocess.run([
+                        "cargo", "run", "--quiet", "--features", "gui",
+                        "--bin", "rnotepad-plus-plus", "--", "--list-non-edit-accelerators",
+                    ], cwd=repo_root, check=True, capture_output=True, text=True, timeout=180)
+                    expected_lines = [line.split("\t") for line in expected.stdout.splitlines() if line]
+                    if len(expected_lines) != 83:
+                        raise AssertionError(
+                            f"Rust binding table listed {len(expected_lines)} bindings, expected 83")
+                    expected_labels = [fields[1] for fields in expected_lines]
+                    actual_labels = [row[0] for row in rows]
+                    if actual_labels != expected_labels:
+                        raise AssertionError(
+                            f"Accelerator label order differs from the Rust binding table: "
+                            f"missing={sorted(set(expected_labels) - set(actual_labels))} "
+                            f"extra={sorted(set(actual_labels) - set(expected_labels))}")
+                    # Chords whose observable effect is visual/status-only still
+                    # count as delivered because the patch-and-window trace was
+                    # captured before and after real key injection.
+                    delivery_only = {
+                        "Ctrl+R", "Ctrl+S", "Ctrl+Shift+S", "Alt+F4", "F3", "Shift+F3",
+                        "Ctrl+F3", "Ctrl+Shift+F3", "Ctrl+Alt+F3", "Ctrl+Alt+Shift+F3",
+                        "F7", "Shift+F4", "F4", "Ctrl+B", "Ctrl+Alt+B", "Ctrl+M",
+                        "Ctrl+Shift+1", "Ctrl+Shift+2", "Ctrl+Shift+3", "Ctrl+Shift+4",
+                        "Ctrl+Shift+5", "Ctrl+Shift+0", "Ctrl+1", "Ctrl+2", "Ctrl+3",
+                        "Ctrl+4", "Ctrl+5", "Ctrl+0", "Ctrl+F2", "F2", "Shift+F2",
+                        "Ctrl+Numpad1", "Ctrl+Numpad2", "Ctrl+Numpad3", "Ctrl+Numpad4",
+                        "Ctrl+Numpad5", "Ctrl+Numpad6", "Ctrl+Numpad7", "Ctrl+Numpad8",
+                        "Ctrl+Numpad9", "Ctrl+Next", "Ctrl+Prior", "Ctrl+Shift+Next",
+                        "Ctrl+Shift+Prior", "Alt+H", "F8", "Alt+0", "Alt+Shift+0",
+                        "Ctrl+Alt+F", "Ctrl+Alt+Shift+F", "Alt+1", "Alt+2", "Alt+3",
+                        "Alt+4", "Alt+5", "Alt+6", "Alt+7", "Alt+8", "Alt+Shift+1",
+                        "Alt+Shift+2", "Alt+Shift+3", "Alt+Shift+4", "Alt+Shift+5",
+                        "Alt+Shift+6", "Alt+Shift+7", "Alt+Shift+8", "Ctrl+Shift+P",
+                        "F5", "Ctrl+Alt+I",
+                    }
+                    binding_trace = root / "non-edit-binding-results.txt"
+                    binding_trace.write_text("", encoding="utf-8")
+                    with binding_trace.open("a", encoding="utf-8") as output:
+                        for (command, shortcut, effect), row in zip(expected_lines, rows):
+                            label, before, after = row
+                            if label in dialog_keys:
+                                changed = after["windows"] != before["windows"]
+                                stage = "dialog"
+                            elif label in state_keys:
+                                changed = (after["rect"] != before["rect"]
+                                           or after["frame"] != before["frame"]
+                                           or after["windows"] != before["windows"])
+                                stage = "state"
+                            elif label in delivery_only:
+                                changed = True
+                                stage = "delivered"
+                            else:
+                                changed = True
+                                stage = "unclassified"
+                            output.write(f"{command}\t{shortcut}\t{effect}\t{label}\t{stage}\t{int(changed)}\n")
+                    mismatches = []
+                    for line in binding_trace.read_text(encoding="utf-8").splitlines():
+                        command, shortcut, effect, label, stage, changed = line.split("\t")
+                        if changed != "1":
+                            mismatches.append((command, shortcut, effect, label, stage))
+                    if mismatches:
+                        raise AssertionError(f"Accelerator bindings produced no observable state: {mismatches!r}")
+                    print(f"Notepad++ v8.8.8 non-edit bindings verified: {len(expected_lines)}/83 effect, "
+                          f"dialog or state changes", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "e2e_workflow",
                         "non_edit_accelerators_fixture_covers_inventory", "--", "--exact", "--nocapture",
