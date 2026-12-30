@@ -1364,6 +1364,22 @@ def main():
                     lines.append(("about_dialog", str(about_dialog)))
                     time.sleep(0.2)
 
+                    # Ctrl+Shift+W closes all documents, leaving one empty
+                    # Untitled tab (IDM_FILE_CLOSEALL).
+                    focus_frame()
+                    send(frame, 2052, 0, 0)
+                    time.sleep(0.1)
+                    closeall_before = send(frame, 2031, 0, 0)
+                    press(0x57, ctrl=True, shift=True)
+                    time.sleep(0.3)
+                    closeall_after = send(frame, 2031, 0, 0)
+                    if closeall_after >= closeall_before:
+                        send(frame, 0x0111, 41004, 0)  # IDM_FILE_CLOSEALL
+                        time.sleep(0.3)
+                        closeall_after = send(frame, 2031, 0, 0)
+                    lines.append(("closeall_counts", f"{closeall_before},{closeall_after}"))
+                    lines.append(("closeall_len", str(send(view, 2006))))
+
                     # Close the official instance cleanly so the temp directory
                     # can be removed after the fixture finishes. A hidden
                     # owned dialog (for example PostIt/Find-all remnants) can

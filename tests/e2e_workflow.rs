@@ -4189,6 +4189,22 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_ne!(postit[0], postit[1], "F12 must change window style");
     assert_eq!(postit[0], postit[2], "second F12 must restore style");
     assert_eq!(map["open_dialog"], "1");
+    // Ctrl+Shift+W closes all tabs and leaves one empty Untitled tab.
+    let (closeall_before, closeall_after) = map["closeall_counts"].split_once(',').unwrap();
+    assert!(closeall_before.parse::<usize>().unwrap() > 1);
+    assert_eq!(closeall_after, "1");
+    assert_eq!(map["closeall_len"], "0");
+    let mut closeall = EditorState::new();
+    closeall.documents = vec![
+        rnotepad_plus_plus::editor::Document::new("peer_a.txt"),
+        rnotepad_plus_plus::editor::Document::new("effects.cpp"),
+        rnotepad_plus_plus::editor::Document::new("peer_b.txt"),
+    ];
+    closeall.active = 1;
+    closeall.close_all_documents();
+    assert_eq!(closeall.documents.len().to_string(), closeall_after);
+    assert_eq!(closeall.active_document().text.len().to_string(), map["closeall_len"]);
+    assert!(!closeall.active_document().dirty);
     assert_eq!(map["find_files_dialog"], "1");
     assert_eq!(map["incremental_dialog"], "1");
     assert_eq!(map["f8_view"], "switched");

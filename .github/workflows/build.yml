@@ -243,7 +243,7 @@ jobs:
           fi
           for theme in dark light; do
             python3 .github/scripts/gui-screenshot-baseline.py "$binary" \
-              --theme "$theme" --verify-locators --update-if-missing \
+              --theme "$theme" --verify-locators \
               --artifact-dir gui-baseline-artifacts
           done
         env:
