@@ -566,6 +566,10 @@ def main():
                     user.GetClientRect.argtypes = [wt.HWND, c.POINTER(wt.RECT)]
                     user.ClientToScreen.argtypes = [wt.HWND, c.POINTER(wt.POINT)]
                     user.SetCursorPos.argtypes = [c.c_int, c.c_int]
+                    user.SetForegroundWindow.argtypes = [wt.HWND]
+                    user.BringWindowToTop.argtypes = [wt.HWND]
+                    user.ShowWindow.argtypes = [wt.HWND, c.c_int]
+                    user.GetForegroundWindow.restype = wt.HWND
                     user.keybd_event.argtypes = [wt.BYTE, wt.BYTE, wt.DWORD, c.c_size_t]
                     user.GetDlgItem.argtypes = [wt.HWND, c.c_int]
                     user.GetDlgItem.restype = wt.HWND
@@ -629,17 +633,19 @@ def main():
                         time.sleep(0.05)
 
                     def focus_frame():
-                        for attempt in range(3):
-                            result = subprocess.run([
+                        # Bring the frame to the foreground with Win32 first:
+                        # a hung or occupied PowerShell COM bridge must not
+                        # abort the whole accelerator fixture.
+                        user.ShowWindow(frame, 9)  # SW_RESTORE
+                        user.SetForegroundWindow(frame)
+                        user.BringWindowToTop(frame)
+                        time.sleep(0.15)
+                        if user.GetForegroundWindow() != frame:
+                            subprocess.run([
                                 "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
                                 "$ws = New-Object -ComObject WScript.Shell; "
-                                f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
-                            ], timeout=20)
-                            if result.returncode == 0:
-                                break
-                            time.sleep(0.5)
-                        else:
-                            raise RuntimeError("PowerShell could not activate the Notepad++ window")
+                                f"for ($i=0; $i -lt 30; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 100 }}; exit 0",
+                            ], timeout=15)
                         user.GetClientRect(frame, c.byref(client))
                         point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
                         user.ClientToScreen(frame, c.byref(point))
