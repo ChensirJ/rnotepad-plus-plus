@@ -793,11 +793,33 @@ def main():
                     # Ctrl+S saves the active document and clears the modified
                     # flag; Ctrl+Shift+S does the same for all dirty documents
                     # and opens Save As without writing changes.
+                    # Scintilla runs in another process; allocate the text
+                    # buffer there instead of passing a local ctypes pointer.
+                    PROCESS_VM = 0x0008 | 0x0020 | 0x0002  # OP|READ|WRITE
+                    MEM_COMMIT_RESERVE = 0x3000
+                    PAGE_READWRITE = 0x04
+                    kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+                    kernel.OpenProcess.restype = w.HANDLE
+                    kernel.VirtualAllocEx.argtypes = [w.HANDLE, c.c_void_p, c.c_size_t, w.DWORD, w.DWORD]
+                    kernel.VirtualAllocEx.restype = c.c_void_p
+                    kernel.VirtualFreeEx.argtypes = [w.HANDLE, c.c_void_p, c.c_size_t, w.DWORD]
+                    kernel.VirtualFreeEx.restype = w.BOOL
+                    kernel.WriteProcessMemory.argtypes = [w.HANDLE, c.c_void_p, c.c_void_p, c.c_size_t, c.POINTER(c.c_size_t)]
+                    kernel.WriteProcessMemory.restype = w.BOOL
+                    target_handle = kernel.OpenProcess(PROCESS_VM, False, process.pid)
                     def insert_byte(byte):
-                        buf = c.create_string_buffer(byte)
-                        send(view, 2160, 0, 0)
-                        send(view, 2003, 0, c.cast(buf, c.c_void_p).value)
-                        time.sleep(0.1)
+                        address = kernel.VirtualAllocEx(target_handle, None, len(byte) + 1,
+                                                        MEM_COMMIT_RESERVE, PAGE_READWRITE)
+                        buf = c.create_string_buffer(byte + b"\0", len(byte) + 1)
+                        written = c.c_size_t()
+                        kernel.WriteProcessMemory(target_handle, address, buf, len(byte) + 1,
+                                                  c.byref(written))
+                        try:
+                            send(view, 2160, 0, 0)
+                            send(view, 2003, 0, address)  # SCI_INSERTTEXT
+                            time.sleep(0.1)
+                        finally:
+                            kernel.VirtualFreeEx(target_handle, address, 0, 0x8000)  # MEM_RELEASE
 
                     insert_byte(b"X")
                     lines.append(("save_modify_before", str(send(view, 2159))))  # SCI_GETMODIFY
@@ -815,11 +837,9 @@ def main():
                     save_as_dialog = None
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
-                        for candidate in windows(None, "#32770", process.pid):
-                            if user.GetDlgItem(candidate, 2):
-                                save_as_dialog = candidate
-                                break
-                        if save_as_dialog:
+                        dialogs = windows(None, "#32770", process.pid)
+                        if dialogs:
+                            save_as_dialog = dialogs[0]
                             break
                         time.sleep(0.05)
                     lines.append(("saveas_dialog", "1" if save_as_dialog else "0"))
