@@ -71,6 +71,8 @@ def verify_split_notifications(host, rows):
     for name in ("READY", "BEFORESHUTDOWN", "SHUTDOWN"):
         if [row[1:] for row in rows if row[0] == name] != [(1, 0)]:
             raise AssertionError(f"{host} expected one {name} with zero id: {rows!r}")
+    for name, sender, buffer_id in rows:
+        print(f"{host} split-view row: {name} sender_is_main={sender} buffer={buffer_id}", flush=True)
     print(f"{host} split-view notifications: {len(rows)} rows; READY before shutdown; {names.count('BUFFERACTIVATED')} view activations", flush=True)
 
 
