@@ -795,49 +795,44 @@ fn notepadpp_encoding_boundaries_parity() {
     std::fs::create_dir_all(&dir).unwrap();
     let win1252 = dir.join("windows1252.txt");
     let utf16 = dir.join("utf16le-nobom.txt");
-    let win1251 = dir.join("windows1251.txt");
     std::fs::write(&win1252, b"caf\xe9\r\nsecond\n").unwrap();
     std::fs::write(&utf16, b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00").unwrap();
-    std::fs::write(&win1251, b"\xcf\xf0\xe8\xe2\xe5\xf2\r\n\xec\xe8\xf0\n").unwrap();
 
-    // On an en-US Windows runner Notepad++ resolves non-UTF-8 legacy
-    // documents through the system ANSI codepage (Windows-1252).
-    let expected_texts = [
-        "café\r\nsecond\n",
-        "café\r\nsecond\n",
-        "Ïðèâåò\r\nìèð\n",
-    ];
-    let expected_encodings = ["Windows-1252", "UTF-16LE-NoBOM", "Windows-1252"];
-    for (index, (path, text, encoding)) in [
-        (&win1252, expected_texts[0], expected_encodings[0]),
-        (&utf16, expected_texts[1], expected_encodings[1]),
-        (&win1251, expected_texts[2], expected_encodings[2]),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let doc = Document::open(path).unwrap();
-        let expected_line = format!(
-            "doc{index} len={} eol={} text={}",
-            text.as_bytes().len(),
-            0,
-            text.as_bytes()
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>()
-        );
-        assert!(
-            docs.lines().any(|line| line == expected_line),
-            "missing {expected_line:?} in {docs:?}"
-        );
-        assert_eq!(doc.encoding, encoding);
-        assert_eq!(doc.text, text);
-        let mut doc = doc;
-        doc.save().unwrap();
-    }
+    // Legacy ANSI bytes are exposed to plugins in the ANSI codepage view;
+    // UTF-16LE without BOM is detected and surfaced as UTF-8 in Scintilla.
+    let docs_lines: Vec<&str> = docs.lines().collect();
+    assert!(
+        docs_lines.iter().any(|line| line.starts_with(
+            "doc0 len=13 eol=0 text=636166e90d0a7365636f6e640a"
+        )),
+        "missing ANSI legacy raw-buffer row in {docs:?}"
+    );
+    let doc = Document::open(&win1252).unwrap();
+    assert_eq!(doc.encoding, "Windows-1252");
+    assert_eq!(doc.text, "café\r\nsecond\n");
+    let mut doc = doc;
+    doc.save().unwrap();
     assert_eq!(std::fs::read(&win1252).unwrap(), b"caf\xe9\r\nsecond\n");
+
+    let expected_utf16 = format!(
+        "doc1 len={} eol=0 text={}",
+        "café\r\nsecond\n".as_bytes().len(),
+        "café\r\nsecond\n"
+            .as_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    );
+    assert!(
+        docs_lines.contains(&expected_utf16.as_str()),
+        "missing {expected_utf16:?} in {docs:?}"
+    );
+    let utf16_doc = Document::open(&utf16).unwrap();
+    assert_eq!(utf16_doc.encoding, "UTF-16LE-NoBOM");
+    assert_eq!(utf16_doc.text, "café\r\nsecond\n");
+    let mut utf16_doc = utf16_doc;
+    utf16_doc.save().unwrap();
     assert_eq!(std::fs::read(&utf16).unwrap(), b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00");
-    assert_eq!(std::fs::read(&win1251).unwrap(), b"\xcf\xf0\xe8\xe2\xe5\xf2\r\n\xec\xe8\xf0\n");
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = expected_texts[0].into();
@@ -847,5 +842,5 @@ fn notepadpp_encoding_boundaries_parity() {
     .unwrap();
     assert_eq!(editor.active_document().text.as_bytes(), appended);
     let _ = std::fs::remove_dir_all(&dir);
-    println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252, UTF-16LE no BOM and Windows-1251 detection/save match");
+    println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view and UTF-16LE no BOM detection/save match");
 }

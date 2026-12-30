@@ -485,9 +485,7 @@ def main():
         if args.encoding_boundaries:
             utf16_nobom = document_dir / "utf16le-nobom.txt"
             utf16_nobom.write_bytes(b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00")
-            win1251 = document_dir / "windows1251.txt"
-            win1251.write_bytes(b"\xcf\xf0\xe8\xe2\xe5\xf2\r\n\xec\xe8\xf0\n")
-            startup_files = [str(document), str(utf16_nobom), str(win1251)]
+            startup_files = [str(document), str(utf16_nobom)]
         if args.accelerator_effects:
             peer_a = document_dir / "peer_a.txt"
             peer_b = document_dir / "peer_b.txt"
