@@ -540,6 +540,7 @@ def main():
                     user.keybd_event.argtypes = [wt.BYTE, wt.BYTE, wt.DWORD, c.c_size_t]
                     user.GetDlgItem.argtypes = [wt.HWND, c.c_int]
                     user.GetDlgItem.restype = wt.HWND
+                    user.IsWindowVisible.argtypes = [wt.HWND]
                     user.SendMessageW.argtypes = [wt.HWND, wt.UINT, pointer, w.LPARAM]
                     user.SendMessageW.restype = w.LPARAM
                     user.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
@@ -881,12 +882,21 @@ def main():
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
                         for candidate in windows(None, "#32770", process.pid):
-                            if user.GetDlgItem(candidate, 1602):
+                            replace_field_probe = user.GetDlgItem(candidate, 1602)
+                            if replace_field_probe and user.IsWindowVisible(replace_field_probe):
                                 replace_dialog = candidate
                                 break
                         if replace_dialog:
                             break
                         time.sleep(0.05)
+                    if not replace_dialog:
+                        send(frame, 0x0111, 43003, 0)  # IDM_SEARCH_REPLACE
+                        time.sleep(0.2)
+                        for candidate in windows(None, "#32770", process.pid):
+                            replace_field_probe = user.GetDlgItem(candidate, 1602)
+                            if replace_field_probe and user.IsWindowVisible(replace_field_probe):
+                                replace_dialog = candidate
+                                break
                     if not replace_dialog:
                         raise RuntimeError("Notepad++ Replace dialog did not appear")
                     find_field = user.GetDlgItem(replace_dialog, 1601)
