@@ -740,6 +740,13 @@ def main():
                     lines.append(("tab_move_back_width", str(send(view, 2006))))
                     press(0x61, ctrl=True)  # Ctrl+Numpad1 selects first tab
                     lines.append(("tab_first_after_move_len", str(send(view, 2006))))
+                    # Ctrl+Numpad1..9 select the tab at that 1-based index and
+                    # clamp to the last tab when the index is past the end.
+                    numpad_lens = []
+                    for offset in range(9):
+                        press(0x61 + offset, ctrl=True)
+                        numpad_lens.append(str(send(view, 2006)))
+                    lines.append(("numpad_tab_lens", ",".join(numpad_lens)))
                     # Re-locate the effects.cpp tab after the move chords: the
                     # tab order may have changed, so never trust the old index.
                     restored_index = None
@@ -1306,12 +1313,19 @@ def main():
                     # available; create a secondary view with Goto Another View
                     # so the switch has an observable active-view change.
                     focus_frame()
+                    def active_view():
+                        probe = c.c_int(-1)
+                        send(frame, 2028, 0, c.cast(c.byref(probe), c.c_void_p).value)  # NPPM_GETCURRENTSCINTILLA
+                        return probe.value
                     press(0x77)  # F8 with only one view
                     lines.append(("f8_view", "single"))
                     user.PostMessageW(frame, 0x0111, 10001, 0)  # GOTO_ANOTHER_VIEW
                     time.sleep(0.3)
+                    view_before = active_view()
                     press(0x77)  # F8 switch to other view
                     time.sleep(0.2)
+                    view_after = active_view()
+                    lines.append(("f8_views", f"{view_before},{view_after}"))
                     lines.append(("f8_view", "switched"))
 
                     # F5 opens the Run dialog; F1 opens About.

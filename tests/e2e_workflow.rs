@@ -4212,6 +4212,27 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(map["find_files_dialog"], "1");
     assert_eq!(map["incremental_dialog"], "1");
     assert_eq!(map["f8_view"], "switched");
+    // F8 switches the active view index between 0 and 1.
+    let (f8_before, f8_after) = map["f8_views"].split_once(',').unwrap();
+    assert_ne!(f8_before, f8_after, "F8 must change active view");
+    // Ctrl+Numpad1..9 select 1-based tabs and clamp past the last tab.
+    let numpad_lens: Vec<usize> = map["numpad_tab_lens"]
+        .split(',')
+        .map(|value| value.parse().unwrap())
+        .collect();
+    assert_eq!(numpad_lens.len(), 9);
+    for index in 3..9 {
+        assert_eq!(
+            numpad_lens[index], numpad_lens[2],
+            "Ctrl+Numpad{} must clamp to the last tab", index + 1
+        );
+    }
+    for index in 0..3 {
+        assert!(
+            tab_lengths.contains(&numpad_lens[index]),
+            "Ctrl+Numpad{} selected a non-tab length {}", index + 1, numpad_lens[index]
+        );
+    }
     // Alt+Shift+1..8 unfold each level after Fold All; the official v8.8.8
     // trace expands both headers (1,1) for every chord after the first, so
     // each unfold leaves the fixture fully expanded.
