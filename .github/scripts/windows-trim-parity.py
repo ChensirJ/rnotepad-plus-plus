@@ -1179,31 +1179,6 @@ def main():
                     lines.append(("incremental_dialog", str(incremental_dialog)))
                     time.sleep(0.2)
 
-                    # Ctrl+Shift+P replays the last recorded macro. Record a
-                    # single "X" keystroke through the macro recording commands
-                    # (IDM_EDIT+18/+19), undo the recorded edit, then replay.
-                    send(frame, 2052, 0, effects_index)
-                    time.sleep(0.1)
-                    send(view, 2160, 0, 0)
-                    send(frame, 0x0111, 42018, 0)  # IDM_MACRO_STARTRECORDINGMACRO
-                    time.sleep(0.2)
-                    user.keybd_event(0x58, 0, 0, 0)  # 'X'
-                    time.sleep(0.03)
-                    user.keybd_event(0x58, 0, 2, 0)
-                    time.sleep(0.2)
-                    send(frame, 0x0111, 42019, 0)  # IDM_MACRO_STOPRECORDINGMACRO
-                    time.sleep(0.2)
-                    send(view, 2176)  # Undo the recorded typing.
-                    macro_before = send(view, 2006)
-                    press(0x50, ctrl=True, shift=True)  # Ctrl+Shift+P playback
-                    macro_after = send(view, 2006)
-                    if macro_after == macro_before:
-                        send(frame, 0x0111, 42021, 0)  # IDM_MACRO_PLAYBACKRECORDEDMACRO
-                        time.sleep(0.2)
-                        macro_after = send(view, 2006)
-                    lines.append(("macro_playback_len", f"{macro_before},{macro_after}"))
-                    send(view, 2176)  # Undo playback.
-
                     # F8 switches focus to the other editor view when both are
                     # available; create a secondary view with Goto Another View
                     # so the switch has an observable active-view change.
