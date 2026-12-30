@@ -2813,7 +2813,7 @@ def main():
                                       (42101, "sort-locale-boundary-descending")]:
                     # Reseed before each command so the full selection covers
                     # exactly the eight boundary lines.
-                    send(view, 2160, 0, len(fixture))
+                    send(view, 2160, 0, len(contents()))
                     send(frame, 0x0111, boundary_seed)
                     seeded = contents()
                     if b"item10" not in seeded or b"\xC3\xA9clair" not in seeded:
