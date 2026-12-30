@@ -671,6 +671,17 @@ def main():
                     press(0x21, ctrl=True)
                     lines.append(("tab_restore_len", str(send(view, 2006))))
 
+                    # Ctrl+N adds an empty tab; Ctrl+W closes it again.
+                    send(frame, 2052, 0, effects_index)
+                    time.sleep(0.1)
+                    lines.append(("open_before_new", str(send(frame, 2031, 0, 0))))
+                    press(0x4E, ctrl=True)  # Ctrl+N
+                    lines.append(("new_tab_count", str(send(frame, 2031, 0, 0))))
+                    lines.append(("new_tab_len", str(send(view, 2006))))
+                    press(0x57, ctrl=True)  # Ctrl+W closes the empty tab
+                    lines.append(("close_tab_count", str(send(frame, 2031, 0, 0))))
+                    lines.append(("close_tab_len", str(send(view, 2006))))
+
                     # Reload from disk after replacing the file.
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
@@ -680,6 +691,12 @@ def main():
                     time.sleep(0.2)
                     lines.append(("reload_len", str(send(view, 2006))))
                     lines.append(("reload_text_hex", contents().hex()))
+
+                    # Ctrl+Shift+W closes every tab and leaves one Untitled tab.
+                    press(0x57, ctrl=True, shift=True)
+                    time.sleep(0.2)
+                    lines.append(("close_all_count", str(send(frame, 2031, 0, 0))))
+                    lines.append(("close_all_len", str(send(view, 2006))))
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(
                         "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",

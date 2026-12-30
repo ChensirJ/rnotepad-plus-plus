@@ -3849,5 +3849,21 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(reload.active_document().text.as_bytes(), official_reload.as_slice());
     let _ = std::fs::remove_file(&reload_path);
 
-    println!("Notepad++ v8.8.8 non-edit accelerator per-command effects: bookmarks, matching braces, folding, tabs and reload match; trace rows {}", map.len());
+    // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
+    // remaining tabs and leaves one empty Untitled tab.
+    assert_eq!(map["open_before_new"], "3");
+    tabs.active = effects_index;
+    tabs.new_document();
+    assert_eq!(tabs.documents.len().to_string(), map["new_tab_count"]);
+    assert_eq!(tabs.active_document().text.len().to_string(), map["new_tab_len"]);
+    let new_index = tabs.active;
+    tabs.close_document(new_index);
+    assert_eq!(tabs.documents.len().to_string(), map["close_tab_count"]);
+    assert_eq!(tabs.active_document().text.len().to_string(), map["close_tab_len"]);
+    tabs.close_all_documents();
+    assert_eq!(tabs.documents.len().to_string(), map["close_all_count"]);
+    assert_eq!(tabs.active_document().title, "Untitled");
+    assert_eq!(tabs.active_document().text.len().to_string(), map["close_all_len"]);
+
+    println!("Notepad++ v8.8.8 non-edit accelerator per-command effects: bookmarks, matching braces, folding, tabs, close/new and reload match; trace rows {}", map.len());
 }
