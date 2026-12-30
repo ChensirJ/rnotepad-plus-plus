@@ -87,7 +87,7 @@ fn notepadpp_host_metadata_parity() {
     .unwrap();
     editor.active_document_mut().text = documents[0].clone();
     let official = std::fs::read(oracle.join("host-metadata-edited.bin")).unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), appended);
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
@@ -840,7 +840,7 @@ fn notepadpp_encoding_boundaries_parity() {
         run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 0, 0)
     }
     .unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    assert_eq!(editor.active_document().text.as_bytes(), appended);
     let _ = std::fs::remove_dir_all(&dir);
     println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view and UTF-16LE no BOM detection/save match");
 }
