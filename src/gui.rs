@@ -198,7 +198,7 @@ impl AcceleratorEffect {
     pub fn key_name(self, key: AcceleratorKey) -> String {
         match key {
             AcceleratorKey::Char(ch) => ch.to_ascii_uppercase().to_string(),
-            AcceleratorKey::Numpad(digit) => format!("NUMPAD{digit}"),
+            AcceleratorKey::Numpad(digit) => format!("Numpad{digit}"),
             AcceleratorKey::F1 => "F1".into(),
             AcceleratorKey::F2 => "F2".into(),
             AcceleratorKey::F3 => "F3".into(),
@@ -208,8 +208,8 @@ impl AcceleratorEffect {
             AcceleratorKey::F8 => "F8".into(),
             AcceleratorKey::F11 => "F11".into(),
             AcceleratorKey::F12 => "F12".into(),
-            AcceleratorKey::PageUp => "PRIOR".into(),
-            AcceleratorKey::PageDown => "NEXT".into(),
+            AcceleratorKey::PageUp => "Prior".into(),
+            AcceleratorKey::PageDown => "Next".into(),
             AcceleratorKey::Tab => "TAB".into(),
         }
     }

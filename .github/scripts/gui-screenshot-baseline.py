@@ -199,9 +199,17 @@ def main():
             if marker not in log:
                 raise AssertionError(f"Missing automation locator {marker} in GUI log:\n{log}")
     summary = summarize(width, height, pixels)
-    baseline_path = args.baseline_dir / f"{platform}-{args.theme}.json"
-    if args.update_if_missing and not baseline_path.is_file():
-        # First capture for this platform/theme: prove the capture is
+    sized_path = args.baseline_dir / f"{platform}-{args.theme}-{width}x{height}.json"
+    legacy_path = args.baseline_dir / f"{platform}-{args.theme}.json"
+    baseline_path = None
+    for candidate in (sized_path, legacy_path):
+        if candidate.is_file():
+            previous = json.loads(candidate.read_text(encoding="utf-8"))
+            if previous["width"] == width and previous["height"] == height:
+                baseline_path = candidate
+                break
+    if args.update_if_missing and baseline_path is None:
+        # First capture for this platform/theme/size: prove the capture is
         # deterministic by running it a second time, then publish the baseline
         # as an artifact (and copy it to the artifact directory for upload).
         width2, height2, pixels2, _ = run_capture(
@@ -210,23 +218,24 @@ def main():
         compare(summary, second, 0.0, 0.0)
         if args.artifact_dir:
             args.artifact_dir.mkdir(parents=True, exist_ok=True)
-            (args.artifact_dir / baseline_path.name).write_text(
+            (args.artifact_dir / sized_path.name).write_text(
                 json.dumps(summary, sort_keys=True) + "\n", encoding="utf-8")
         print(f"GUI screenshot determinism verified for {platform}/{args.theme}; "
-              f"publish baseline artifact {baseline_path.name} ({width}x{height})")
+              f"publish baseline artifact {sized_path.name} ({width}x{height})")
         return
-    if args.artifact_dir and baseline_path.is_file():
+    if args.artifact_dir and baseline_path is not None:
         args.artifact_dir.mkdir(parents=True, exist_ok=True)
-        (args.artifact_dir / baseline_path.name).write_text(
+        (args.artifact_dir / sized_path.name).write_text(
             json.dumps(summary, sort_keys=True) + "\n", encoding="utf-8")
     if args.update:
-        baseline_path.parent.mkdir(parents=True, exist_ok=True)
-        baseline_path.write_text(json.dumps(summary, sort_keys=True) + "\n", encoding="utf-8")
-        print(f"GUI screenshot baseline written: {baseline_path} "
+        sized_path.parent.mkdir(parents=True, exist_ok=True)
+        sized_path.write_text(json.dumps(summary, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"GUI screenshot baseline written: {sized_path} "
               f"({width}x{height}, regions={summary['regions']})")
         return
-    if not baseline_path.is_file():
-        raise SystemExit(f"Missing GUI baseline {baseline_path}; run with --update")
+    if baseline_path is None:
+        raise SystemExit(
+            f"Missing GUI baseline for {platform}/{args.theme} {width}x{height}; run with --update")
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
     mean_diff, fraction = compare(baseline, summary, args.max_mean_diff, args.max_sample_fraction)
     print(f"{platform} GUI {args.theme} screenshot matches baseline "
