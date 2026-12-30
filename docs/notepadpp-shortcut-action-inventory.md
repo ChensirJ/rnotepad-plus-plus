@@ -128,8 +128,11 @@ window state for `F11`/`Ctrl+N`, and clean exit for `Alt+F4`; tab-changing chord
 (`Ctrl+N`, `Ctrl+W`, `Ctrl+Shift+W`, `Ctrl+Shift+T`) run last against the
 unmodified fixture. Earlier trace evidence is recorded in
 [Windows job 162352800228](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52480258031/job/162352800228).
-A first per-command side-effect fixture now compares accelerator effects against
-the official binary in [Windows job 162470056258, run 52515055224](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52515055224/job/162470056258):
+A per-command side-effect fixture compares accelerator effects against the
+official binary. The original bookmarks/braces/folding/reload pass is
+[Windows job 162470056258, run 52515055224](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52515055224/job/162470056258). The expanded fixture adds Ctrl+N, Ctrl+W and
+Ctrl+Shift+W tab create/close effects and passed in [Windows job 162961154576, run 52658645188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52658645188/job/162961154576)
+(`accelerator effects captured: 36`, `bookmarks, matching braces, folding, tabs, close/new and reload match; trace rows 36`). Original fixture details:
 bookmark toggle/removal and next/previous with wrap, matching brace jump and
 selection, fold all/unfold all, fold/unfold current line and level 1/2,
 tab-next/tab-previous/tab-move-forward, and reload from disk. That run logged
