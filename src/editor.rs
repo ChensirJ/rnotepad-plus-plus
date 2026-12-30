@@ -6345,6 +6345,20 @@ impl EditorState {
                     }
                     changed = true;
                 }
+                // Scintilla's final LineEnd iteration for an unterminated last
+                // line inserts one separating space at the document end.
+                if changed && !text.is_empty() && !text.ends_with(['\r', '\n']) {
+                    let extra = if joined.ends_with(' ') { 0 } else { 1 };
+                    if extra == 1 {
+                        joined.push(' ');
+                        if anchor >= text.len() {
+                            anchor = joined.len();
+                        }
+                        if caret_pos >= text.len() {
+                            caret_pos = joined.len();
+                        }
+                    }
+                }
                 if changed {
                     self.save_undo();
                     let doc = self.active_document_mut();
