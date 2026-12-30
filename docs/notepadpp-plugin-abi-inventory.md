@@ -108,6 +108,11 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 - Document loading and saving in the editor now preserve UTF-8 BOM, UTF-16 LE BOM and UTF-16 BE
   BOM byte-for-byte in addition to BOM-less UTF-8 and Windows-1252; unit coverage is
   `editing_feature_matrix_round_trips_utf_boms_and_utf16`.
+- Legacy encoding boundaries were compared against official v8.8.8 in
+  [Windows job 163219894285](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52736815165/job/163219894285):
+  a Windows-1252/ANSI document is exposed to Scintilla as the raw ANSI byte view and a
+  UTF-16LE-without-BOM document is detected as UTF-16LE and normalized to the document EOL on save
+  (`Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view and UTF-16LE no BOM detection/save match`).
 - Plugin-rendered native dialog controls matched official v8.8.8 in [Windows job 162664108761](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52571384485/job/162664108761):
   the fixture created a plugin-owned window with an Edit control and button; the official run typed
   `hello-dialog` through `WM_SETTEXT` and clicked the button, and both hosts appended
