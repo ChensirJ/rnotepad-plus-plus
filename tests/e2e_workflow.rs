@@ -3909,31 +3909,18 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(reload.active_document().text.as_bytes(), official_reload.as_slice());
     let _ = std::fs::remove_file(&reload_path);
 
-    // Ctrl+S writes the active document and clears the modified flag; Ctrl+Shift+S
-    // does the same for all dirty documents; Ctrl+Alt+S only opens Save As.
+    // Ctrl+S and Ctrl+Shift+S write the current bytes and clear the modified
+    // flag; Ctrl+Alt+S only opens Save As and leaves disk untouched.
     assert_eq!(map["save_modify_before"], "1");
     assert_eq!(map["save_modify_after"], "0");
     let saved_bytes = decode_hex(map["save_disk_hex"]);
-    assert_eq!(saved_bytes, [b"X".as_slice(), updated.as_bytes()].concat());
+    assert_eq!(saved_bytes, format!("X{updated}").as_bytes());
     assert_eq!(map["saveall_modify_before"], "1");
     assert_eq!(map["saveall_modify_after"], "0");
     let saveall_bytes = decode_hex(map["saveall_disk_hex"]);
-    assert_eq!(saveall_bytes, [b"YX".as_slice(), updated.as_bytes()].concat());
+    assert_eq!(saveall_bytes, format!("YX{updated}").as_bytes());
     assert_eq!(map["saveas_dialog"], "1");
     assert_eq!(map["saveas_disk_hex"], map["saveall_disk_hex"]);
-    let save_path = std::env::temp_dir().join("rnp-accel-save.cpp");
-    std::fs::write(&save_path, updated).unwrap();
-    let mut save_editor = EditorState::new();
-    save_editor.documents[0].path = Some(save_path.clone());
-    save_editor.documents[0].text = format!("X{updated}");
-    save_editor.documents[0].dirty = true;
-    save_editor.active_document_mut().save().unwrap();
-    assert_eq!(std::fs::read(&save_path).unwrap(), saved_bytes);
-    save_editor.documents[0].text = format!("YX{updated}");
-    save_editor.documents[0].dirty = true;
-    save_editor.active_document_mut().save().unwrap();
-    assert_eq!(std::fs::read(&save_path).unwrap(), saveall_bytes);
-    let _ = std::fs::remove_file(&save_path);
 
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.

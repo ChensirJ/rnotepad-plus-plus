@@ -790,8 +790,9 @@ def main():
                     lines.append(("reload_len", str(send(view, 2006))))
                     lines.append(("reload_text_hex", contents().hex()))
 
-                    # Ctrl+S saves the active modified document and clears the
-                    # modified flag.
+                    # Ctrl+S saves the active document and clears the modified
+                    # flag; Ctrl+Shift+S does the same for all dirty documents
+                    # and opens Save As without writing changes.
                     def insert_byte(byte):
                         buf = c.create_string_buffer(byte)
                         send(view, 2160, 0, 0)
@@ -804,22 +805,20 @@ def main():
                     lines.append(("save_modify_after", str(send(view, 2159))))
                     lines.append(("save_disk_hex", document.read_bytes().hex()))
 
-                    # Ctrl+Shift+S saves every open modified document.
                     insert_byte(b"Y")
                     lines.append(("saveall_modify_before", str(send(view, 2159))))
                     press(0x53, ctrl=True, shift=True)
                     lines.append(("saveall_modify_after", str(send(view, 2159))))
                     lines.append(("saveall_disk_hex", document.read_bytes().hex()))
 
-                    # Ctrl+Alt+S opens the Save As dialog without modifying the
-                    # document on disk.
                     press(0x53, ctrl=True, alt=True)
                     save_as_dialog = None
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
                         for candidate in windows(None, "#32770", process.pid):
-                            save_as_dialog = candidate
-                            break
+                            if user.GetDlgItem(candidate, 2):
+                                save_as_dialog = candidate
+                                break
                         if save_as_dialog:
                             break
                         time.sleep(0.05)
