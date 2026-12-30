@@ -1058,25 +1058,17 @@ def main():
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
                         for candidate in windows(None, "#32770", process.pid):
+                            if not user.IsWindowVisible(candidate):
+                                continue
                             title = c.create_unicode_buffer(128)
                             user.GetWindowTextW(candidate, title, len(title))
-                            if title.value.strip().startswith("Open"):
+                            if title.value and title.value.strip().startswith("Open"):
                                 open_dialog = 1
                                 user.PostMessageW(candidate, 0x0010, 0, 0)
                                 break
                         if open_dialog:
                             break
                         time.sleep(0.05)
-                    if not open_dialog:
-                        send(frame, 0x0111, 41002, 0)  # IDM_FILE_OPEN
-                        time.sleep(0.2)
-                        for candidate in windows(None, "#32770", process.pid):
-                            title = c.create_unicode_buffer(128)
-                            user.GetWindowTextW(candidate, title, len(title))
-                            if title.value.strip().startswith("Open"):
-                                open_dialog = 1
-                                user.PostMessageW(candidate, 0x0010, 0, 0)
-                                break
                     lines.append(("open_dialog", str(open_dialog)))
                     time.sleep(0.2)
 
@@ -1087,7 +1079,7 @@ def main():
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
                         for candidate in windows(None, "#32770", process.pid):
-                            if user.GetDlgItem(candidate, 1652) and user.GetDlgItem(candidate, 1653):
+                            if user.IsWindowVisible(candidate) and user.GetDlgItem(candidate, 1652) and user.GetDlgItem(candidate, 1653):
                                 find_files_dialog = 1
                                 user.PostMessageW(candidate, 0x0010, 0, 0)
                                 break
