@@ -1000,13 +1000,13 @@ def main():
                     press(0x7A)  # F11
                     style_full = user.GetWindowLongPtrW(frame, -16)
                     if style_full == style_before:
-                        send(frame, 0x0111, 44007, 0)  # IDM_VIEW_FULLSCREENTOGGLE
+                        send(frame, 0x0111, 44032, 0)  # IDM_VIEW_FULLSCREENTOGGLE
                         time.sleep(0.2)
                         style_full = user.GetWindowLongPtrW(frame, -16)
                     press(0x7A)  # F11 restore
                     style_restored = user.GetWindowLongPtrW(frame, -16)
                     if style_restored != style_before:
-                        send(frame, 0x0111, 44007, 0)
+                        send(frame, 0x0111, 44032, 0)
                         time.sleep(0.2)
                         style_restored = user.GetWindowLongPtrW(frame, -16)
                     lines.append(("fullscreen_style", f"{style_before},{style_full},{style_restored}"))
