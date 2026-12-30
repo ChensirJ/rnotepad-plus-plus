@@ -61,6 +61,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETEXTPART` | 4029 | Write the extension | Host metadata fixture |
 | `NPPM_GETCURRENTWORD` | 4030 | Write the selected UTF-16 text | Host metadata fixture |
 | `NPPM_GETCURRENTLINE` | 4032 | Return zero-based caret line | Host metadata fixture |
+| `NPPM_GETBUFFERENCODING` | 2090 | Return Notepad++ `UniMode` for a buffer ID, `-1` for unknown IDs | Encoding fixture |
+| `NPPM_SETBUFFERENCODING` | 2091 | Set Unicode mode only for new unedited documents; reject unknown IDs/modes | Encoding fixture |
+| `NPPM_GETBUFFERFORMAT` | 2092 | Return EOL format (`0` CRLF, `1` CR, `2` LF) | Encoding fixture |
+| `NPPM_SETBUFFERFORMAT` | 2093 | Set valid EOL format and reject unknown format values | Encoding fixture |
 | `NPPM_GETCURRENTCOLUMN` | 4033 | Return tab-expanded caret column | Host metadata fixture |
 | `NPPM_GETCURRENTLINESTR` | 4036 | Write the active line text including EOL | Host metadata fixture |
 | `NPPM_GETNPPDIRECTORY` | 4031 | Write the Notepad++ executable directory; optional `wParam` capacity check | Rights fixture |
@@ -96,6 +100,14 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 - Split-view notification lifecycle comparison passed in the same job: official and bridge traces
   both keep READY before shutdown, exact zero-ID lifecycle events, main sender and repeated
   `BUFFERACTIVATED` view-switch notifications (`Notepad++ split-view notifications: 12 rows; rnotepad++ split-view notifications: 15 rows; lifecycle and view activations match structurally`).
+- Buffer encoding and EOL metadata matched official v8.8.8 in [Windows job 162968787700](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52660889166/job/162968787700):
+  `NPPM_GETBUFFERENCODING`, `NPPM_SETBUFFERENCODING`, `NPPM_GETBUFFERFORMAT` and
+  `NPPM_SETBUFFERFORMAT` returned the same values for the mixed-EOL Unicode document, including
+  rejecting encoding changes on a non-empty buffer and rejecting invalid mode/format values
+  (`Notepad++ v8.8.8 plugin encoding: buffer encoding/EOL metadata and mutation rules match`).
+- Document loading and saving in the editor now preserve UTF-8 BOM, UTF-16 LE BOM and UTF-16 BE
+  BOM byte-for-byte in addition to BOM-less UTF-8 and Windows-1252; unit coverage is
+  `editing_feature_matrix_round_trips_utf_boms_and_utf16`.
 - Plugin-rendered native dialog controls matched official v8.8.8 in [Windows job 162664108761](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52571384485/job/162664108761):
   the fixture created a plugin-owned window with an Edit control and button; the official run typed
   `hello-dialog` through `WM_SETTEXT` and clicked the button, and both hosts appended
