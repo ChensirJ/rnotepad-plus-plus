@@ -285,7 +285,8 @@ def main():
         return None
 
     with ExitStack() as resources:
-        root = Path(resources.enter_context(tempfile.TemporaryDirectory(prefix="rnp-npp-8.8.8-")))
+        root = Path(resources.enter_context(
+            tempfile.TemporaryDirectory(prefix="rnp-npp-8.8.8-", ignore_cleanup_errors=True)))
         # Windows runner TEMP can contain an 8.3 alias; both hosts need the
         # same long spelling before comparing clipboard paths byte for byte.
         root = root.resolve(strict=True)
