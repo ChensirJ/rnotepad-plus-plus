@@ -790,6 +790,45 @@ def main():
                     lines.append(("reload_len", str(send(view, 2006))))
                     lines.append(("reload_text_hex", contents().hex()))
 
+                    # Ctrl+S saves the active modified document and clears the
+                    # modified flag.
+                    def insert_byte(byte):
+                        buf = c.create_string_buffer(byte)
+                        send(view, 2160, 0, 0)
+                        send(view, 2003, 0, c.cast(buf, c.c_void_p).value)
+                        time.sleep(0.1)
+
+                    insert_byte(b"X")
+                    lines.append(("save_modify_before", str(send(view, 2159))))  # SCI_GETMODIFY
+                    press(0x53, ctrl=True)  # Ctrl+S
+                    lines.append(("save_modify_after", str(send(view, 2159))))
+                    lines.append(("save_disk_hex", document.read_bytes().hex()))
+
+                    # Ctrl+Shift+S saves every open modified document.
+                    insert_byte(b"Y")
+                    lines.append(("saveall_modify_before", str(send(view, 2159))))
+                    press(0x53, ctrl=True, shift=True)
+                    lines.append(("saveall_modify_after", str(send(view, 2159))))
+                    lines.append(("saveall_disk_hex", document.read_bytes().hex()))
+
+                    # Ctrl+Alt+S opens the Save As dialog without modifying the
+                    # document on disk.
+                    press(0x53, ctrl=True, alt=True)
+                    save_as_dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            save_as_dialog = candidate
+                            break
+                        if save_as_dialog:
+                            break
+                        time.sleep(0.05)
+                    lines.append(("saveas_dialog", "1" if save_as_dialog else "0"))
+                    if save_as_dialog:
+                        user.PostMessageW(save_as_dialog, 0x0010, 0, 0)
+                        time.sleep(0.2)
+                    lines.append(("saveas_disk_hex", document.read_bytes().hex()))
+
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(
                         "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",
