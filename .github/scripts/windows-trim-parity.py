@@ -1040,13 +1040,13 @@ def main():
                     press(0x7B)  # F12
                     postit_on = user.GetWindowLongPtrW(frame, -16)
                     if postit_on == postit_before:
-                        send(frame, 0x0111, 44033, 0)  # IDM_VIEW_POSTIT
+                        send(frame, 0x0111, 44009, 0)  # IDM_VIEW_POSTIT
                         time.sleep(0.2)
                         postit_on = user.GetWindowLongPtrW(frame, -16)
                     press(0x7B)
                     postit_restored = user.GetWindowLongPtrW(frame, -16)
                     if postit_restored != postit_before:
-                        send(frame, 0x0111, 44033, 0)
+                        send(frame, 0x0111, 44009, 0)
                         time.sleep(0.2)
                         postit_restored = user.GetWindowLongPtrW(frame, -16)
                     lines.append(("postit_style", f"{postit_before},{postit_on},{postit_restored}"))
@@ -1060,13 +1060,23 @@ def main():
                         for candidate in windows(None, "#32770", process.pid):
                             title = c.create_unicode_buffer(128)
                             user.GetWindowTextW(candidate, title, len(title))
-                            if title.value and "Open" in title.value:
+                            if title.value.strip().startswith("Open"):
                                 open_dialog = 1
                                 user.PostMessageW(candidate, 0x0010, 0, 0)
                                 break
                         if open_dialog:
                             break
                         time.sleep(0.05)
+                    if not open_dialog:
+                        send(frame, 0x0111, 41002, 0)  # IDM_FILE_OPEN
+                        time.sleep(0.2)
+                        for candidate in windows(None, "#32770", process.pid):
+                            title = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(candidate, title, len(title))
+                            if title.value.strip().startswith("Open"):
+                                open_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
                     lines.append(("open_dialog", str(open_dialog)))
                     time.sleep(0.2)
 
