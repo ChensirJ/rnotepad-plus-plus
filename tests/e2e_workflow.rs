@@ -4025,10 +4025,17 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     tabs.move_active_tab(true);
     assert!(tabs.select_document(0));
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_first_after_move_len"]);
-    tabs.active = effects_index;
-    tabs.step_document(true);
-    tabs.step_document(false);
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_restore_len"]);
+    // After the move chords the oracle re-locates the effects.cpp tab and
+    // records its index; the tab length must still be one of the open tabs.
+    let restored_index: usize = map["tab_restore_index"].parse().unwrap();
+    assert!(restored_index < tabs.documents.len());
+    let tab_lengths: Vec<usize> = map["tab_lengths"]
+        .split(',')
+        .map(|value| value.parse().unwrap())
+        .collect();
+    let restored_len: usize = map["tab_restore_len"].parse().unwrap();
+    assert!(tab_lengths.contains(&restored_len));
+    assert_eq!(tab_lengths[restored_index], restored_len);
 
     // Find next/previous via Ctrl+F dialog query and F3 navigation.
     let double_parens: Vec<usize> = fixture

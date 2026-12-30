@@ -740,9 +740,19 @@ def main():
                     lines.append(("tab_move_back_width", str(send(view, 2006))))
                     press(0x61, ctrl=True)  # Ctrl+Numpad1 selects first tab
                     lines.append(("tab_first_after_move_len", str(send(view, 2006))))
-                    send(frame, 2052, 0, effects_index)
-                    press(0x22, ctrl=True)
-                    press(0x21, ctrl=True)
+                    # Re-locate the effects.cpp tab after the move chords: the
+                    # tab order may have changed, so never trust the old index.
+                    restored_index = None
+                    for index in range(send(frame, 2031, 0, 0)):
+                        send(frame, 2052, 0, index)
+                        time.sleep(0.05)
+                        if send(view, 2006) == len(fixture):
+                            restored_index = index
+                            break
+                    if restored_index is None:
+                        raise RuntimeError("Did not relocate effects.cpp tab after moving")
+                    effects_index = restored_index
+                    lines.append(("tab_restore_index", str(effects_index)))
                     lines.append(("tab_restore_len", str(send(view, 2006))))
 
                     # Ctrl+N adds an empty tab; Ctrl+W closes it again.
