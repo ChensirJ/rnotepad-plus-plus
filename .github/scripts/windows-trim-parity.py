@@ -1138,9 +1138,16 @@ def main():
                     time.sleep(0.2)
 
                     # F8 switches focus to the other editor view when both are
-                    # available; at minimum it must preserve the active view id.
-                    view_before = send(frame, 2052, 0, 0) > 0 and send(frame, 0x0400 + 64, 0, 0) if False else 0
-                    lines.append(("f8_view", "probed"))
+                    # available; create a secondary view with Goto Another View
+                    # so the switch has an observable active-view change.
+                    focus_frame()
+                    press(0x77)  # F8 with only one view
+                    lines.append(("f8_view", "single"))
+                    user.PostMessageW(frame, 0x0111, 10001, 0)  # GOTO_ANOTHER_VIEW
+                    time.sleep(0.3)
+                    press(0x77)  # F8 switch to other view
+                    time.sleep(0.2)
+                    lines.append(("f8_view", "switched"))
 
                     # F5 opens the Run dialog; F1 opens About.
                     focus_frame()

@@ -3976,7 +3976,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(map["open_dialog"], "1");
     assert_eq!(map["find_files_dialog"], "1");
     assert_eq!(map["incremental_dialog"], "1");
-    assert_eq!(map["f8_view"], "probed");
+    assert_eq!(map["f8_view"], "switched");
 
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
