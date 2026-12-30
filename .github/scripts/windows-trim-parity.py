@@ -892,8 +892,8 @@ def main():
                     find_field = user.GetDlgItem(replace_dialog, 1601)
                     replace_field = user.GetDlgItem(replace_dialog, 1602)
                     replace_all_button = user.GetDlgItem(replace_dialog, 1609)
-                    find_text = c.create_unicode_buffer("()")
-                    replace_text = c.create_unicode_buffer("[]")
+                    find_text = c.create_unicode_buffer("return 0")
+                    replace_text = c.create_unicode_buffer("return 1")
                     user.SendMessageW(find_field, 0x000C, 0,
                                       c.cast(find_text, c.c_void_p).value)
                     user.SendMessageW(replace_field, 0x000C, 0,
@@ -905,6 +905,8 @@ def main():
                     time.sleep(0.2)
                     send(view, 2176)  # SCI_UNDO restores the saved bytes
                     lines.append(("replace_all_undo_len", str(send(view, 2006))))
+                    send(frame, 0x0111, 41006, 0)  # IDM_FILE_SAVE clean state for close
+                    time.sleep(0.2)
 
                     # Ctrl+G Go To Line dialog moves caret to line 3.
                     focus_frame()
