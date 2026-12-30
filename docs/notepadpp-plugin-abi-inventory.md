@@ -112,6 +112,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 - Document loading and saving in the editor now preserve UTF-8 BOM, UTF-16 LE BOM and UTF-16 BE
   BOM byte-for-byte in addition to BOM-less UTF-8 and Windows-1252; unit coverage is
   `editing_feature_matrix_round_trips_utf_boms_and_utf16`.
+- Host metadata now also covers `NPPM_GETNPPVERSION` (2074), `NPPM_GETBOOKMARKID`
+  (2135), `NPPM_GETCURRENTMACROSTATUS` (2130) and `NPPM_GETTABCOLORID` (2138);
+  [Windows job 163344810263](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52773702689/job/163344810263)
+  logged `Notepad++ v8.8.8 host metadata and language messages match in both hosts`.
 - Legacy encoding boundaries were compared against official v8.8.8 in
   [Windows job 163219894285](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52736815165/job/163219894285):
   a Windows-1252/ANSI document is exposed to Scintilla as the raw ANSI byte view and a
