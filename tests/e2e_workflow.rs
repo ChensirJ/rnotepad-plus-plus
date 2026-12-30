@@ -464,6 +464,35 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
         );
         println!("Notepad++ v8.8.8 42100/42101: caret-only and line-start locale sort bytes match");
     }
+
+    // Locale boundary: diacritics, symbols, case, leading-zero numeric runs.
+    let boundary_seed = "item2\r\nitem10\r\nA\r\n_under\r\néclair\r\neclair\r\n09\r\n9";
+    for (command, stem, descending) in [
+        (42100, "sort-locale-boundary-ascending", false),
+        (42101, "sort-locale-boundary-descending", true),
+    ] {
+        let mut editor = EditorState::new();
+        editor.active_document_mut().text = boundary_seed.into();
+        editor.active_document_mut().newline = "CRLF".into();
+        assert_eq!(
+            editor.sort_lines_locale(&CursorSet::primary(0), descending),
+            8,
+            "command {command}"
+        );
+        let edited = editor.active_document().text.clone();
+        editor.undo();
+        assert_eq!(editor.active_document().text, boundary_seed);
+        if let Some(root) = &oracle {
+            assert_eq!(
+                fs::read(root.join(format!("{stem}-edited.bin"))).unwrap(),
+                edited.as_bytes(),
+                "locale boundary command {command}"
+            );
+            println!(
+                "Notepad++ v8.8.8 {command}: locale boundary (case/symbol/diacritic/leading-zero) bytes match"
+            );
+        }
+    }
 }
 
 #[test]

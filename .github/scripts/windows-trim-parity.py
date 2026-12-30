@@ -2783,6 +2783,32 @@ def main():
                 send(view, 2176)
                 if contents() != fixture:
                     raise AssertionError("Notepad++ locale-sort line-start cleanup did not restore the base document")
+                # Locale boundary fixture: case, punctuation, diacritics and
+                # leading-zero digit runs under the real Windows collation.
+                boundary_seed = find_command(user.GetMenu(frame), "Seed parity locale boundary")
+                if boundary_seed is None:
+                    raise RuntimeError("Notepad++ did not load the locale-boundary fixture command")
+                send(view, 2160, 0, len(fixture))
+                send(frame, 0x0111, boundary_seed)
+                seeded = contents()
+                if b"item10" not in seeded or b"\xC3\xA9clair" not in seeded:
+                    raise AssertionError(f"Notepad++ locale-boundary seed mismatch: {seeded!r}")
+                (root / "sort-locale-boundary-input.bin").write_bytes(seeded)
+                for command, stem in [(42100, "sort-locale-boundary-ascending"),
+                                      (42101, "sort-locale-boundary-descending")]:
+                    send(view, 2160, 0, len(seeded))
+                    send(frame, 0x0111, command)
+                    edited = contents()
+                    if edited == seeded:
+                        raise AssertionError(f"Notepad++ {command} locale-boundary sort changed nothing")
+                    (root / f"{stem}-edited.bin").write_bytes(edited)
+                    print(f"Notepad++ v8.8.8 {command} locale boundary: {edited!r}", flush=True)
+                    send(view, 2176)
+                    if contents() != seeded:
+                        raise AssertionError(f"Notepad++ {command} locale-boundary undo mismatch")
+                    send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ locale-boundary cleanup did not restore base")
                 seed = find_command(user.GetMenu(frame), "Seed parity column mode")
                 if seed is None:
                     raise RuntimeError("Notepad++ did not load the column-mode fixture command")

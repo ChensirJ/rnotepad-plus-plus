@@ -86,6 +86,12 @@ static void seedLocaleSort() {
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0,
                  reinterpret_cast<LPARAM>("b\r\nA\r\nitem10\r\nitem2"));
 }
+static void seedLocaleBoundary() {
+    // Case, symbols, diacritics and digit runs exercise the real locale
+    // collation path (LINGUISTIC_IGNORECASE + SORT_DIGITSASNUMBERS).
+    const char text[] = "item2\r\nitem10\r\nA\r\n_under\r\n\xC3\xA9clair\r\neclair\r\n09\r\n9";
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
+}
 static void seedColumnMode() {
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0,
                  reinterpret_cast<LPARAM>("abcd\r\nefgh\r\nijkl"));
@@ -110,6 +116,7 @@ FuncItem *getFuncsArray(int *count) {
         {L"Seed parity stream uncomment", seedStreamUncomment},
         {L"Seed parity line comment", seedLineComment},
         {L"Seed parity locale sort", seedLocaleSort},
+        {L"Seed parity locale boundary", seedLocaleBoundary},
         {L"Seed parity column mode", seedColumnMode},
         {L"Seed parity column boundary", seedColumnBoundary},
     };
