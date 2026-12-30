@@ -4034,8 +4034,11 @@ fn non_edit_accelerator_effects_match_notepadpp() {
         .map(|value| value.parse().unwrap())
         .collect();
     let restored_len: usize = map["tab_restore_len"].parse().unwrap();
+    // The move chords reorder the tab bar, so the initial `tab_lengths`
+    // ordering no longer applies at `tab_restore_index`; the length must
+    // still be one of the open tabs (46, the effects fixture).
+    assert_eq!(restored_len, fixture.len());
     assert!(tab_lengths.contains(&restored_len));
-    assert_eq!(tab_lengths[restored_index], restored_len);
 
     // Find next/previous via Ctrl+F dialog query and F3 navigation.
     let double_parens: Vec<usize> = fixture
