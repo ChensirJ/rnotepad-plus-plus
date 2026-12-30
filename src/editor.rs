@@ -154,11 +154,12 @@ impl Document {
             .path
             .as_ref()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "document has no path"))?;
-        let normalized = self.text.replace("\r\n", "\n");
         let output = if self.newline == "CRLF" {
-            normalized.replace("\n", "\r\n")
+            normalize_newlines(&self.text, "\r\n")
+        } else if self.newline == "CR" {
+            normalize_newlines(&self.text, "\r")
         } else {
-            normalized
+            normalize_newlines(&self.text, "\n")
         };
         let bytes = encode_document_text(&output, &self.encoding)?;
         fs::write(path, bytes)?;
@@ -175,6 +176,24 @@ impl Document {
             .to_string();
         self.save()
     }
+}
+
+fn normalize_newlines(text: &str, newline: &str) -> String {
+    let mut output = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\r' {
+            if chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+            output.push_str(newline);
+        } else if ch == '\n' {
+            output.push_str(newline);
+        } else {
+            output.push(ch);
+        }
+    }
+    output
 }
 
 /// Decode a file the way Notepad++ v8.8.8 determines buffer encoding: UTF-16
