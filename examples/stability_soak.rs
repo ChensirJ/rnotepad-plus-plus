@@ -150,6 +150,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut encoding_decode = Latency::new();
     let mut encoding_encode = Latency::new();
     let mut plugin_call = Latency::new();
+    let mut find_cycle = Latency::new();
+    let mut tab_cycle = Latency::new();
     let mut macro_editor = EditorState::new();
     macro_editor.active_document_mut().text = "seed".into();
     let mut macro_cursors = CursorSet::primary(4);
@@ -161,6 +163,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     fold_editor.active_document_mut().text = "header\r\n{\r\n  body\r\n}\r\ntail\r\n".into();
     let mut plugins = PluginRegistry::new();
     plugins.register(Box::new(SoakPlugin));
+    let mut search_editor = EditorState::new();
+    search_editor.active_document_mut().text =
+        "int main() {\n  if (x) {\n    y();\n  }\n  z();\n}\n".into();
+    let mut tab_editor = EditorState::new();
+    tab_editor.documents = vec![
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
+            d.text = "peer A\n".into();
+            d
+        },
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
+            d.text = search_editor.active_document().text.clone();
+            d
+        },
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("peer_b.txt");
+            d.text = "peer B longer\n".into();
+            d
+        },
+    ];
+    tab_editor.active = 1;
     let utf16le_nobom: Vec<u8> = "café\r\nsecond\n"
         .encode_utf16()
         .flat_map(|unit| unit.to_le_bytes())
@@ -279,6 +303,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         plugin_call.record(tick.elapsed());
         assert_eq!(reply["echo"]["cycle"], cycles, "plugin call cycle {cycles}");
 
+        // Accelerator-search workflow: Ctrl+F3 selection-seeded find next,
+        // Ctrl+Shift+F3 find previous and Ctrl+Alt+F3 volatile find next.
+        let tick = Instant::now();
+        assert_eq!(
+            search_editor.find_span("()", 10, true, false, false),
+            Some((29, 31)),
+            "set-and-find-next cycle {cycles}"
+        );
+        assert_eq!(
+            search_editor.find_span("()", 29, false, false, false),
+            Some((8, 10)),
+            "set-and-find-prev cycle {cycles}"
+        );
+        assert_eq!(
+            search_editor.find_span("()", 10, true, false, false),
+            Some((29, 31)),
+            "volatile-find cycle {cycles}"
+        );
+        find_cycle.record(tick.elapsed());
+
+        // Accelerator-tab workflow: Ctrl+Next/Prior wrap, Ctrl+Shift+Next/Prior
+        // move the active tab and Ctrl+Numpad1 selects the first tab.
+        let tick = Instant::now();
+        tab_editor.active = 1;
+        assert!(tab_editor.step_document(true), "tab next cycle {cycles}");
+        assert_eq!(tab_editor.active, 2);
+        assert!(tab_editor.step_document(false), "tab prev cycle {cycles}");
+        assert_eq!(tab_editor.active, 1);
+        assert!(tab_editor.move_active_tab(true), "tab move forward cycle {cycles}");
+        assert_eq!(tab_editor.active, 2);
+        assert!(tab_editor.move_active_tab(false), "tab move backward cycle {cycles}");
+        assert_eq!(tab_editor.active, 1);
+        assert!(tab_editor.select_document(0), "tab select cycle {cycles}");
+        assert_eq!(tab_editor.active, 0);
+        tab_cycle.record(tick.elapsed());
+
         cycles += 1;
         if started.elapsed() >= Duration::from_secs(seconds) {
             break;
@@ -292,7 +352,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         json!({
             "schema": 1, "requested_seconds": seconds, "elapsed_seconds": started.elapsed().as_secs_f64(),
             "indexed_lines": LINES, "edited_lines": EDIT_LINES, "cycles": cycles,
-            "checks_per_cycle": 10, "consistency_checks": cycles * 10,
+            "checks_per_cycle": 12, "consistency_checks": cycles * 12,
             "index_open_ns": index_open_ns,
             "latency": {"index_read": read.report(), "replace_all": replace.report(),
                         "undo": undo.report(), "redo": redo.report(),
@@ -301,7 +361,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "fold_toggle": fold_toggle.report(),
                         "encoding_decode": encoding_decode.report(),
                         "encoding_encode": encoding_encode.report(),
-                        "plugin_call": plugin_call.report()}
+                        "plugin_call": plugin_call.report(),
+                        "find_cycle": find_cycle.report(),
+                        "tab_cycle": tab_cycle.report()}
         })
     );
     Ok(())

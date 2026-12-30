@@ -24,7 +24,8 @@ def validate_report(result, seconds):
         raise ValueError("Incomplete consistency checks or missing peak memory")
     multipliers = {"index_read": 1, "replace_all": 1, "undo": 2, "redo": 1}
     for optional in ("macro_replay", "bookmark_step", "fold_toggle",
-                     "encoding_decode", "encoding_encode", "plugin_call"):
+                     "encoding_decode", "encoding_encode", "plugin_call",
+                     "find_cycle", "tab_cycle"):
         if optional in result["latency"]:
             multipliers[optional] = 1
     for operation, multiplier in multipliers.items():
