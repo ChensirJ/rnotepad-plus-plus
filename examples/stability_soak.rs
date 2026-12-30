@@ -260,6 +260,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fold_toggle.record(tick.elapsed());
 
         let tick = Instant::now();
+        // Macro replay records undo snapshots; rebuild the scratch editor each
+        // cycle so the soak measures long-running memory without accumulating
+        // test-only undo history across cycles.
+        macro_editor = EditorState::new();
         macro_editor.active_document_mut().text = "seed".into();
         macro_cursors = CursorSet::primary(4);
         recorder.replay(&mut macro_editor, &mut macro_cursors);
