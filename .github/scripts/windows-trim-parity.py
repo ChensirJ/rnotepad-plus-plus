@@ -773,11 +773,11 @@ def main():
                     user.PostMessageW(mark_dialog, 0x0010, 0, 0)
                     time.sleep(0.2)
                     send(view, 2025, 0)
-                    press(0x31, ctrl=True)  # Ctrl+1 next marker 1
+                    press(0x30, ctrl=True)  # Ctrl+0 next default find mark
                     lines.append(("mark_next", str(send(view, 2008))))
-                    press(0x31, ctrl=True)
+                    press(0x30, ctrl=True)
                     lines.append(("mark_next2", str(send(view, 2008))))
-                    press(0x31, ctrl=True, shift=True)  # Ctrl+Shift+1 previous marker 1
+                    press(0x30, ctrl=True, shift=True)  # Ctrl+Shift+0 previous default find mark
                     lines.append(("mark_prev", str(send(view, 2008))))
 
                     # Reload from disk after replacing the file.
