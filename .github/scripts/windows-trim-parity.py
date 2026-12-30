@@ -1699,9 +1699,15 @@ def main():
                         user.SendMessageW(target, 0x00F5, 0, 0)  # BM_CLICK
                         return done
                     done = collect_multi("apply", "multi-dialog")
-                    done.wait(timeout=5)
+                    if not done.wait(timeout=5):
+                        raise AssertionError("Multi dialog apply command did not return")
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b">"):
+                        time.sleep(0.05)
                     if not contents().startswith(base):
                         raise AssertionError("Multi dialog apply replaced the document")
+                    if b"<dialog multi result=multi-dialog checked=1 action=apply>" not in contents():
+                        raise AssertionError(f"Multi dialog apply report missing: {contents()[len(base):]!r}")
                     (root / "dialog-multi-apply-edited.bin").write_bytes(contents())
                     apply_end = contents()
                     for _ in range(5):
@@ -1711,9 +1717,15 @@ def main():
                     if contents() != base:
                         raise AssertionError("Multi dialog undo did not restore base")
                     done = collect_multi("cancel", "multi-cancel")
-                    done.wait(timeout=5)
+                    if not done.wait(timeout=5):
+                        raise AssertionError("Multi dialog cancel command did not return")
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b">"):
+                        time.sleep(0.05)
                     if not contents().startswith(base):
                         raise AssertionError("Multi dialog cancel replaced the document")
+                    if b"<dialog multi result=multi-cancel checked=1 action=cancel>" not in contents():
+                        raise AssertionError(f"Multi dialog cancel report missing: {contents()[len(base):]!r}")
                     (root / "dialog-multi-cancel-edited.bin").write_bytes(contents())
                     if contents() == apply_end:
                         raise AssertionError("Multi dialog cancel did not produce distinct output")
