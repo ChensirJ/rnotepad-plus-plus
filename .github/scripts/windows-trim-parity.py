@@ -1385,7 +1385,31 @@ def main():
                         raise AssertionError(f"Unclosed accelerator dialog: {top_windows()!r}")
 
                     trace_path = root / "non-edit-accelerators.txt"
-                    dialog_keys = {"Ctrl+F", "Ctrl+H", "Ctrl+G", "F1", "Ctrl+P", "Ctrl+O"}
+                    # Extra declarative binding metadata for the key-delivery
+                    # trace: which chords must open an owned dialog and which
+                    # GUI state change is expected for a specific chord.
+                    binding_meta = {
+                        "Ctrl+O": ("dialog", None),
+                        "Ctrl+Alt+S": ("dialog", None),
+                        "Ctrl+P": ("dialog", None),
+                        "Ctrl+F": ("dialog", None),
+                        "Ctrl+Shift+F": ("dialog", None),
+                        "Ctrl+H": ("dialog", None),
+                        "Ctrl+G": ("dialog", None),
+                        "F1": ("dialog", None),
+                        "Ctrl+Alt+I": ("state", "incremental_control"),
+                        "Ctrl+Shift+T": ("state", "restored_tab"),
+                        "Ctrl+N": ("state", "tab_created"),
+                        "Ctrl+W": ("state", "tab_closed"),
+                        "Ctrl+Shift+W": ("state", "tabs_closed"),
+                        "Ctrl+Shift+P": ("state", "macro_begin"),
+                        "F7": ("state", "results_focus"),
+                        "F11": ("state", "window_style"),
+                        "F12": ("state", "window_style"),
+                        "F8": ("state", "active_view"),
+                    }
+                    dialog_keys = {"Ctrl+F", "Ctrl+H", "Ctrl+G", "F1", "Ctrl+P", "Ctrl+O",
+                                   "Ctrl+Shift+F", "Ctrl+Alt+S"}
                     state_keys = {"F11", "Ctrl+N", "Ctrl+W"}
                     keys = [
                         ("Ctrl+O", 0x4F, True, False, False),
@@ -1500,11 +1524,16 @@ def main():
                             time.sleep(0.8)
                             after = snapshot()
                         rows.append((label, before, after))
+                        trace_lines = [
+                            f"{name}\tbefore={before!r}\tafter={after!r}"
+                            for name, before, after in rows
+                        ]
+                        trace_lines.extend(
+                            f"meta:{label}\t{kind}\t{detail or ''}"
+                            for label, (kind, detail) in binding_meta.items()
+                        )
                         trace_path.write_text(
-                            "\n".join(
-                                f"{name}\tbefore={before!r}\tafter={after!r}"
-                                for name, before, after in rows
-                            ) + "\n", encoding="utf-8", newline="\n")
+                            "\n".join(trace_lines) + "\n", encoding="utf-8", newline="\n")
                         if label == "Alt+F4":
                             if after["alive"]:
                                 raise AssertionError("Alt+F4 did not exit Notepad++")

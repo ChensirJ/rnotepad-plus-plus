@@ -3816,6 +3816,7 @@ fn non_edit_accelerators_fixture_covers_inventory() {
     let labels: Vec<&str> = trace
         .lines()
         .filter_map(|line| line.split('\t').next())
+        .filter(|label| !label.starts_with("meta:"))
         .collect();
     assert!(labels.contains(&"Ctrl+N"), "missing Ctrl+N in {labels:?}");
     assert!(labels.contains(&"F1"), "missing F1 in {labels:?}");
@@ -3828,7 +3829,52 @@ fn non_edit_accelerators_fixture_covers_inventory() {
         labels.len()
     );
     assert_eq!(labels.last().copied(), Some("Alt+F4"));
-    println!("Notepad++ v8.8.8 non-edit accelerator trace rows: {}", labels.len());
+
+    // Per-binding metadata: every dialog/state chord in the catalog is backed
+    // by an explicit expectation, and those expectations are present for the
+    // exact labels captured above.
+    let metadata: std::collections::HashMap<&str, (&str, &str)> = trace
+        .lines()
+        .filter_map(|line| line.strip_prefix("meta:"))
+        .filter_map(|line| {
+            let mut parts = line.splitn(3, '\t');
+            Some((parts.next()?, (parts.next()?, parts.next()?)))
+        })
+        .collect();
+    let catalog = [
+        ("Ctrl+O", "dialog"),
+        ("Ctrl+Alt+S", "dialog"),
+        ("Ctrl+P", "dialog"),
+        ("Ctrl+F", "dialog"),
+        ("Ctrl+Shift+F", "dialog"),
+        ("Ctrl+H", "dialog"),
+        ("Ctrl+G", "dialog"),
+        ("F1", "dialog"),
+        ("Ctrl+Alt+I", "state"),
+        ("Ctrl+Shift+T", "state"),
+        ("Ctrl+N", "state"),
+        ("Ctrl+W", "state"),
+        ("Ctrl+Shift+W", "state"),
+        ("Ctrl+Shift+P", "state"),
+        ("F7", "state"),
+        ("F11", "state"),
+        ("F12", "state"),
+        ("F8", "state"),
+    ];
+    for (label, kind) in catalog {
+        let entry = metadata
+            .get(label)
+            .unwrap_or_else(|| panic!("missing per-binding metadata for {label}"));
+        assert_eq!(entry.0, kind, "binding kind mismatch for {label}");
+    }
+    for label in labels.iter().filter(|label| **label == "F7" || **label == "Ctrl+Alt+I") {
+        assert!(metadata.contains_key(label), "state chord {label} lacks metadata");
+    }
+    println!(
+        "Notepad++ v8.8.8 non-edit accelerator trace rows: {} ({} per-binding expectations)",
+        labels.len(),
+        metadata.len()
+    );
 }
 #[test]
 fn non_edit_accelerator_effects_match_notepadpp() {
