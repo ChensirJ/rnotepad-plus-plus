@@ -723,10 +723,7 @@ fn notepadpp_lifecycle_probe_split_views() {
     std::fs::write(&trace, b"").unwrap();
     let mut session = unsafe { NotificationSession::load(dll) }.unwrap();
     session.start(file).unwrap();
-    session.open_secondary("secondary.txt").unwrap();
-    session.activate_secondary().unwrap();
-    session.activate_primary().unwrap();
-    session.close_file();
+    session.split_move_to_secondary().unwrap();
     drop(session);
 }
 #[cfg(all(windows, target_pointer_width = "64"))]

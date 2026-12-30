@@ -193,6 +193,7 @@ pub struct NotificationSession {
     _host: EditorWindow,
     editor: EditorState,
     secondary: EditorState,
+    background_buffer: usize,
     buffer: Option<usize>,
     secondary_buffer: Option<usize>,
     next_buffer: usize,
@@ -214,9 +215,10 @@ impl NotificationSession {
             _host: host,
             editor: EditorState::new(),
             secondary: EditorState::new(),
+            background_buffer: 1,
             buffer: None,
             secondary_buffer: None,
-            next_buffer: 2,
+            next_buffer: 3,
             active_view: 0,
             ready: false,
         })
@@ -229,7 +231,10 @@ impl NotificationSession {
         self.editor
             .open_document(file)
             .map_err(|err| err.to_string())?;
-        let id = 1;
+        // Notepad++ activates the pre-existing startup buffer before it opens
+        // the startup file (observed in official v8.8.8 traces).
+        self.plugin.emit(1010, self.background_buffer); // BUFFERACTIVATED
+        let id = 2;
         self.buffer = Some(id);
         self.plugin.emit(1006, id); // FILEBEFOREOPEN
         self.plugin.emit(1010, id); // BUFFERACTIVATED
@@ -264,6 +269,19 @@ impl NotificationSession {
         self.plugin.emit(1006, id); // FILEBEFOREOPEN
         self.plugin.emit(1010, id); // BUFFERACTIVATED
         self.plugin.emit(1004, id); // FILEOPENED
+        Ok(())
+    }
+
+    /// Model IDM_VIEW_GOTO_ANOTHER_VIEW moving the active document to the
+    /// secondary view without opening an additional file. Notepad++ sends no
+    /// plugin notification for this command; the secondary view's buffer is
+    /// activated later during shutdown.
+    pub fn split_move_to_secondary(&mut self) -> Result<(), String> {
+        if self.secondary_buffer.is_none() {
+            self.secondary_buffer = Some(self.next_buffer);
+            self.next_buffer += 1;
+        }
+        self.active_view = 1;
         Ok(())
     }
 
@@ -307,7 +325,22 @@ impl Drop for NotificationSession {
     fn drop(&mut self) {
         if self.ready {
             self.plugin.emit(1019, 0); // BEFORESHUTDOWN
-            self.close_file();
+            if self.active_view == 1 {
+                if let Some(primary) = self.buffer.take() {
+                    // Official v8.8.8 shutdown order for a split view: activate
+                    // the moved primary buffer, request close, activate the
+                    // secondary view buffer, then report the primary closed.
+                    self.plugin.emit(1010, primary); // BUFFERACTIVATED
+                    self.plugin.emit(1003, primary); // FILEBEFORECLOSE
+                    if let Some(secondary) = self.secondary_buffer.take() {
+                        self.plugin.emit(1010, secondary); // BUFFERACTIVATED
+                    }
+                    self.editor.close_document(self.editor.active);
+                    self.plugin.emit(1005, primary); // FILECLOSED
+                }
+            } else {
+                self.close_file();
+            }
             self.plugin.emit(1009, 0); // SHUTDOWN
         }
     }

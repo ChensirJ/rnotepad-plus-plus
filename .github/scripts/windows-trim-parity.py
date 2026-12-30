@@ -55,6 +55,12 @@ def verify_notifications(trace):
         print(f"Notepad++ v8.8.8 notification parameters: {name} main sender, matching buffer ID", flush=True)
 
 
+def tokenized_notifications(rows):
+    ids = {}
+    return [(name, sender, ids.setdefault(buffer_id, len(ids) + 1) if buffer_id else 0)
+            for name, sender, buffer_id in rows]
+
+
 def verify_split_notifications(host, rows):
     names = [row[0] for row in rows]
     for required in ("FILEBEFOREOPEN", "FILEOPENED", "READY", "BEFORESHUTDOWN", "SHUTDOWN"):
@@ -71,9 +77,11 @@ def verify_split_notifications(host, rows):
     for name in ("READY", "BEFORESHUTDOWN", "SHUTDOWN"):
         if [row[1:] for row in rows if row[0] == name] != [(1, 0)]:
             raise AssertionError(f"{host} expected one {name} with zero id: {rows!r}")
-    for name, sender, buffer_id in rows:
-        print(f"{host} split-view row: {name} sender_is_main={sender} buffer={buffer_id}", flush=True)
+    tokenized = tokenized_notifications(rows)
+    for name, sender, token in tokenized:
+        print(f"{host} split-view row: {name} sender_is_main={sender} buffer={token}", flush=True)
     print(f"{host} split-view notifications: {len(rows)} rows; READY before shutdown; {names.count('BUFFERACTIVATED')} view activations", flush=True)
+    return tokenized
 
 
 def main():
@@ -1869,7 +1877,7 @@ def main():
                     if process.wait(timeout=15) != 0:
                         raise RuntimeError(f"Notepad++ split notification shutdown exited with {process.returncode}")
                     official_rows = notification_rows(trace)
-                    verify_split_notifications("Notepad++", official_rows)
+                    official_frames = verify_split_notifications("Notepad++", official_rows)
                     bridge_trace = root / "bridge-split-notifications.txt"
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
@@ -1878,8 +1886,13 @@ def main():
                             "RNP_NOTIFICATION_DLL": str(plugins["notifications"]),
                             "RNP_NOTIFICATION_DOCUMENT": str(document)}, check=True, timeout=120)
                     bridge_rows = notification_rows(bridge_trace)
-                    verify_split_notifications("rnotepad++", bridge_rows)
-                    print("Split-view notification lifecycle matches structurally across primary and secondary views", flush=True)
+                    bridge_frames = verify_split_notifications("rnotepad++", bridge_rows)
+                    if bridge_frames != official_frames:
+                        raise AssertionError(
+                            f"Split-view notification frames differ:\n"
+                            f"Notepad++ {official_frames!r}\nrnotepad++ {bridge_frames!r}")
+                    print(f"Split-view notification frames match exactly ({len(official_frames)} rows, "
+                          f"normalized buffer ids)", flush=True)
                     return
                 if args.notifications:
                     deadline = time.monotonic() + 10
