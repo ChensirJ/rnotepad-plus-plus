@@ -1647,7 +1647,17 @@ def main():
                         raise AssertionError(f"Plugin dialog result missing: {contents()!r}")
                     (root / "dialog-edited.bin").write_bytes(contents())
                     print("Notepad++ v8.8.8 plugin dialog fixture captured", flush=True)
+                    # Undo the simple dialog append so the multi-control
+                    # dialog is compared against the original fixture bytes.
                     base = contents()
+                    for _ in range(5):
+                        if base == fixture:
+                            break
+                        send(view, 2176)
+                        base = contents()
+                    if base != fixture:
+                        raise AssertionError(
+                            f"Simple dialog undo did not restore fixture: {base!r}")
                     multi_command = find_command(user.GetMenu(frame),
                                                  "Show multi-control dialog and append")
                     if multi_command is None:
