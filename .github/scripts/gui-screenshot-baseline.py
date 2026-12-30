@@ -136,7 +136,11 @@ def summarize(width, height, pixels):
 
 
 def compare(baseline, current, max_mean_diff, max_sample_fraction):
-    if baseline["width"] != current["width"] or baseline["height"] != current["height"]:
+    # The sample grid and region probes are normalized to the window size, so a
+    # few pixels of platform chrome variance (for example a 2px menu-bar height
+    # difference between runner images) do not invalidate the baseline.
+    if (abs(baseline["width"] - current["width"]) > 8
+            or abs(baseline["height"] - current["height"]) > 16):
         raise AssertionError(
             f"Window size changed: {baseline['width']}x{baseline['height']} -> "
             f"{current['width']}x{current['height']}")
@@ -202,12 +206,29 @@ def main():
     sized_path = args.baseline_dir / f"{platform}-{args.theme}-{width}x{height}.json"
     legacy_path = args.baseline_dir / f"{platform}-{args.theme}.json"
     baseline_path = None
-    for candidate in (sized_path, legacy_path):
-        if candidate.is_file():
+    # Prefer an exact-size baseline, then the unsized platform/theme file, then
+    # the nearest committed size for this platform/theme (normalized sampling).
+    candidates = [p for p in (sized_path, legacy_path) if p.is_file()]
+    others = sorted(args.baseline_dir.glob(f"{platform}-{args.theme}-*x*.json"))
+    nearest = None
+    nearest_distance = None
+    for candidate in others:
+        if candidate in candidates:
+            continue
+        try:
             previous = json.loads(candidate.read_text(encoding="utf-8"))
-            if previous["width"] == width and previous["height"] == height:
-                baseline_path = candidate
-                break
+        except Exception:
+            continue
+        distance = abs(previous["width"] - width) + abs(previous["height"] - height)
+        if nearest_distance is None or distance < nearest_distance:
+            nearest, nearest_distance = candidate, distance
+    if nearest is not None and nearest_distance <= 24:
+        candidates.append(nearest)
+    for candidate in candidates:
+        previous = json.loads(candidate.read_text(encoding="utf-8"))
+        if abs(previous["width"] - width) <= 8 and abs(previous["height"] - height) <= 16:
+            baseline_path = candidate
+            break
     if args.update_if_missing and baseline_path is None:
         # First capture for this platform/theme/size: prove the capture is
         # deterministic by running it a second time, then publish the baseline
