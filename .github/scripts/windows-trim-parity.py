@@ -513,7 +513,7 @@ def main():
                             if args.accelerator_effects and length in (len(fixture), len(b"peer A\n"), len(b"peer B longer\n")):
                                 view = candidate
                                 break
-                            if args.encoding_boundaries and length in (14, 21):
+                            if args.encoding_boundaries:
                                 view = candidate
                                 break
                             if not args.accelerator_effects and not args.encoding_boundaries and length == len(fixture):
