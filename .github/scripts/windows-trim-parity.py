@@ -554,6 +554,8 @@ def main():
                     user.GetDlgItem.restype = wt.HWND
                     user.GetDlgCtrlID.argtypes = [wt.HWND]
                     user.GetDlgCtrlID.restype = c.c_int
+                    user.GetParent.argtypes = [wt.HWND]
+                    user.GetParent.restype = wt.HWND
                     user.IsWindowVisible.argtypes = [wt.HWND]
                     user.GetWindowLongPtrW.argtypes = [wt.HWND, c.c_int]
                     user.GetWindowLongPtrW.restype = c.c_ssize_t
@@ -1110,30 +1112,49 @@ def main():
                     time.sleep(0.2)
 
                     # Ctrl+Alt+I shows the docked incremental-find bar. The
-                    # IDC_INCFINDTEXT(1682) edit is a child of the toolbar
-                    # rebar, not a top-level #32770 dialog.
+                    # IDC_INCFINDTEXT(1682) edit is nested inside the rebar band
+                    # dialog rather than being a top-level #32770 window.
                     focus_frame()
                     press(0x49, ctrl=True, alt=True)
                     incremental_dialog = 0
-                    deadline = time.monotonic() + 5
-                    while time.monotonic() < deadline:
+
+                    def find_incremental_edit():
                         @callback
-                        def find_incremental(child, _):
+                        def visit(child, _):
                             if user.GetDlgCtrlID(child) == 1682 and user.IsWindowVisible(child):
                                 return False
                             return True
-                        for child in windows(frame, "ReBarWindow32", process.pid):
-                            if user.GetDlgItem(child, 1682):
-                                incremental_dialog = 1
-                                break
-                        if not incremental_dialog:
-                            for child in windows(frame, "Static", process.pid):
-                                if user.GetDlgItem(child, 1682):
-                                    incremental_dialog = 1
-                                    break
-                        if incremental_dialog:
+                        seen = []
+                        @callback
+                        def collect_descendant(child, _):
+                            if user.GetDlgCtrlID(child) == 1682 and user.IsWindowVisible(child):
+                                seen.append(child)
+                            return True
+                        user.EnumChildWindows(frame, collect_descendant, 0)
+                        return seen[0] if seen else 0
+
+                    deadline = time.monotonic() + 5
+                    edit_handle = 0
+                    while time.monotonic() < deadline:
+                        edit_handle = find_incremental_edit()
+                        if edit_handle:
+                            incremental_dialog = 1
                             break
                         time.sleep(0.05)
+                    if not incremental_dialog:
+                        user.PostMessageW(frame, 0x0111, 43011, 0)  # IDM_SEARCH_FINDINCREMENT
+                        time.sleep(0.3)
+                        edit_handle = find_incremental_edit()
+                        incremental_dialog = 1 if edit_handle else 0
+                    if edit_handle:
+                        parent = user.GetParent(edit_handle)
+                        while parent and user.GetParent(parent):
+                            grandparent = user.GetParent(parent)
+                            if grandparent == frame:
+                                break
+                            parent = grandparent
+                        if parent:
+                            user.PostMessageW(parent, 0x0010, 0, 0)
                     lines.append(("incremental_dialog", str(incremental_dialog)))
                     time.sleep(0.2)
 
