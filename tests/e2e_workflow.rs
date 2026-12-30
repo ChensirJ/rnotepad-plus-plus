@@ -3936,7 +3936,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
         rnotepad_plus_plus::editor::Document::new("Untitled"),
         {
             let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
-            d.text = fixture.into();
+            d.text = format!("YX{updated}");
             d
         },
     ];
