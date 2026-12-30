@@ -369,24 +369,33 @@ fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
             (None, Some(_)) => return Ordering::Less,
             (Some(_), None) => return Ordering::Greater,
             (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                let mut left_digits = 0usize;
                 let mut ln = 0u128;
                 while let Some(&ch) = left.peek() {
                     if !ch.is_ascii_digit() {
                         break;
                     }
                     ln = ln * 10 + u128::from(ch as u8 - b'0');
+                    left_digits += 1;
                     left.next();
                 }
+                let mut right_digits = 0usize;
                 let mut rn = 0u128;
                 while let Some(&ch) = right.peek() {
                     if !ch.is_ascii_digit() {
                         break;
                     }
                     rn = rn * 10 + u128::from(ch as u8 - b'0');
+                    right_digits += 1;
                     right.next();
                 }
                 match ln.cmp(&rn) {
-                    Ordering::Equal => continue,
+                    // Leading zeros tie-break: "09" sorts before "9"
+                    // ascending in the Windows locale sort key.
+                    Ordering::Equal => match left_digits.cmp(&right_digits) {
+                        Ordering::Equal => continue,
+                        other => return other.reverse(),
+                    },
                     other => return other,
                 }
             }
@@ -6307,18 +6316,41 @@ impl EditorState {
                 }
             }
             ScintillaAction::LinesJoin => {
-                // Upstream Editor::LinesJoin deletes the EOL of each line in
-                // the target range and inserts one separating space when the
-                // previous character is not already a space.
-                let pos = caret.min(text.len());
-                let line_end_pos = line_end(&text, pos);
-                if line_end_pos < text.len() {
-                    let end = char_end(&text, line_end_pos);
-                    let previous = prev_char(&text, line_end_pos).map(|(_, ch)| ch);
-                    let replacement = if previous == Some(' ') { "" } else { " " };
-                    let mut ranges = [(line_end_pos, end)];
-                    self.replace_selections(&mut ranges, replacement);
-                    *selection = move_after_delete(anchor, caret, line_end_pos, end - line_end_pos);
+                // Upstream Editor::LinesJoin acts on the Scintilla target
+                // range (the whole document for direct SCI_LINESJOIN): delete
+                // each line EOL and insert a separating space when the
+                // preceding character is not already a space.
+                let mut joined = text.clone();
+                let mut anchor = anchor.min(joined.len());
+                let mut caret_pos = caret.min(joined.len());
+                let mut changed = false;
+                loop {
+                    let Some(pos) = joined.find(['\r', '\n']) else {
+                        break;
+                    };
+                    let width = if joined.as_bytes().get(pos..pos + 2) == Some(b"\r\n") {
+                        2
+                    } else {
+                        1
+                    };
+                    let previous = joined[..pos].chars().next_back();
+                    let insert = if previous == Some(' ') { 0 } else { 1 };
+                    joined.replace_range(pos..pos + width, if insert == 1 { " " } else { "" });
+                    let delta = insert as isize - width as isize;
+                    if anchor > pos {
+                        anchor = (anchor as isize + delta).max(pos as isize) as usize;
+                    }
+                    if caret_pos > pos {
+                        caret_pos = (caret_pos as isize + delta).max(pos as isize) as usize;
+                    }
+                    changed = true;
+                }
+                if changed {
+                    self.save_undo();
+                    let doc = self.active_document_mut();
+                    doc.text = joined;
+                    doc.dirty = true;
+                    *selection = (anchor, caret_pos);
                 }
             }
             ScintillaAction::PageUp

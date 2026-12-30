@@ -481,7 +481,7 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
         );
         let edited = editor.active_document().text.clone();
         let expected = if descending {
-            "item10\r\nitem2\r\néclair\r\neclair\r\nA\r\n09\r\n9\r\n_under"
+            "item10\r\nitem2\r\néclair\r\neclair\r\nA\r\n9\r\n09\r\n_under"
         } else {
             "_under\r\n09\r\n9\r\nA\r\neclair\r\néclair\r\nitem2\r\nitem10"
         };
