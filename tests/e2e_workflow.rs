@@ -3791,6 +3791,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     // with peer_a, effects.cpp, peer_b and activates effects.cpp.
     let mut tabs = EditorState::new();
     tabs.documents = vec![
+        rnotepad_plus_plus::editor::Document::new("Untitled"),
         {
             let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
             d.text = "peer A\n".into();
@@ -3807,7 +3808,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             d
         },
     ];
-    let effects_index: usize = map["effects_index"].parse().unwrap();
+    let effects_index: usize = map["effects_index"].parse().unwrap() + 1;
     tabs.active = effects_index;
     assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_select_eff_len"]);
@@ -3851,7 +3852,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
 
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
-    assert_eq!(map["open_before_new"], "3");
+    assert_eq!(map["open_before_new"], tabs.documents.len().to_string());
     tabs.active = effects_index;
     tabs.new_document();
     assert_eq!(tabs.documents.len().to_string(), map["new_tab_count"]);
