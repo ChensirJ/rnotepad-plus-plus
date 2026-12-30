@@ -649,9 +649,17 @@ def main():
                             break
                     if effects_index is None:
                         raise RuntimeError("Did not locate effects.cpp startup tab")
+                    tab_count = send(frame, 2031, 0, 0)
+                    tab_lengths = []
+                    for index in range(tab_count):
+                        send(frame, 2052, 0, index)
+                        time.sleep(0.05)
+                        tab_lengths.append(str(send(view, 2006)))
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
                     lines.append(("effects_index", str(effects_index)))
+                    lines.append(("tab_count", str(tab_count)))
+                    lines.append(("tab_lengths", ",".join(tab_lengths)))
                     lines.append(("start_len", str(send(view, 2006))))
                     lines.append(("tab_select_eff_len", str(send(view, 2006))))
                     numpad = [0x63, 0x60, 0x62][effects_index]  # by 1-based tab index
@@ -701,6 +709,8 @@ def main():
                     trace.write_text(
                         "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",
                         encoding="utf-8", newline="\n")
+                    for name, value in lines:
+                        print(f"accelerator effect {name}={value}", flush=True)
                     print(f"Notepad++ v8.8.8 accelerator effects captured: {len(lines)}", flush=True)
                     subprocess.run([
                         "cargo", "test", "--features", "gui", "--test", "e2e_workflow",

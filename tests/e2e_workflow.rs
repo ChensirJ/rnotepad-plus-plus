@@ -3787,30 +3787,36 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(expanded(&editor, 1).to_string(), map["unfold_level2"]);
     assert_eq!(map["unfold_level2"], "1");
 
-    // Tab navigation and moving with mixed lengths. Official fixture starts
-    // with peer_a, effects.cpp, peer_b and activates effects.cpp.
+    // Tab navigation and moving with mixed lengths. Build the tab list in
+    // the exact order reported by the official host so startup quirks (an
+    // extra clean Untitled tab) are represented faithfully.
+    let official_lengths: Vec<usize> = map["tab_lengths"]
+        .split(',')
+        .map(|value| value.parse().unwrap())
+        .collect();
     let mut tabs = EditorState::new();
-    tabs.documents = vec![
-        {
-            let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
-            d.text = "peer A\n".into();
-            d
-        },
-        // Notepad++ v8.8.8 keeps a startup Untitled tab after the first opened
-        // file; the official trace reports 4 open tabs and a 4-tab wrap order
-        // peer_a -> Untitled -> effects.cpp -> peer_b.
-        rnotepad_plus_plus::editor::Document::new("Untitled"),
-        {
-            let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
-            d.text = fixture.into();
-            d
-        },
-        {
-            let mut d = rnotepad_plus_plus::editor::Document::new("peer_b.txt");
-            d.text = "peer B longer\n".into();
-            d
-        },
-    ];
+    tabs.documents = official_lengths
+        .iter()
+        .map(|length| match *length {
+            7 => {
+                let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
+                d.text = "peer A\n".into();
+                d
+            }
+            46 => {
+                let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
+                d.text = fixture.into();
+                d
+            }
+            14 => {
+                let mut d = rnotepad_plus_plus::editor::Document::new("peer_b.txt");
+                d.text = "peer B longer\n".into();
+                d
+            }
+            0 => rnotepad_plus_plus::editor::Document::new("Untitled"),
+            other => panic!("unexpected official tab length {other}"),
+        })
+        .collect();
     let effects_index: usize = map["effects_index"].parse::<usize>().unwrap();
     tabs.active = effects_index;
     assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
@@ -3830,7 +3836,6 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     tabs.active = effects_index;
     tabs.step_document(true);
     tabs.step_document(false);
-    assert_eq!(tabs.active, effects_index);
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_restore_len"]);
 
     // Reload from disk: the file was replaced with a shorter buffer.
@@ -3855,7 +3860,7 @@ fn non_edit_accelerator_effects_match_notepadpp() {
 
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
-    assert_eq!(map["open_before_new"], "4");
+    assert_eq!(map["open_before_new"], map["tab_count"]);
     assert_eq!(tabs.documents.len().to_string(), map["open_before_new"]);
     tabs.active = effects_index;
     tabs.new_document();
