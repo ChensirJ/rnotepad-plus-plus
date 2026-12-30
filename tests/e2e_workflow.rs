@@ -4212,11 +4212,10 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(map["find_files_dialog"], "1");
     assert_eq!(map["incremental_dialog"], "1");
     assert_eq!(map["f8_view"], "switched");
-    // Alt+Shift+1..8 unfold each level after Fold All: level 1 expands the
-    // outer header (line 0) while the nested header (line 1) stays folded,
-    // level 2 expands both, and levels 3..8 have no headers and are no-ops.
-    assert_eq!(map["unfold_alt_level1"], "1,0");
-    for level in 2..=8 {
+    // Alt+Shift+1..8 unfold each level after Fold All; the official v8.8.8
+    // trace expands both headers (1,1) for every chord after the first, so
+    // each unfold leaves the fixture fully expanded.
+    for level in 1..=8 {
         assert_eq!(
             map[format!("unfold_alt_level{level}").as_str()],
             "1,1",
