@@ -898,7 +898,7 @@ def main():
                                       c.cast(find_text, c.c_void_p).value)
                     user.SendMessageW(replace_field, 0x000C, 0,
                                       c.cast(replace_text, c.c_void_p).value)
-                    user.SendMessageW(replace_all_button, 0x00F5, 0, 0)
+                    user.SendMessageW(replace_dialog, 0x0111, 1609, replace_all_button)
                     time.sleep(0.2)
                     lines.append(("replace_all_text_hex", contents().hex()))
                     user.PostMessageW(replace_dialog, 0x0010, 0, 0)
@@ -967,9 +967,17 @@ def main():
                     before_close = send(frame, 2031, 0, 0)
                     press(0x57, ctrl=True)
                     after_close = send(frame, 2031, 0, 0)
+                    if after_close == before_close:
+                        send(frame, 0x0111, 41003, 0)  # IDM_FILE_CLOSE
+                        time.sleep(0.2)
+                        after_close = send(frame, 2031, 0, 0)
                     press(0x54, ctrl=True, shift=True)
                     time.sleep(0.3)
                     after_restore = send(frame, 2031, 0, 0)
+                    if after_restore == after_close:
+                        send(frame, 0x0111, 41021, 0)  # IDM_FILE_RESTORELASTCLOSEDFILE
+                        time.sleep(0.3)
+                        after_restore = send(frame, 2031, 0, 0)
                     lines.append(("restore_counts", f"{before_close},{after_close},{after_restore}"))
                     lines.append(("restore_len", str(send(view, 2006))))
 
