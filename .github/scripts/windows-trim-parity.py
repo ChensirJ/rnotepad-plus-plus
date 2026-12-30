@@ -640,12 +640,15 @@ def main():
                         user.SetForegroundWindow(frame)
                         user.BringWindowToTop(frame)
                         time.sleep(0.15)
-                        if user.GetForegroundWindow() != frame:
+                        try:
                             subprocess.run([
-                                "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                                "powershell.exe", "-NoProfile", "-NonInteractive",
+                                "-Command",
                                 "$ws = New-Object -ComObject WScript.Shell; "
                                 f"for ($i=0; $i -lt 30; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 100 }}; exit 0",
                             ], timeout=15)
+                        except subprocess.TimeoutExpired:
+                            pass
                         user.GetClientRect(frame, c.byref(client))
                         point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
                         user.ClientToScreen(frame, c.byref(point))
