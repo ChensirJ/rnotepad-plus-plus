@@ -1344,9 +1344,11 @@ def main():
                     # so the switch has an observable active-view change.
                     focus_frame()
                     def active_view():
-                        probe = c.c_int(-1)
-                        send(frame, 2028, 0, c.cast(c.byref(probe), c.c_void_p).value)  # NPPM_GETCURRENTSCINTILLA
-                        return probe.value
+                        # NPPM_GETCURRENTVIEW returns the view index directly;
+                        # never pass a local pointer through a cross-process
+                        # SendMessage (the host writes into its own address
+                        # space and would fault).
+                        return send(frame, 2112)  # NPPM_GETCURRENTVIEW
                     press(0x77)  # F8 with only one view
                     lines.append(("f8_view", "single"))
                     user.PostMessageW(frame, 0x0111, 10001, 0)  # GOTO_ANOTHER_VIEW
