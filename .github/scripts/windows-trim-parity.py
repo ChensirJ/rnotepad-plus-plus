@@ -629,11 +629,17 @@ def main():
                         time.sleep(0.05)
 
                     def focus_frame():
-                        subprocess.run([
-                            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                            "$ws = New-Object -ComObject WScript.Shell; "
-                            f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
-                        ], check=True, timeout=20)
+                        for attempt in range(3):
+                            result = subprocess.run([
+                                "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                                "$ws = New-Object -ComObject WScript.Shell; "
+                                f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
+                            ], timeout=20)
+                            if result.returncode == 0:
+                                break
+                            time.sleep(0.5)
+                        else:
+                            raise RuntimeError("PowerShell could not activate the Notepad++ window")
                         user.GetClientRect(frame, c.byref(client))
                         point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
                         user.ClientToScreen(frame, c.byref(point))
