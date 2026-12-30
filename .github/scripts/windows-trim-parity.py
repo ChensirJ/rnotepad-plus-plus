@@ -1380,6 +1380,22 @@ def main():
                     lines.append(("closeall_counts", f"{closeall_before},{closeall_after}"))
                     lines.append(("closeall_len", str(send(view, 2006))))
 
+                    # Additional per-binding editor state: Alt+Shift+1..8
+                    # unfold levels 1..8 (the fixture has no folds left, so the
+                    # expanded state stays 1) and Ctrl+Shift+P starts/stops a
+                    # macro recording (checked through the macro menu state
+                    # and the toolbar/status behavior via NPPM_GETCURRENTMACROSTATUS).
+                    send(frame, 2052, 0, effects_index)
+                    time.sleep(0.1)
+                    press(0x30, alt=True)  # fold all first so unfold is observable
+                    for level in range(1, 9):
+                        press(0x30 + level, alt=True, shift=True)
+                        lines.append((f"unfold_alt_level{level}", str(expanded(0)) + "," + str(expanded(1))))
+                    lines.append(("macro_status_before", str(send(frame, 2130))))  # NPPM_GETCURRENTMACROSTATUS
+                    press(0x50, ctrl=True, shift=True)  # Ctrl+Shift+P playback
+                    time.sleep(0.2)
+                    lines.append(("macro_status_after", str(send(frame, 2130))))
+
                     # Close the official instance cleanly so the temp directory
                     # can be removed after the fixture finishes. A hidden
                     # owned dialog (for example PostIt/Find-all remnants) can
