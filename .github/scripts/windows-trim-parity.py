@@ -799,6 +799,27 @@ def main():
                     press(0x30, ctrl=True, shift=True)  # Ctrl+Shift+0 previous default find mark
                     lines.append(("mark_prev", str(send(view, 2008))))
 
+                    # Extended style 1 (indicator 25): select "()" at byte 8 and
+                    # invoke MARKALLEXT1 (43022); Ctrl+1 / Ctrl+Shift+1 walk it,
+                    # while unpopulated styles 2..5 leave the caret unchanged.
+                    send(view, 2160, 8, 10)
+                    send(frame, 0x0111, 43022)
+                    time.sleep(0.2)
+                    lines.append(("mark_ext1_value_8", str(send(view, 2507, 25, 8))))
+                    lines.append(("mark_ext1_value_29", str(send(view, 2507, 25, 29))))
+                    send(view, 2025, 0)
+                    press(0x31, ctrl=True)  # Ctrl+1 next ext1 mark
+                    lines.append(("mark_ext1_next", str(send(view, 2008))))
+                    press(0x31, ctrl=True)
+                    lines.append(("mark_ext1_next2", str(send(view, 2008))))
+                    press(0x31, ctrl=True, shift=True)  # Ctrl+Shift+1 previous ext1 mark
+                    lines.append(("mark_ext1_prev", str(send(view, 2008))))
+                    for digit in (0x32, 0x33, 0x34, 0x35):
+                        before = send(view, 2008)
+                        press(digit, ctrl=True)
+                        press(digit, ctrl=True, shift=True)
+                        lines.append((f"mark_ext{digit - 0x30}_caret", f"{before},{send(view, 2008)}"))
+
                     # Alt+H hides selected non-edge lines with MARK_HIDELINES
                     # begin/end markers 19/18; SCI_GETLINEVISIBLE reports them.
                     line2_start = send(view, 2167, 1)  # SCI_POSITIONFROMLINE
@@ -1157,6 +1178,31 @@ def main():
                             user.PostMessageW(parent, 0x0010, 0, 0)
                     lines.append(("incremental_dialog", str(incremental_dialog)))
                     time.sleep(0.2)
+
+                    # Ctrl+Shift+P replays the last recorded macro. Record a
+                    # single "X" keystroke through the macro recording commands
+                    # (IDM_EDIT+18/+19), undo the recorded edit, then replay.
+                    send(frame, 2052, 0, effects_index)
+                    time.sleep(0.1)
+                    send(view, 2160, 0, 0)
+                    send(frame, 0x0111, 42018, 0)  # IDM_MACRO_STARTRECORDINGMACRO
+                    time.sleep(0.2)
+                    user.keybd_event(0x58, 0, 0, 0)  # 'X'
+                    time.sleep(0.03)
+                    user.keybd_event(0x58, 0, 2, 0)
+                    time.sleep(0.2)
+                    send(frame, 0x0111, 42019, 0)  # IDM_MACRO_STOPRECORDINGMACRO
+                    time.sleep(0.2)
+                    send(view, 2176)  # Undo the recorded typing.
+                    macro_before = send(view, 2006)
+                    press(0x50, ctrl=True, shift=True)  # Ctrl+Shift+P playback
+                    macro_after = send(view, 2006)
+                    if macro_after == macro_before:
+                        send(frame, 0x0111, 42021, 0)  # IDM_MACRO_PLAYBACKRECORDEDMACRO
+                        time.sleep(0.2)
+                        macro_after = send(view, 2006)
+                    lines.append(("macro_playback_len", f"{macro_before},{macro_after}"))
+                    send(view, 2176)  # Undo playback.
 
                     # F8 switches focus to the other editor view when both are
                     # available; create a secondary view with Goto Another View
