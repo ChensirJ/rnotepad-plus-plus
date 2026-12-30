@@ -570,6 +570,10 @@ def main():
                     user.BringWindowToTop.argtypes = [wt.HWND]
                     user.ShowWindow.argtypes = [wt.HWND, c.c_int]
                     user.GetForegroundWindow.restype = wt.HWND
+                    user.SetFocus.argtypes = [wt.HWND]
+                    user.SetFocus.restype = wt.HWND
+                    user.AttachThreadInput.argtypes = [wt.DWORD, wt.DWORD, wt.BOOL]
+                    kernel.GetCurrentThreadId.restype = wt.DWORD
                     user.keybd_event.argtypes = [wt.BYTE, wt.BYTE, wt.DWORD, c.c_size_t]
                     user.GetDlgItem.argtypes = [wt.HWND, c.c_int]
                     user.GetDlgItem.restype = wt.HWND
@@ -657,6 +661,17 @@ def main():
                         time.sleep(0.05)
                         user.mouse_event(4, 0, 0, 0, 0)
                         time.sleep(0.2)
+                        # Give the Scintilla child keyboard focus explicitly so
+                        # injected chords never land on a stale menu/dialog.
+                        own_thread = kernel.GetCurrentThreadId()
+                        fg_thread = user.GetWindowThreadProcessId(
+                            user.GetForegroundWindow(), None)
+                        user.AttachThreadInput(own_thread, fg_thread, True)
+                        try:
+                            user.SetForegroundWindow(frame)
+                            user.SetFocus(view)
+                        finally:
+                            user.AttachThreadInput(own_thread, fg_thread, False)
 
                     lines = []
                     goto_line(2)
