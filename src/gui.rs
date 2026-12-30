@@ -583,6 +583,9 @@ pub struct RNotepadApp {
     split_view: bool,
     secondary_state: EditorState,
     active_pane: usize,
+    screenshot_path: Option<std::path::PathBuf>,
+    screenshot_requested: bool,
+    screenshot_frames: u32,
 }
 
 #[cfg(windows)]
@@ -868,8 +871,32 @@ impl Default for RNotepadApp {
             split_view: false,
             secondary_state: EditorState::new(),
             active_pane: 0,
+            screenshot_path: std::env::var_os("RNP_GUI_SCREENSHOT")
+                .map(std::path::PathBuf::from),
+            screenshot_requested: false,
+            screenshot_frames: 0,
         }
     }
+}
+
+/// Write an egui framebuffer capture as a non-premultiplied RGBA PNG.
+fn write_screenshot_png(
+    path: &std::path::Path,
+    image: &egui::ColorImage,
+) -> Result<(), String> {
+    let file = std::fs::File::create(path).map_err(|error| error.to_string())?;
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), image.size[0] as u32, image.size[1] as u32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(|error| error.to_string())?;
+    let mut bytes = Vec::with_capacity(image.pixels.len() * 4);
+    for pixel in &image.pixels {
+        let [r, g, b, a] = pixel.to_srgba_unmultiplied();
+        bytes.extend_from_slice(&[r, g, b, a]);
+    }
+    writer
+        .write_image_data(&bytes)
+        .map_err(|error| error.to_string())
 }
 impl RNotepadApp {
     fn editor_selection(&self, ctx: &egui::Context) -> (usize, usize) {
@@ -909,7 +936,9 @@ impl eframe::App for RNotepadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(windows)]
         let mut pending_native_plugin: Option<(std::path::PathBuf, String)> = None;
-        let dark = match self.config.theme.as_str() {
+        let configured_theme = std::env::var("RNP_GUI_THEME")
+            .unwrap_or_else(|_| self.config.theme.clone());
+        let dark = match configured_theme.as_str() {
             "light" => false,
             "dark" => true,
             _ => ctx
@@ -917,6 +946,44 @@ impl eframe::App for RNotepadApp {
                 .map_or(true, |theme| theme == egui::Theme::Dark),
         };
         apply_theme(ctx, dark);
+        if let Some(path) = self.screenshot_path.clone() {
+            let captures: Vec<egui::ColorImage> = ctx.input(|input| {
+                input
+                    .events
+                    .iter()
+                    .filter_map(|event| match event {
+                        egui::Event::Screenshot { image, .. } => Some((**image).clone()),
+                        _ => None,
+                    })
+                    .collect()
+            });
+            if let Some(image) = captures.into_iter().last() {
+                match write_screenshot_png(&path, &image) {
+                    Ok(()) => {
+                        eprintln!(
+                            "RNP_GUI_SCREENSHOT_SAVED {} {} {}",
+                            path.display(),
+                            image.size[0],
+                            image.size[1]
+                        );
+                        self.status = format!(
+                            "Screenshot saved ({}x{})",
+                            image.size[0], image.size[1]
+                        );
+                    }
+                    Err(error) => eprintln!("RNP_GUI_SCREENSHOT_ERROR {error}"),
+                }
+                self.screenshot_path = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
+            self.screenshot_frames = self.screenshot_frames.saturating_add(1);
+            if !self.screenshot_requested && self.screenshot_frames >= 3 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
+                self.screenshot_requested = true;
+            }
+            ctx.request_repaint();
+        }
         #[cfg(target_os = "macos")]
         {
             crate::gui_macos::install();

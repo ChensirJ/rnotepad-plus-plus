@@ -28,9 +28,13 @@ optional = true
 version = "0.15"
 optional = true
 
+[dependencies.png]
+version = "0.18"
+optional = true
+
 [features]
 default = []
-gui = ["eframe", "rfd", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:raw-window-handle"]
+gui = ["eframe", "rfd", "png", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:raw-window-handle"]
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = { version = "0.6", optional = true }

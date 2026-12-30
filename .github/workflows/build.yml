@@ -230,6 +230,31 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth xdotool xclip zenity libgl1-mesa-dri libxkbcommon-x11-0
+      - name: GUI theme screenshot baseline (dark and light)
+        if: ${{ !cancelled() && steps.release_gui.outcome == 'success' && (runner.os != 'Windows' || steps.windows_gui_opengl.outcome == 'success') }}
+        shell: bash
+        run: |
+          binary="target/${TARGET}/release/rnotepad-plus-plus"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            binary="$RNP_WINDOWS_GUI_TEST_BINARY"
+          fi
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            export LIBGL_ALWAYS_SOFTWARE=1
+          fi
+          for theme in dark light; do
+            python3 .github/scripts/gui-screenshot-baseline.py "$binary" \
+              --theme "$theme" --verify-locators --update-if-missing \
+              --artifact-dir gui-baseline-artifacts
+          done
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Upload captured GUI theme baselines
+        if: ${{ !cancelled() && steps.release_gui.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-baselines-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: gui-baseline-artifacts/
+          retention-days: 30
       - name: Linux GUI mouse edit and menu save
         if: runner.os == 'Linux'
         shell: bash
