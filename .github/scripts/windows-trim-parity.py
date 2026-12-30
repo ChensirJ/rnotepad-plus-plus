@@ -780,6 +780,21 @@ def main():
                     press(0x30, ctrl=True, shift=True)  # Ctrl+Shift+0 previous default find mark
                     lines.append(("mark_prev", str(send(view, 2008))))
 
+                    def focus_frame():
+                        subprocess.run([
+                            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                            "$ws = New-Object -ComObject WScript.Shell; "
+                            f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
+                        ], check=True, timeout=20)
+                        user.GetClientRect(frame, c.byref(client))
+                        point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
+                        user.ClientToScreen(frame, c.byref(point))
+                        user.SetCursorPos(point.x, point.y)
+                        user.mouse_event(2, 0, 0, 0, 0)
+                        time.sleep(0.05)
+                        user.mouse_event(4, 0, 0, 0, 0)
+                        time.sleep(0.2)
+
                     # Reload from disk after replacing the file.
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
@@ -856,21 +871,6 @@ def main():
                         time.sleep(0.2)
                     lines.append(("saveas_disk_hex", document.read_bytes().hex()))
 
-                    def focus_frame():
-                        subprocess.run([
-                            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                            "$ws = New-Object -ComObject WScript.Shell; "
-                            f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
-                        ], check=True, timeout=20)
-                        user.GetClientRect(frame, c.byref(client))
-                        point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
-                        user.ClientToScreen(frame, c.byref(point))
-                        user.SetCursorPos(point.x, point.y)
-                        user.mouse_event(2, 0, 0, 0, 0)
-                        time.sleep(0.05)
-                        user.mouse_event(4, 0, 0, 0, 0)
-                        time.sleep(0.2)
-
                     # Ctrl+H Replace dialog replaces all "()" with "[]".
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
@@ -920,7 +920,7 @@ def main():
                             break
                         time.sleep(0.05)
                     if not goto_dialog:
-                        send(frame, 0x0111, 42018, 0)  # IDM_SEARCH_GOTOLINE
+                        send(frame, 0x0111, 43004, 0)  # IDM_SEARCH_GOTOLINE
                         time.sleep(0.2)
                         for candidate in windows(None, "#32770", process.pid):
                             if user.GetDlgItem(candidate, 2001):
