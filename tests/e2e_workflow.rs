@@ -480,6 +480,12 @@ fn locale_sort_compares_selection_caret_and_undo_bytes() {
             "command {command}"
         );
         let edited = editor.active_document().text.clone();
+        let expected = if descending {
+            "item10\r\nitem2\r\néclair\r\neclair\r\nA\r\n09\r\n9\r\n_under"
+        } else {
+            "_under\r\n09\r\n9\r\nA\r\neclair\r\néclair\r\nitem2\r\nitem10"
+        };
+        assert_eq!(edited, expected, "locale boundary command {command}");
         editor.undo();
         assert_eq!(editor.active_document().text, boundary_seed);
         if let Some(root) = &oracle {

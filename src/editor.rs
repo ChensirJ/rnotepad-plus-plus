@@ -328,6 +328,37 @@ fn encode_document_text(output: &str, encoding: &str) -> io::Result<Vec<u8>> {
 /// Compare two lines using Notepad++ SortLocale-like collation: ASCII letters
 /// fold case and digit runs compare numerically; all other characters compare
 /// by their Unicode scalar value.
+/// Base letter plus diacritic rank for the Windows locale collation used by
+/// Notepad++ `IDM_EDIT_SORTLINES_LOCALE` (`LINGUISTIC_IGNORECASE`,
+/// `SORT_DIGITSASNUMBERS`): unaccented sorts before accented letters.
+fn locale_letter(ch: char) -> (char, u8) {
+    let lower = ch.to_lowercase().next().unwrap_or(ch);
+    let (base, rank) = match lower {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => ('a', 1),
+        'ç' => ('c', 1),
+        'è' | 'é' | 'ê' | 'ë' => ('e', 1),
+        'ì' | 'í' | 'î' | 'ï' => ('i', 1),
+        'ñ' => ('n', 1),
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' => ('o', 1),
+        'ù' | 'ú' | 'û' | 'ü' => ('u', 1),
+        'ý' | 'ÿ' => ('y', 1),
+        other => (other, 0),
+    };
+    (base, rank)
+}
+
+/// Primary collation class: punctuation/symbols sort before digits, digits
+/// before letters (Windows word-sort order).
+fn locale_class(ch: char) -> u8 {
+    if ch.is_ascii_digit() {
+        1
+    } else if ch.is_alphanumeric() {
+        2
+    } else {
+        0
+    }
+}
+
 fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     let mut left = a.chars().peekable();
@@ -360,15 +391,26 @@ fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
                 }
             }
             (Some(x), Some(y)) => {
-                let xl = x.to_lowercase().next().unwrap_or(x);
-                let yl = y.to_lowercase().next().unwrap_or(y);
-                match xl.cmp(&yl) {
-                    Ordering::Equal => {
-                        left.next();
-                        right.next();
-                    }
-                    other => return other,
+                let class = locale_class(x).cmp(&locale_class(y));
+                if class != Ordering::Equal {
+                    return class;
                 }
+                if x.is_ascii_digit() && y.is_ascii_digit() {
+                    // Leading-zero digit runs are consumed by the numeric arm.
+                    unreachable!();
+                }
+                let (xb, xr) = locale_letter(x);
+                let (yb, yr) = locale_letter(y);
+                let base = xb.cmp(&yb);
+                if base != Ordering::Equal {
+                    return base;
+                }
+                let accent = xr.cmp(&yr);
+                if accent != Ordering::Equal {
+                    return accent;
+                }
+                left.next();
+                right.next();
             }
         }
     }
