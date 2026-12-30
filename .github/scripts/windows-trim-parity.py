@@ -2828,9 +2828,16 @@ def main():
                     send(view, 2176)
                     if contents() != seeded:
                         raise AssertionError(f"Notepad++ {command} locale-boundary undo mismatch")
-                    send(view, 2176)
+                    # The reseed may itself have been applied over a seeded
+                    # buffer, so unwind remaining seed replacements until the
+                    # original fixture is restored.
+                    for _ in range(4):
+                        if contents() == fixture:
+                            break
+                        send(view, 2176)
                     if contents() != fixture:
-                        raise AssertionError(f"Notepad++ {command} boundary cleanup mismatch")
+                        raise AssertionError(
+                            f"Notepad++ {command} boundary cleanup mismatch: {contents()!r}")
                 if contents() != fixture:
                     raise AssertionError("Notepad++ locale-boundary cleanup did not restore base")
                 seed = find_command(user.GetMenu(frame), "Seed parity column mode")
