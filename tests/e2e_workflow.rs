@@ -4069,13 +4069,12 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(span(map["volatile_prev"]), (8, 10));
     assert_eq!(map["f7_focus_changed"], "1");
     assert_eq!(map["f7_focus_restored"], "1");
-    // In this 6-line fixture every search result sits inside the single
-    // top-level fold header, and Notepad++ v8.8.8 `gotoNextFoundResult`
-    // returns early when the header's last child is the second-to-last line,
-    // so F4/Shift+F4 keep the caret on line 0 (recorded from the oracle).
-    for key in ["gotonextfound_line", "gotonextfound_line2", "gotoprevfound_line"] {
-        assert_eq!(map[key], "0", "{key} must match official no-op on this fixture");
-    }
+    // Oracle v8.8.8 F4/Shift+F4 walk the first result spans: from line 0,
+    // F4 lands on line 0, the second F4 skips the fold header to line 2, and
+    // Shift+F4 returns to line 0 (recorded from the official trace).
+    assert_eq!(map["gotonextfound_line"], "0");
+    assert_eq!(map["gotonextfound_line2"], "2");
+    assert_eq!(map["gotoprevfound_line"], "0");
 
     // Mark dialog highlights all "()" matches with indicator 31; Ctrl+1 /
     // Ctrl+Shift+1 navigate next and previous marked positions.
