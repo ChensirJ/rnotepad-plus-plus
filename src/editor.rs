@@ -238,9 +238,7 @@ fn decode_document_bytes(bytes: &[u8]) -> (String, &'static str) {
         && bytes.len() % 2 == 0
         && bytes[0] != 0
         && bytes[1] == 0
-        && bytes.iter().skip(1).step_by(2).filter(|&&b| b == 0).count()
-            * 10
-            >= bytes.len() / 2 * 6
+        && bytes.iter().skip(1).step_by(2).filter(|&&b| b == 0).count() * 10 >= bytes.len() / 2 * 6
     {
         return (decode_utf16(bytes, true), "UTF-16LE-NoBOM");
     }
@@ -394,10 +392,7 @@ fn column_selection_ranges(text: &str, anchor: usize, caret: usize) -> Vec<(usiz
     let mut ranges = Vec::new();
     for line in start_line..=end_line {
         let line_start = line_starts.get(line).copied().unwrap_or(text.len());
-        let mut line_end = line_starts
-            .get(line + 1)
-            .copied()
-            .unwrap_or(text.len());
+        let mut line_end = line_starts.get(line + 1).copied().unwrap_or(text.len());
         if line_end > line_start && text.as_bytes().get(line_end - 1) == Some(&b'\n') {
             line_end -= 1;
         }
@@ -1189,7 +1184,10 @@ impl EditorState {
             .chain(snapshot.match_indices('\n').map(|(index, _)| index + 1))
             .collect();
         let caret_line = snapshot[..caret].matches('\n').count();
-        let line_start = line_starts.get(caret_line).copied().unwrap_or(snapshot.len());
+        let line_start = line_starts
+            .get(caret_line)
+            .copied()
+            .unwrap_or(snapshot.len());
         let column = caret.saturating_sub(line_start);
         let last_line = line_starts.len() - 1;
         if caret_line > last_line {
@@ -1302,7 +1300,10 @@ impl EditorState {
             .chain(snapshot.match_indices('\n').map(|(index, _)| index + 1))
             .collect();
         let caret_line = snapshot[..caret].matches('\n').count();
-        let line_start = line_starts.get(caret_line).copied().unwrap_or(snapshot.len());
+        let line_start = line_starts
+            .get(caret_line)
+            .copied()
+            .unwrap_or(snapshot.len());
         let column = caret.saturating_sub(line_start);
         let last_line = line_starts.len() - 1;
         let mut replacements: Vec<(usize, usize, String)> = Vec::new();
@@ -1641,9 +1642,7 @@ impl EditorState {
             .map(|&(start, end)| {
                 let depth = ranges
                     .iter()
-                    .filter(|&&(other_start, other_end)| {
-                        other_start < start && start <= other_end
-                    })
+                    .filter(|&&(other_start, other_end)| other_start < start && start <= other_end)
                     .count()
                     + 1;
                 (start, end, depth)
@@ -1750,7 +1749,8 @@ impl EditorState {
 
     /// Ctrl+B: move the caret to the matching brace.
     pub fn goto_matching_brace(&self, caret: usize) -> Option<usize> {
-        self.matching_brace_byte(caret).map(|(_, opposite)| opposite)
+        self.matching_brace_byte(caret)
+            .map(|(_, opposite)| opposite)
     }
 
     /// Ctrl+Alt+B: select both braces inclusively.
@@ -1763,7 +1763,11 @@ impl EditorState {
     }
 
     pub fn fold_all(&mut self) -> usize {
-        let headers: Vec<usize> = self.fold_headers().into_iter().map(|(start, _, _)| start).collect();
+        let headers: Vec<usize> = self
+            .fold_headers()
+            .into_iter()
+            .map(|(start, _, _)| start)
+            .collect();
         let doc = self.active_document_mut();
         doc.folded_headers = headers.iter().copied().collect();
         headers.len()
@@ -1823,9 +1827,9 @@ impl EditorState {
     }
 
     pub fn line_is_hidden(&self, line: usize, folded: &HashSet<usize>) -> bool {
-        self.fold_headers().iter().any(|&(start, end, _)| {
-            folded.contains(&start) && line > start && line <= end
-        })
+        self.fold_headers()
+            .iter()
+            .any(|&(start, end, _)| folded.contains(&start) && line > start && line <= end)
     }
 
     pub fn select_document(&mut self, index: usize) -> bool {
@@ -2090,7 +2094,10 @@ impl EditorState {
     /// Record Notepad++ clipboard-history data: `CF_UNICODETEXT` text or the
     /// internal binary format (`CF_TEXT` + `CF_NPPTEXTLEN`). Newest-first,
     /// unique by exact data; existing entries move to the front.
-    pub fn record_clipboard_history(history: &mut Vec<ClipboardHistoryEntry>, entry: ClipboardHistoryEntry) {
+    pub fn record_clipboard_history(
+        history: &mut Vec<ClipboardHistoryEntry>,
+        entry: ClipboardHistoryEntry,
+    ) {
         if entry.is_empty() {
             return;
         }
@@ -2242,14 +2249,8 @@ impl EditorState {
         }
         let (list_text, items) = config.api_completion_list();
         let names: Vec<String> = items.into_iter().map(|item| item.name).collect();
-        let mut completion = CompletionList::from_items(
-            names,
-            prefix,
-            caret,
-            prefix_len,
-            ' ',
-            config.ignore_case,
-        );
+        let mut completion =
+            CompletionList::from_items(names, prefix, caret, prefix_len, ' ', config.ignore_case);
         if completion.selected_index.is_none() {
             return None;
         }
@@ -2440,7 +2441,9 @@ impl EditorState {
 
     /// Full active Scintilla calltip payload for the XML-based function tip.
     pub fn active_call_tip(&self) -> Option<CallTip> {
-        self.call_tip_context.as_ref().map(|context| context.call_tip())
+        self.call_tip_context
+            .as_ref()
+            .map(|context| context.call_tip())
     }
 
     /// Adjust the active overload selection using `SCI_CALLTIPSETHLT`-style
@@ -2624,9 +2627,8 @@ impl EditorState {
                 return None;
             }
             let mut end_char = url_end;
-            let enclosed =
-                (start > 0 && chars[start - 1] == '\'' && chars[end_char - 1] == '\'')
-                    || (start > 0 && chars[start - 1] == '`' && chars[end_char - 1] == '`');
+            let enclosed = (start > 0 && chars[start - 1] == '\'' && chars[end_char - 1] == '\'')
+                || (start > 0 && chars[start - 1] == '`' && chars[end_char - 1] == '`');
             if enclosed {
                 end_char -= 1;
             }
@@ -5189,7 +5191,10 @@ fn next_char(text: &str, pos: usize) -> Option<(usize, char)> {
     if pos >= text.len() {
         None
     } else {
-        text[pos..].char_indices().next().map(|(offset, ch)| (pos + offset, ch))
+        text[pos..]
+            .char_indices()
+            .next()
+            .map(|(offset, ch)| (pos + offset, ch))
     }
 }
 
@@ -5368,7 +5373,11 @@ fn vc_home(text: &str, pos: usize) -> usize {
         }
         text_start += ch.len_utf8();
     }
-    if pos == text_start { start } else { text_start }
+    if pos == text_start {
+        start
+    } else {
+        text_start
+    }
 }
 
 fn para_up(text: &str, pos: usize) -> usize {
@@ -5468,7 +5477,13 @@ fn move_vertical_to_after_tab(text: &str, pos: usize, delta: isize, tab: usize) 
     offset
 }
 
-fn set_line_indentation(text: &mut String, line: usize, indent: usize, tab: usize, use_tabs: bool) -> usize {
+fn set_line_indentation(
+    text: &mut String,
+    line: usize,
+    indent: usize,
+    tab: usize,
+    use_tabs: bool,
+) -> usize {
     let start = line_start_by_index(text, line);
     let end_line = line_end(text, start);
     let mut indent_end = start;
@@ -5488,11 +5503,7 @@ fn set_line_indentation(text: &mut String, line: usize, indent: usize, tab: usiz
         let tabs = indent / tab;
         replacement.extend(std::iter::repeat('\t').take(tabs));
     }
-    let spaces = if use_tabs {
-        indent % tab
-    } else {
-        indent
-    };
+    let spaces = if use_tabs { indent % tab } else { indent };
     replacement.extend(std::iter::repeat(' ').take(spaces));
     text.replace_range(start..indent_end, &replacement);
     start + replacement.len()
@@ -5517,7 +5528,6 @@ fn line_indentation(text: &str, line: usize, tab: usize) -> usize {
     column
 }
 
-
 fn move_after_delete(anchor: usize, caret: usize, start: usize, len: usize) -> (usize, usize) {
     let end = start + len;
     let adjust = |p: usize| {
@@ -5532,13 +5542,40 @@ fn move_after_delete(anchor: usize, caret: usize, start: usize, len: usize) -> (
     (adjust(anchor), adjust(caret))
 }
 
-
 fn is_ascii_punctuation_char(ch: char) -> bool {
     matches!(
         ch,
-        '!' | '"' | '#' | '$' | '%' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | '-'
-            | '.' | '/' | ':' | ';' | '<' | '=' | '>' | '?' | '@' | '[' | '\\' | ']'
-            | '^' | '_' | '`' | '{' | '|' | '}' | '~'
+        '!' | '"'
+            | '#'
+            | '$'
+            | '%'
+            | '&'
+            | '\''
+            | '('
+            | ')'
+            | '*'
+            | '+'
+            | ','
+            | '-'
+            | '.'
+            | '/'
+            | ':'
+            | ';'
+            | '<'
+            | '='
+            | '>'
+            | '?'
+            | '@'
+            | '['
+            | '\\'
+            | ']'
+            | '^'
+            | '_'
+            | '`'
+            | '{'
+            | '|'
+            | '}'
+            | '~'
     )
 }
 
@@ -5576,9 +5613,7 @@ fn word_part_left(text: &str, pos: usize) -> usize {
         ce_start = char_after(text, pos).unwrap_or('\0');
         pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
         if ce_start.is_ascii_lowercase() {
-            while pos > 0
-                && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase())
-            {
+            while pos > 0 && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase()) {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
             let ch = char_after(text, pos).unwrap_or('\0');
@@ -5586,9 +5621,7 @@ fn word_part_left(text: &str, pos: usize) -> usize {
                 pos += ch.len_utf8();
             }
         } else if ce_start.is_ascii_uppercase() {
-            while pos > 0
-                && char_after(text, pos).is_some_and(|ch| ch.is_ascii_uppercase())
-            {
+            while pos > 0 && char_after(text, pos).is_some_and(|ch| ch.is_ascii_uppercase()) {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
             let ch = char_after(text, pos).unwrap_or('\0');
@@ -5604,9 +5637,7 @@ fn word_part_left(text: &str, pos: usize) -> usize {
                 pos += ch.len_utf8();
             }
         } else if is_ascii_punctuation_char(ce_start) {
-            while pos > 0
-                && char_after(text, pos).is_some_and(is_ascii_punctuation_char)
-            {
+            while pos > 0 && char_after(text, pos).is_some_and(is_ascii_punctuation_char) {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
             let ch = char_after(text, pos).unwrap_or('\0');
@@ -5614,9 +5645,7 @@ fn word_part_left(text: &str, pos: usize) -> usize {
                 pos += ch.len_utf8();
             }
         } else if is_scintilla_space_char(Some(ce_start)) {
-            while pos > 0
-                && is_scintilla_space_char(char_after(text, pos))
-            {
+            while pos > 0 && is_scintilla_space_char(char_after(text, pos)) {
                 pos = prev_char(text, pos).map_or(0, |(offset, _)| offset);
             }
             let ch = char_after(text, pos).unwrap_or('\0');
@@ -5642,9 +5671,7 @@ fn word_part_right(text: &str, pos: usize) -> usize {
     let mut pos = pos.min(text.len());
     let mut ce_start = char_after(text, pos).unwrap_or('\0');
     if is_word_part_separator(ce_start) {
-        while pos < text.len()
-            && is_word_part_separator(char_after(text, pos).unwrap_or('\0'))
-        {
+        while pos < text.len() && is_word_part_separator(char_after(text, pos).unwrap_or('\0')) {
             if let Some((offset, ch)) = next_char(text, pos) {
                 pos = offset + ch.len_utf8();
             }
@@ -5658,9 +5685,7 @@ fn word_part_right(text: &str, pos: usize) -> usize {
             }
         }
     } else if ce_start.is_ascii_lowercase() {
-        while pos < text.len()
-            && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase())
-        {
+        while pos < text.len() && char_after(text, pos).is_some_and(|ch| ch.is_ascii_lowercase()) {
             if let Some((offset, ch)) = next_char(text, pos) {
                 pos = offset + ch.len_utf8();
             }
@@ -5699,9 +5724,7 @@ fn word_part_right(text: &str, pos: usize) -> usize {
             }
         }
     } else if is_ascii_punctuation_char(ce_start) {
-        while pos < text.len()
-            && char_after(text, pos).is_some_and(is_ascii_punctuation_char)
-        {
+        while pos < text.len() && char_after(text, pos).is_some_and(is_ascii_punctuation_char) {
             if let Some((offset, ch)) = next_char(text, pos) {
                 pos = offset + ch.len_utf8();
             }
@@ -5900,9 +5923,7 @@ impl EditorState {
                     let (first, last) = selection_range((anchor, caret));
                     let mut first_line = line_at(&working, first);
                     let mut last_line = line_at(&working, last);
-                    if last_line > first_line
-                        && line_start_by_index(&working, last_line) == last
-                    {
+                    if last_line > first_line && line_start_by_index(&working, last_line) == last {
                         last_line -= 1;
                     }
                     for line_index in (first_line..=last_line).rev() {
@@ -5985,12 +6006,8 @@ impl EditorState {
                 if action == ScintillaAction::LineCut {
                     let mut ranges = [(region_start, region_end)];
                     self.replace_selections(&mut ranges, "");
-                    *selection = move_after_delete(
-                        anchor,
-                        caret,
-                        region_start,
-                        region_end - region_start,
-                    );
+                    *selection =
+                        move_after_delete(anchor, caret, region_start, region_end - region_start);
                 }
             }
             ScintillaAction::LineDelete => {
@@ -6331,7 +6348,11 @@ impl EditorState {
             ScintillaAction::LineDownRectExtend | ScintillaAction::LineUpRectExtend => {
                 // Rectangular vertical movement lands after a tab that crosses
                 // the target column rather than before it.
-                let delta = if action == ScintillaAction::LineDownRectExtend { 1 } else { -1 };
+                let delta = if action == ScintillaAction::LineDownRectExtend {
+                    1
+                } else {
+                    -1
+                };
                 let target = move_vertical_to_after_tab(&text, caret, delta, tab);
                 *selection = (anchor, target);
             }

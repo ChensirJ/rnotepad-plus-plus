@@ -43,7 +43,10 @@ fn headless_gui_actions_cover_remaining_edit_commands() {
 
     let output = replay_with_output(
         &[
-            GuiAction::SetSelection { anchor: 0, caret: 5 },
+            GuiAction::SetSelection {
+                anchor: 0,
+                caret: 5,
+            },
             GuiAction::InsertDateTime {
                 long: false,
                 custom_format: None,
@@ -55,7 +58,10 @@ fn headless_gui_actions_cover_remaining_edit_commands() {
     assert!(!editor.active_document().text.starts_with("alpha beta"));
 
     replay(&[GuiAction::Undo], &mut editor);
-    assert_eq!(editor.active_document().text, "alpha beta\r\nalpha gamma\r\n");
+    assert_eq!(
+        editor.active_document().text,
+        "alpha beta\r\nalpha gamma\r\n"
+    );
 
     replay(
         &[
@@ -66,7 +72,10 @@ fn headless_gui_actions_cover_remaining_edit_commands() {
         ],
         &mut editor,
     );
-    assert_eq!(editor.active_document().text, "alpha beta\r\nalpha gamma\r\n");
+    assert_eq!(
+        editor.active_document().text,
+        "alpha beta\r\nalpha gamma\r\n"
+    );
 
     let output = replay_with_output(
         &[
@@ -81,25 +90,28 @@ fn headless_gui_actions_cover_remaining_edit_commands() {
     assert_eq!(output.changed, 1);
     assert_eq!(editor.active_document().text, "<b>α</b>");
     replay(&[GuiAction::Undo], &mut editor);
-    assert_eq!(editor.active_document().text, "alpha beta\r\nalpha gamma\r\n");
-
-    let output = replay_with_output(
-        &[GuiAction::CopyLink { caret: 0 }],
-        &mut editor,
+    assert_eq!(
+        editor.active_document().text,
+        "alpha beta\r\nalpha gamma\r\n"
     );
+
+    let output = replay_with_output(&[GuiAction::CopyLink { caret: 0 }], &mut editor);
     assert_eq!(output.clipboard, None);
 
     editor.active_document_mut().text = "see https://example.com/a?b=1".into();
-    let output = replay_with_output(
-        &[GuiAction::CopyLink { caret: 10 }],
-        &mut editor,
+    let output = replay_with_output(&[GuiAction::CopyLink { caret: 10 }], &mut editor);
+    assert_eq!(
+        output.clipboard.as_deref(),
+        Some("https://example.com/a?b=1")
     );
-    assert_eq!(output.clipboard.as_deref(), Some("https://example.com/a?b=1"));
 
     editor.active_document_mut().text = "alpha beta\r\nalpha gamma\r\n".into();
     replay(
         &[
-            GuiAction::SetSelection { anchor: 0, caret: 10 },
+            GuiAction::SetSelection {
+                anchor: 0,
+                caret: 10,
+            },
             GuiAction::RandomCase { seed: 7 },
         ],
         &mut editor,
@@ -109,7 +121,10 @@ fn headless_gui_actions_cover_remaining_edit_commands() {
 
     replay(
         &[
-            GuiAction::SetSelection { anchor: 0, caret: 25 },
+            GuiAction::SetSelection {
+                anchor: 0,
+                caret: 25,
+            },
             GuiAction::SortLinesLocale { descending: true },
         ],
         &mut editor,
@@ -185,16 +200,16 @@ fn headless_gui_actions_cover_column_editor_and_completion() {
         output.last_list.as_deref(),
         Some(["alpha".to_string(), "alphabet".to_string()].as_slice())
     );
-    assert_eq!(editor.active_document().text, "alpha alphabet alpine\r\nalpha");
+    assert_eq!(
+        editor.active_document().text,
+        "alpha alphabet alpine\r\nalpha"
+    );
 
     let mut editor = EditorState::new();
     editor.set_language(Language::Cpp);
     editor.active_document_mut().text = "strc".into();
     if editor.autocomplete_config().is_some() {
-        let output = replay_with_output(
-            &[GuiAction::Autocomplete { caret: 4 }],
-            &mut editor,
-        );
+        let output = replay_with_output(&[GuiAction::Autocomplete { caret: 4 }], &mut editor);
         assert!(output.last_list.unwrap().contains(&"strcat".to_string()));
     }
 }

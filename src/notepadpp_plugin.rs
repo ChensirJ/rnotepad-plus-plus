@@ -391,7 +391,10 @@ struct IdAllocator {
 
 impl IdAllocator {
     const fn new(start: i32, maximum: i32) -> Self {
-        Self { next: start, maximum }
+        Self {
+            next: start,
+            maximum,
+        }
     }
 
     fn allocate(&mut self, quantity: i32) -> Option<i32> {
@@ -723,7 +726,11 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return 1;
     }
     if msg == NPPM_GETCURRENTVIEW {
-        return VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active as isize));
+        return VIEWS.with(|slot| {
+            slot.borrow()
+                .as_ref()
+                .map_or(0, |views| views.active as isize)
+        });
     }
     if msg == NPPM_GETNBOPENFILES {
         return VIEWS.with(|slot| {
@@ -738,25 +745,51 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_GETCURRENTDOCINDEX {
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return -1 };
+            let Some(views) = borrow.as_ref() else {
+                return -1;
+            };
             let view = if lp == 1 { 1 } else { 0 };
-            if views.documents[view].is_some() { 0 } else { -1 }
+            if views.documents[view].is_some() {
+                0
+            } else {
+                -1
+            }
         });
     }
     if msg == NPPM_GETBUFFERENCODING {
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return -1 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return -1 };
-            views.documents[target].as_ref().map_or(-1, |doc| doc.encoding as isize)
+            let Some(views) = borrow.as_ref() else {
+                return -1;
+            };
+            let target = if wp as isize == 1 {
+                0
+            } else if wp as isize == 2 {
+                1
+            } else {
+                return -1;
+            };
+            views.documents[target]
+                .as_ref()
+                .map_or(-1, |doc| doc.encoding as isize)
         });
     }
     if msg == NPPM_SETBUFFERENCODING {
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
-            let Some(views) = borrow.as_mut() else { return 0 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return 0 };
-            let Some(doc) = views.documents[target].as_mut() else { return 0 };
+            let Some(views) = borrow.as_mut() else {
+                return 0;
+            };
+            let target = if wp as isize == 1 {
+                0
+            } else if wp as isize == 2 {
+                1
+            } else {
+                return 0;
+            };
+            let Some(doc) = views.documents[target].as_mut() else {
+                return 0;
+            };
             if !(0..=7).contains(&lp) {
                 return 0;
             }
@@ -771,17 +804,37 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_GETBUFFERFORMAT {
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return -1 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return -1 };
-            views.documents[target].as_ref().map_or(-1, |doc| doc.format as isize)
+            let Some(views) = borrow.as_ref() else {
+                return -1;
+            };
+            let target = if wp as isize == 1 {
+                0
+            } else if wp as isize == 2 {
+                1
+            } else {
+                return -1;
+            };
+            views.documents[target]
+                .as_ref()
+                .map_or(-1, |doc| doc.format as isize)
         });
     }
     if msg == NPPM_SETBUFFERFORMAT {
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
-            let Some(views) = borrow.as_mut() else { return 0 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return 0 };
-            let Some(doc) = views.documents[target].as_mut() else { return 0 };
+            let Some(views) = borrow.as_mut() else {
+                return 0;
+            };
+            let target = if wp as isize == 1 {
+                0
+            } else if wp as isize == 2 {
+                1
+            } else {
+                return 0;
+            };
+            let Some(doc) = views.documents[target].as_mut() else {
+                return 0;
+            };
             if !(0..=2).contains(&lp) {
                 return 0;
             }
@@ -791,16 +844,22 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_GETCURRENTBUFFERID {
         return VIEWS.with(|slot| {
-            slot.borrow()
-                .as_ref()
-                .map_or(0, |views| if views.documents[views.active].is_some() { (views.active + 1) as isize } else { 0 })
+            slot.borrow().as_ref().map_or(0, |views| {
+                if views.documents[views.active].is_some() {
+                    (views.active + 1) as isize
+                } else {
+                    0
+                }
+            })
         });
     }
     if msg == NPPM_GETBUFFERIDFROMPOS {
         let view = lp;
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return 0 };
+            let Some(views) = borrow.as_ref() else {
+                return 0;
+            };
             if !(0..2).contains(&view) {
                 return 0;
             }
@@ -815,9 +874,17 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         let view = lp;
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return 0 };
+            let Some(views) = borrow.as_ref() else {
+                return 0;
+            };
             let id = wp as isize;
-            let target = if id == 1 { 0 } else if id == 2 { 1 } else { return 0 };
+            let target = if id == 1 {
+                0
+            } else if id == 2 {
+                1
+            } else {
+                return 0;
+            };
             if views.documents[target].is_none() {
                 return 0;
             }
@@ -828,9 +895,19 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_GETFULLPATHFROMBUFFERID {
         let path = VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return None };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return None };
-            views.documents[target].as_ref().and_then(|doc| doc.path.clone())
+            let Some(views) = borrow.as_ref() else {
+                return None;
+            };
+            let target = if wp as isize == 1 {
+                0
+            } else if wp as isize == 2 {
+                1
+            } else {
+                return None;
+            };
+            views.documents[target]
+                .as_ref()
+                .and_then(|doc| doc.path.clone())
         });
         let Some(path) = path else { return -1 };
         let wide: Vec<u16> = path.encode_utf16().collect();
@@ -932,8 +1009,8 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return 1;
     }
     if msg == NPPM_GETPLUGINHOMEPATH {
-        let directory = std::env::var("RNP_NOTEPADPP_PLUGIN_HOME")
-            .unwrap_or_else(|_| "plugins".into());
+        let directory =
+            std::env::var("RNP_NOTEPADPP_PLUGIN_HOME").unwrap_or_else(|_| "plugins".into());
         let length = directory.encode_utf16().count() as isize;
         if lp == 0 {
             return length;
@@ -989,7 +1066,9 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_GETCURRENTLANGTYPE && lp != 0 {
         let value = VIEWS.with(|slot| {
             slot.borrow().as_ref().map_or(0, |views| {
-                views.documents[views.active].as_ref().map_or(0, |doc| doc.lang)
+                views.documents[views.active]
+                    .as_ref()
+                    .map_or(0, |doc| doc.lang)
             })
         });
         (lp as *mut i32).write(value);
@@ -998,7 +1077,9 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_SETCURRENTLANGTYPE {
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
-            let Some(views) = borrow.as_mut() else { return 0 };
+            let Some(views) = borrow.as_mut() else {
+                return 0;
+            };
             if let Some(doc) = views.documents[views.active].as_mut() {
                 doc.lang = lp as i32;
                 return 1;
@@ -1014,13 +1095,15 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             | NPPM_GETNAMEPART
             | NPPM_GETEXTPART
     ) {
-        let path = VIEWS.with(|slot| {
-            slot.borrow().as_ref().and_then(|views| {
-                views.documents[views.active]
-                    .as_ref()
-                    .and_then(|doc| doc.path.clone())
+        let path = VIEWS
+            .with(|slot| {
+                slot.borrow().as_ref().and_then(|views| {
+                    views.documents[views.active]
+                        .as_ref()
+                        .and_then(|doc| doc.path.clone())
+                })
             })
-        }).or_else(|| CURRENT_PATH.with(|slot| slot.borrow().clone()));
+            .or_else(|| CURRENT_PATH.with(|slot| slot.borrow().clone()));
         let Some(path) = path else {
             return write_wide_buffer(lp, wp, "");
         };
@@ -1037,24 +1120,40 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_GETCURRENTLINE || msg == NPPM_GETCURRENTCOLUMN {
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return 0 };
+            let Some(views) = borrow.as_ref() else {
+                return 0;
+            };
             let Some(doc) = views.documents[views.active].as_ref() else {
                 return 0;
             };
             let (line, column) = caret_line_and_column(&doc.bytes, doc.selection.end, 4);
-            if msg == NPPM_GETCURRENTLINE { line } else { column }
+            if msg == NPPM_GETCURRENTLINE {
+                line
+            } else {
+                column
+            }
         });
     }
     if msg == NPPM_GETCURRENTWORD || msg == NPPM_GETCURRENTLINESTR {
         let text = VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return String::new() };
+            let Some(views) = borrow.as_ref() else {
+                return String::new();
+            };
             let Some(doc) = views.documents[views.active].as_ref() else {
                 return String::new();
             };
             if msg == NPPM_GETCURRENTWORD {
-                let start = doc.selection.start.min(doc.selection.end).min(doc.bytes.len());
-                let end = doc.selection.start.max(doc.selection.end).min(doc.bytes.len());
+                let start = doc
+                    .selection
+                    .start
+                    .min(doc.selection.end)
+                    .min(doc.bytes.len());
+                let end = doc
+                    .selection
+                    .start
+                    .max(doc.selection.end)
+                    .min(doc.bytes.len());
                 String::from_utf8_lossy(&doc.bytes[start..end]).into_owned()
             } else {
                 String::from_utf8_lossy(&line_bytes_around(&doc.bytes, doc.selection.end))
@@ -1364,7 +1463,8 @@ unsafe fn pump_messages(duration: std::time::Duration) {
     let mut message: WinMessage = std::mem::zeroed();
     while std::time::Instant::now() < deadline {
         let mut processed = false;
-        while PeekMessageW(&mut message, ptr::null_mut(), 0, 0, 1) != 0 { // PM_REMOVE
+        while PeekMessageW(&mut message, ptr::null_mut(), 0, 0, 1) != 0 {
+            // PM_REMOVE
             TranslateMessage(&message);
             DispatchMessageW(&message);
             processed = true;

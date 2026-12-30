@@ -1,7 +1,7 @@
 use rnotepad_plus_plus::{
     editor::{decode_document, encode_document, CursorSet, EditorState},
-    r#macro::EditorMacro,
     plugin::{Plugin, PluginRegistry},
+    r#macro::EditorMacro,
     LargeFile,
 };
 use serde_json::Value as JsonValue;
@@ -239,7 +239,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         macro_editor.active_document_mut().text = "seed".into();
         macro_cursors = CursorSet::primary(4);
         recorder.replay(&mut macro_editor, &mut macro_cursors);
-        assert_eq!(macro_editor.active_document().text, "seedok", "macro cycle {cycles}");
+        assert_eq!(
+            macro_editor.active_document().text,
+            "seedok",
+            "macro cycle {cycles}"
+        );
         macro_replay.record(tick.elapsed());
 
         // Encoding boundary workflow: UTF-16LE no BOM decode and UTF-16BE BOM encode.
@@ -247,7 +251,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (decoded, detected) = decode_document(&utf16le_nobom);
         encoding_decode.record(tick.elapsed());
         assert_eq!(detected, "UTF-16LE-NoBOM", "encoding decode cycle {cycles}");
-        assert_eq!(decoded, expected_encoding_text, "encoding text cycle {cycles}");
+        assert_eq!(
+            decoded, expected_encoding_text,
+            "encoding text cycle {cycles}"
+        );
 
         let tick = Instant::now();
         let encoded = encode_document(expected_encoding_text, "UTF-16BE")?;
@@ -257,8 +264,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "encoding BOM cycle {cycles}"
         );
         let (round_trip, round_trip_encoding) = decode_document(&encoded);
-        assert_eq!(round_trip_encoding, "UTF-16BE", "encoding round trip cycle {cycles}");
-        assert_eq!(round_trip, expected_encoding_text, "encoding round trip cycle {cycles}");
+        assert_eq!(
+            round_trip_encoding, "UTF-16BE",
+            "encoding round trip cycle {cycles}"
+        );
+        assert_eq!(
+            round_trip, expected_encoding_text,
+            "encoding round trip cycle {cycles}"
+        );
 
         // Plugin registry call path.
         let tick = Instant::now();

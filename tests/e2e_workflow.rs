@@ -748,7 +748,9 @@ fn begin_end_select_column_mode_compares_short_and_empty_lines_to_notepadpp() {
             fs::read(root.join("column-boundary-end.bin")).unwrap(),
             seeded.as_bytes()
         );
-        println!("Notepad++ v8.8.8 42089 boundary: short/empty line rectangular ranges and buffer match");
+        println!(
+            "Notepad++ v8.8.8 42089 boundary: short/empty line rectangular ranges and buffer match"
+        );
     }
     editor.undo();
     assert_eq!(editor.active_document().text, seeded);
@@ -2888,11 +2890,27 @@ fn editing_feature_matrix_preserves_crlf_and_encoding_on_save() {
 fn editing_feature_matrix_round_trips_utf_boms_and_utf16() {
     let dir = std::env::temp_dir();
     let cases: [(&str, &[u8], &str); 5] = [
-        ("bom", &[0xEF, 0xBB, 0xBF, b'c', b'a', b'f', 0xC3, 0xA9, b'\n'], "UTF-8-BOM"),
-        ("le", &[0xFF, 0xFE, b'c',0, b'a',0, b'f',0, 0xE9,0, b'\n',0], "UTF-16LE"),
-        ("be", &[0xFE, 0xFF, 0,b'c', 0,b'a', 0,b'f', 0,0xE9, 0,b'\n'], "UTF-16BE"),
+        (
+            "bom",
+            &[0xEF, 0xBB, 0xBF, b'c', b'a', b'f', 0xC3, 0xA9, b'\n'],
+            "UTF-8-BOM",
+        ),
+        (
+            "le",
+            &[0xFF, 0xFE, b'c', 0, b'a', 0, b'f', 0, 0xE9, 0, b'\n', 0],
+            "UTF-16LE",
+        ),
+        (
+            "be",
+            &[0xFE, 0xFF, 0, b'c', 0, b'a', 0, b'f', 0, 0xE9, 0, b'\n'],
+            "UTF-16BE",
+        ),
         ("ansi", &[b'c', b'a', b'f', 0xE9, b'\n'], "Windows-1252"),
-        ("nobom", &[b'c',0,b'a',0,b'f',0,0xE9,0,b'\n',0], "UTF-16LE-NoBOM"),
+        (
+            "nobom",
+            &[b'c', 0, b'a', 0, b'f', 0, 0xE9, 0, b'\n', 0],
+            "UTF-16LE-NoBOM",
+        ),
     ];
     for (name, bytes, encoding) in cases {
         let path = dir.join(format!("rnp-bom-{name}-{}.txt", std::process::id()));
@@ -3126,10 +3144,8 @@ fn remaining_edit_commands_match_notepadpp() {
 
     // 42033: toggle the file-system read-only attribute (0 -> 1 -> 0).
     {
-        let path = std::env::temp_dir().join(format!(
-            "rnp-remaining-readonly-{}.txt",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("rnp-remaining-readonly-{}.txt", std::process::id()));
         fs::write(&path, fixture_bytes).unwrap();
         let mut editor = EditorState::new();
         editor.open_document(&path).unwrap();
@@ -3176,10 +3192,7 @@ fn remaining_edit_commands_match_notepadpp() {
         let mut editor = EditorState::new();
         editor.active_document_mut().text = input.into();
         assert_eq!(editor.insert_column_numbers(1, 10, 1, 2, 16, true, 0), 3);
-        assert_eq!(
-            editor.active_document().text,
-            "aAbcd\r\neAfgh\r\niBjkl"
-        );
+        assert_eq!(editor.active_document().text, "aAbcd\r\neAfgh\r\niBjkl");
         assert_oracle(
             "column-editor-number-hex-edited.bin",
             editor.active_document().text.as_bytes(),
@@ -3188,10 +3201,7 @@ fn remaining_edit_commands_match_notepadpp() {
         let mut editor = EditorState::new();
         editor.active_document_mut().text = input.into();
         assert_eq!(editor.insert_column_numbers(1, 1, 1, 1, 2, false, 1), 3);
-        assert_eq!(
-            editor.active_document().text,
-            "a01bcd\r\ne10fgh\r\ni11jkl"
-        );
+        assert_eq!(editor.active_document().text, "a01bcd\r\ne10fgh\r\ni11jkl");
         assert_oracle(
             "column-editor-number-bin-edited.bin",
             editor.active_document().text.as_bytes(),
@@ -3213,8 +3223,7 @@ fn remaining_edit_commands_match_notepadpp() {
 
         let mut editor = EditorState::new();
         editor.active_document_mut().text = input.into();
-        let (count, updated) =
-            editor.replace_column_ranges_numbers(&ranges, 5, 2, 1, 10, false, 0);
+        let (count, updated) = editor.replace_column_ranges_numbers(&ranges, 5, 2, 1, 10, false, 0);
         assert_eq!(count, 3);
         assert_eq!(editor.active_document().text, "a5d\r\ne7h\r\ni9l");
         assert_eq!(updated, vec![(1, 2), (6, 7), (11, 12)]);
@@ -3323,15 +3332,31 @@ fn remaining_edit_commands_match_notepadpp() {
         );
         assert_eq!(custom, "2026-12-28 21:05:07");
         let short_format = format_locale_datetime(parts, false);
-        assert!(short_format.contains("9:05 PM") || short_format.contains("21:05"),
-            "{short_format:?}");
-        assert!(short_format.contains("28") && short_format.contains("2026"), "{short_format:?}");
-        assert!(!short_format.contains(":07"), "unexpected seconds: {short_format:?}");
+        assert!(
+            short_format.contains("9:05 PM") || short_format.contains("21:05"),
+            "{short_format:?}"
+        );
+        assert!(
+            short_format.contains("28") && short_format.contains("2026"),
+            "{short_format:?}"
+        );
+        assert!(
+            !short_format.contains(":07"),
+            "unexpected seconds: {short_format:?}"
+        );
         let long_format = format_locale_datetime(parts, true);
-        assert!(long_format.contains("9:05 PM") || long_format.contains("21:05"),
-            "{long_format:?}");
-        assert!(!long_format.contains(":07"), "unexpected seconds: {long_format:?}");
-        assert!(long_format.contains("Monday") && long_format.contains("December"), "{long_format:?}");
+        assert!(
+            long_format.contains("9:05 PM") || long_format.contains("21:05"),
+            "{long_format:?}"
+        );
+        assert!(
+            !long_format.contains(":07"),
+            "unexpected seconds: {long_format:?}"
+        );
+        assert!(
+            long_format.contains("Monday") && long_format.contains("December"),
+            "{long_format:?}"
+        );
         for (long, format, stem) in [
             (Some(false), None, "datetime-short"),
             (Some(true), None, "datetime-long"),
@@ -3343,7 +3368,10 @@ fn remaining_edit_commands_match_notepadpp() {
             let caret = editor.insert_datetime_now(end, end, long, format, parts);
             let edited = editor.active_document().text.clone();
             let inserted = &edited[end..];
-            assert_eq!(editor.active_document().text.as_bytes()[..end], *fixture_bytes);
+            assert_eq!(
+                editor.active_document().text.as_bytes()[..end],
+                *fixture_bytes
+            );
             assert_eq!(caret, edited.len());
             assert!(!inserted.is_empty());
             if let Some(recorded) = read_oracle(&format!("{stem}-inserted.bin")) {
@@ -3483,7 +3511,10 @@ fn remaining_edit_commands_match_notepadpp() {
                 .filter(|item| item.name.starts_with("strc"))
                 .map(|item| item.name.as_str())
                 .collect();
-            assert_eq!(strc, vec!["strcat", "strchr", "strcmp", "strcmpi", "strcoll", "strcpy", "strcspn"]);
+            assert_eq!(
+                strc,
+                vec!["strcat", "strchr", "strcmp", "strcmpi", "strcoll", "strcpy", "strcspn"]
+            );
             let index = config.first_match(&items, "strc").unwrap();
             assert_eq!(items[index].name, "strcat");
         }
@@ -3539,7 +3570,10 @@ fn remaining_edit_commands_match_notepadpp() {
             let caret = input.len();
             let list = editor.path_completion_list(caret).unwrap();
             assert!(list.items.len() >= 1);
-            assert!(list.items.iter().any(|item| item.ends_with("mixed-eol.txt")));
+            assert!(list
+                .items
+                .iter()
+                .any(|item| item.ends_with("mixed-eol.txt")));
             assert!(list.items.iter().all(|item| !item.starts_with("open ")));
             let prefix_len = list.entered_length;
             assert_eq!(prefix_len, input.len() - "open ".len());
@@ -3565,7 +3599,10 @@ fn remaining_edit_commands_match_notepadpp() {
         let config = rnotepad_plus_plus::auto_completion::AutocompleteConfig::parse(xml).unwrap();
         let context = config.function_context_at("fopen(", 6).unwrap();
         let tip = context.call_tip();
-        assert_eq!(tip.text, "FILE * fopen (const char * file, const char * mode)");
+        assert_eq!(
+            tip.text,
+            "FILE * fopen (const char * file, const char * mode)"
+        );
         assert_eq!(tip.highlight, Some((14, 31)));
         assert_eq!(tip.pos_start, 6);
         assert_oracle("calltip-active.txt", b"1 6\n");
@@ -3573,7 +3610,10 @@ fn remaining_edit_commands_match_notepadpp() {
         let first = overloaded.call_tip();
         assert_eq!(first.text, "\u{1}1 of 2\u{2}CHAR chr (NUMBER b)");
         let second = overloaded.next();
-        assert_eq!(second.text, "\u{1}2 of 2\u{2}CHAR chr (NUMBER b USING NCHAR_CS)");
+        assert_eq!(
+            second.text,
+            "\u{1}2 of 2\u{2}CHAR chr (NUMBER b USING NCHAR_CS)"
+        );
         assert_eq!(second.highlight, Some((18, 41)));
         let back = overloaded.previous();
         assert_eq!(back.text, first.text);
@@ -3599,98 +3639,264 @@ fn scintilla_actions_match_notepadpp() {
         ("tab-caret", A::Tab, Some((keep, keep))),
         ("backtab", A::BackTab, Some((alpha + 2, alpha + 2))),
         ("formfeed", A::FormFeed, Some((keep, keep))),
-        ("selection-duplicate", A::SelectionDuplicate, Some((alpha, alpha + 2))),
+        (
+            "selection-duplicate",
+            A::SelectionDuplicate,
+            Some((alpha, alpha + 2)),
+        ),
         ("line-duplicate", A::LineDuplicate, Some((keep, keep))),
-        ("line-transpose", A::LineTranspose, Some((alpha + 2, alpha + 2))),
+        (
+            "line-transpose",
+            A::LineTranspose,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("line-copy", A::LineCopy, Some((alpha, alpha + 2))),
         ("line-cut", A::LineCut, Some((alpha, alpha + 2))),
         ("line-delete", A::LineDelete, Some((alpha + 2, alpha + 2))),
         ("cancel", A::Cancel, Some((alpha, alpha + 2))),
         ("scroll-caret", A::ScrollCaret, Some((keep, keep))),
-        ("move-caret-inside-view", A::MoveCaretInsideView, Some((keep, keep))),
+        (
+            "move-caret-inside-view",
+            A::MoveCaretInsideView,
+            Some((keep, keep)),
+        ),
         ("zoom-in", A::ZoomIn, Some((keep, keep))),
         ("zoom-out", A::ZoomOut, Some((keep, keep))),
         ("set-zoom", A::SetZoom, Some((keep, keep))),
-        ("edit-toggle-overtype", A::EditToggleOvertype, Some((keep, keep))),
+        (
+            "edit-toggle-overtype",
+            A::EditToggleOvertype,
+            Some((keep, keep)),
+        ),
         ("line-scroll-down", A::LineScrollDown, Some((keep, keep))),
         ("line-scroll-up", A::LineScrollUp, Some((keep, keep))),
-        ("word-part-left", A::WordPartLeft, Some((alpha + 2, alpha + 2))),
-        ("word-part-left-extend", A::WordPartLeftExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "word-part-left",
+            A::WordPartLeft,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "word-part-left-extend",
+            A::WordPartLeftExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("word-part-right", A::WordPartRight, Some((keep, keep))),
-        ("word-part-right-extend", A::WordPartRightExtend, Some((keep, keep))),
+        (
+            "word-part-right-extend",
+            A::WordPartRightExtend,
+            Some((keep, keep)),
+        ),
         ("home-display", A::HomeDisplay, Some((alpha + 2, alpha + 2))),
-        ("home-display-extend", A::HomeDisplayExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "home-display-extend",
+            A::HomeDisplayExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("home-wrap", A::HomeWrap, Some((alpha + 2, alpha + 2))),
-        ("home-wrap-extend", A::HomeWrapExtend, Some((alpha + 2, alpha + 2))),
-        ("vc-home-display", A::VCHomeDisplay, Some((alpha + 2, alpha + 2))),
-        ("vc-home-display-extend", A::VCHomeDisplayExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "home-wrap-extend",
+            A::HomeWrapExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "vc-home-display",
+            A::VCHomeDisplay,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "vc-home-display-extend",
+            A::VCHomeDisplayExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("vc-home-wrap", A::VCHomeWrap, Some((alpha + 2, alpha + 2))),
-        ("vc-home-wrap-extend", A::VCHomeWrapExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "vc-home-wrap-extend",
+            A::VCHomeWrapExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("line-end-display", A::LineEndDisplay, Some((keep, keep))),
-        ("line-end-display-extend", A::LineEndDisplayExtend, Some((keep, keep))),
+        (
+            "line-end-display-extend",
+            A::LineEndDisplayExtend,
+            Some((keep, keep)),
+        ),
         ("line-end-wrap", A::LineEndWrap, Some((keep, keep))),
-        ("line-end-wrap-extend", A::LineEndWrapExtend, Some((keep, keep))),
+        (
+            "line-end-wrap-extend",
+            A::LineEndWrapExtend,
+            Some((keep, keep)),
+        ),
         ("line-down", A::LineDown, Some((keep, keep))),
         ("line-down-extend", A::LineDownExtend, Some((keep, keep))),
         ("line-up", A::LineUp, Some((last, last))),
         ("line-up-extend", A::LineUpExtend, Some((alpha, alpha))),
         ("char-left", A::CharLeft, Some((alpha + 2, alpha + 2))),
         ("char-left-selection", A::CharLeft, Some((alpha, alpha + 2))),
-        ("char-left-extend", A::CharLeftExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "char-left-extend",
+            A::CharLeftExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("char-right", A::CharRight, Some((alpha + 2, alpha + 2))),
-        ("char-right-selection", A::CharRight, Some((alpha, alpha + 2))),
-        ("char-right-extend", A::CharRightExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "char-right-selection",
+            A::CharRight,
+            Some((alpha, alpha + 2)),
+        ),
+        (
+            "char-right-extend",
+            A::CharRightExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("word-left", A::WordLeft, Some((alpha + 2, alpha + 2))),
-        ("word-left-extend", A::WordLeftExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "word-left-extend",
+            A::WordLeftExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("word-right", A::WordRight, Some((keep, keep))),
         ("word-right-extend", A::WordRightExtend, Some((keep, keep))),
         ("word-left-end", A::WordLeftEnd, Some((keep, keep))),
-        ("word-left-end-extend", A::WordLeftEndExtend, Some((keep, keep))),
+        (
+            "word-left-end-extend",
+            A::WordLeftEndExtend,
+            Some((keep, keep)),
+        ),
         ("word-right-end", A::WordRightEnd, Some((keep, keep))),
-        ("word-right-end-extend", A::WordRightEndExtend, Some((keep, keep))),
+        (
+            "word-right-end-extend",
+            A::WordRightEndExtend,
+            Some((keep, keep)),
+        ),
         ("home", A::Home, Some((alpha + 2, alpha + 2))),
         ("home-extend", A::HomeExtend, Some((alpha + 2, alpha + 2))),
         ("line-end", A::LineEnd, Some((keep, keep))),
         ("line-end-extend", A::LineEndExtend, Some((keep, keep))),
         ("vc-home", A::VCHome, Some((alpha + 2, alpha + 2))),
-        ("vc-home-extend", A::VCHomeExtend, Some((alpha + 2, alpha + 2))),
-        ("document-start", A::DocumentStart, Some((alpha + 2, alpha + 2))),
-        ("document-start-extend", A::DocumentStartExtend, Some((alpha + 2, alpha + 2))),
+        (
+            "vc-home-extend",
+            A::VCHomeExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "document-start",
+            A::DocumentStart,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "document-start-extend",
+            A::DocumentStartExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("document-end", A::DocumentEnd, Some((keep, keep))),
-        ("document-end-extend", A::DocumentEndExtend, Some((keep, keep))),
+        (
+            "document-end-extend",
+            A::DocumentEndExtend,
+            Some((keep, keep)),
+        ),
         ("para-down", A::ParaDown, Some((keep, keep))),
         ("para-down-extend", A::ParaDownExtend, Some((keep, keep))),
         ("para-up", A::ParaUp, Some((last, last))),
         ("para-up-extend", A::ParaUpExtend, Some((last, last))),
-        ("delete-back-not-line", A::DeleteBackNotLine, Some((alpha + 2, alpha + 2))),
-        ("del-word-left", A::DelWordLeft, Some((alpha + 2, alpha + 2))),
+        (
+            "delete-back-not-line",
+            A::DeleteBackNotLine,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "del-word-left",
+            A::DelWordLeft,
+            Some((alpha + 2, alpha + 2)),
+        ),
         ("del-word-right", A::DelWordRight, Some((keep, keep))),
         ("del-line-left", A::DelLineLeft, Some((beta + 2, beta + 2))),
-        ("del-line-right", A::DelLineRight, Some((beta + 2, beta + 2))),
+        (
+            "del-line-right",
+            A::DelLineRight,
+            Some((beta + 2, beta + 2)),
+        ),
         ("lines-join", A::LinesJoin, Some((keep, keep))),
         ("delete-back", A::DeleteBack, Some((alpha + 2, alpha + 2))),
-        ("rotate-selection", A::RotateSelection, Some((alpha, alpha + 2))),
-        ("line-down-rect-extend", A::LineDownRectExtend, Some((keep, keep))),
-        ("line-up-rect-extend", A::LineUpRectExtend, Some((last, last))),
-        ("char-left-rect-extend", A::CharLeftRectExtend, Some((alpha + 2, alpha + 2))),
-        ("char-right-rect-extend", A::CharRightRectExtend, Some((alpha + 2, alpha + 2))),
-        ("home-rect-extend", A::HomeRectExtend, Some((alpha + 2, alpha + 2))),
-        ("vc-home-rect-extend", A::VCHomeRectExtend, Some((alpha + 2, alpha + 2))),
-        ("line-end-rect-extend", A::LineEndRectExtend, Some((keep, keep))),
-        ("page-up-rect-extend", A::PageUpRectExtend, Some((last, last))),
-        ("page-down-rect-extend", A::PageDownRectExtend, Some((keep, keep))),
+        (
+            "rotate-selection",
+            A::RotateSelection,
+            Some((alpha, alpha + 2)),
+        ),
+        (
+            "line-down-rect-extend",
+            A::LineDownRectExtend,
+            Some((keep, keep)),
+        ),
+        (
+            "line-up-rect-extend",
+            A::LineUpRectExtend,
+            Some((last, last)),
+        ),
+        (
+            "char-left-rect-extend",
+            A::CharLeftRectExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "char-right-rect-extend",
+            A::CharRightRectExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "home-rect-extend",
+            A::HomeRectExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "vc-home-rect-extend",
+            A::VCHomeRectExtend,
+            Some((alpha + 2, alpha + 2)),
+        ),
+        (
+            "line-end-rect-extend",
+            A::LineEndRectExtend,
+            Some((keep, keep)),
+        ),
+        (
+            "page-up-rect-extend",
+            A::PageUpRectExtend,
+            Some((last, last)),
+        ),
+        (
+            "page-down-rect-extend",
+            A::PageDownRectExtend,
+            Some((keep, keep)),
+        ),
         ("page-up", A::PageUp, Some((last, last))),
         ("page-up-extend", A::PageUpExtend, Some((last, last))),
         ("page-down", A::PageDown, Some((keep, keep))),
         ("page-down-extend", A::PageDownExtend, Some((keep, keep))),
         ("stuttered-page-up", A::StutteredPageUp, Some((last, last))),
-        ("stuttered-page-up-extend", A::StutteredPageUpExtend, Some((last, last))),
-        ("stuttered-page-down", A::StutteredPageDown, Some((keep, keep))),
-        ("stuttered-page-down-extend", A::StutteredPageDownExtend, Some((keep, keep))),
-        ("swap-main-anchor-caret", A::SwapMainAnchorCaret, Some((alpha, alpha + 2))),
+        (
+            "stuttered-page-up-extend",
+            A::StutteredPageUpExtend,
+            Some((last, last)),
+        ),
+        (
+            "stuttered-page-down",
+            A::StutteredPageDown,
+            Some((keep, keep)),
+        ),
+        (
+            "stuttered-page-down-extend",
+            A::StutteredPageDownExtend,
+            Some((keep, keep)),
+        ),
+        (
+            "swap-main-anchor-caret",
+            A::SwapMainAnchorCaret,
+            Some((alpha, alpha + 2)),
+        ),
     ];
     let read_oracle = |name: &str| -> Option<Vec<u8>> {
-        oracle.as_ref().and_then(|root| std::fs::read(root.join(name)).ok())
+        oracle
+            .as_ref()
+            .and_then(|root| std::fs::read(root.join(name)).ok())
     };
     let mut mismatches = Vec::new();
     for (stem, action, initial) in actions {
@@ -3711,7 +3917,10 @@ fn scintilla_actions_match_notepadpp() {
             );
             let expected_clipboard = read_oracle(&format!("scintilla-{stem}-clipboard.bin"));
             let clipboard_matches = match expected_clipboard {
-                Some(clipboard) => outcome.clipboard.as_deref() == Some(String::from_utf8_lossy(&clipboard).as_ref()),
+                Some(clipboard) => {
+                    outcome.clipboard.as_deref()
+                        == Some(String::from_utf8_lossy(&clipboard).as_ref())
+                }
                 None => outcome.clipboard.is_none(),
             };
             let normalized = (selection.0.min(selection.1), selection.0.max(selection.1));
@@ -3769,11 +3978,10 @@ fn scintilla_actions_match_notepadpp() {
     }
 }
 
-
 #[test]
 fn non_edit_accelerators_fixture_covers_inventory() {
-    let Some(root) = std::env::var_os("RNP_NON_EDIT_ACCELERATOR_ORACLE")
-        .map(std::path::PathBuf::from)
+    let Some(root) =
+        std::env::var_os("RNP_NON_EDIT_ACCELERATOR_ORACLE").map(std::path::PathBuf::from)
     else {
         return;
     };
@@ -3793,14 +4001,16 @@ fn non_edit_accelerators_fixture_covers_inventory() {
         labels.len()
     );
     assert_eq!(labels.last().copied(), Some("Alt+F4"));
-    println!("Notepad++ v8.8.8 non-edit accelerator trace rows: {}", labels.len());
+    println!(
+        "Notepad++ v8.8.8 non-edit accelerator trace rows: {}",
+        labels.len()
+    );
 }
 #[test]
 fn non_edit_accelerator_effects_match_notepadpp() {
     use rnotepad_plus_plus::editor::EditorState;
 
-    let Some(root) = std::env::var_os("RNP_ACCEL_EFFECT_ORACLE")
-        .map(std::path::PathBuf::from)
+    let Some(root) = std::env::var_os("RNP_ACCEL_EFFECT_ORACLE").map(std::path::PathBuf::from)
     else {
         return;
     };
@@ -3821,9 +4031,15 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     editor.active_document_mut().text = fixture.into();
 
     // Bookmarks: toggle on line 2, remove, then mark lines 1 and 4 and walk.
-    assert_eq!(editor.toggle_bookmark_at(editor.line_start_offset(2)).1, true);
+    assert_eq!(
+        editor.toggle_bookmark_at(editor.line_start_offset(2)).1,
+        true
+    );
     assert_eq!(map["bookmark_add"], "1");
-    assert_eq!(editor.toggle_bookmark_at(editor.line_start_offset(2)).1, false);
+    assert_eq!(
+        editor.toggle_bookmark_at(editor.line_start_offset(2)).1,
+        false
+    );
     assert_eq!(map["bookmark_remove"], "0");
     assert_eq!(map["bookmark_markers"], "1,0,1");
     editor.toggle_bookmark_at(editor.line_start_offset(1));
@@ -3839,13 +4055,25 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     );
     let mut caret = editor.line_start_offset(0);
     caret = editor.bookmark_step(caret, true).unwrap();
-    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_next_1"]);
+    assert_eq!(
+        editor.line_index_at(caret).to_string(),
+        map["bookmark_next_1"]
+    );
     caret = editor.bookmark_step(caret, true).unwrap();
-    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_next_2"]);
+    assert_eq!(
+        editor.line_index_at(caret).to_string(),
+        map["bookmark_next_2"]
+    );
     caret = editor.bookmark_step(caret, true).unwrap();
-    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_next_wrap"]);
+    assert_eq!(
+        editor.line_index_at(caret).to_string(),
+        map["bookmark_next_wrap"]
+    );
     caret = editor.bookmark_step(caret, false).unwrap();
-    assert_eq!(editor.line_index_at(caret).to_string(), map["bookmark_prev_wrap"]);
+    assert_eq!(
+        editor.line_index_at(caret).to_string(),
+        map["bookmark_prev_wrap"]
+    );
 
     // Matching brace: caret after '(' jumps to ')' with Ctrl+B and selects
     // both braces with Ctrl+Alt+B.
@@ -3856,7 +4084,10 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     let (anchor, current) = map["brace_caret"].split_once(',').unwrap();
     assert_eq!(anchor.parse::<usize>().unwrap(), close_paren);
     assert_eq!(current.parse::<usize>().unwrap(), close_paren);
-    assert_eq!(editor.select_matching_braces(after_open), Some((open_paren, close_paren + 1)));
+    assert_eq!(
+        editor.select_matching_braces(after_open),
+        Some((open_paren, close_paren + 1))
+    );
     let (start, end) = map["brace_select"].split_once(',').unwrap();
     assert_eq!(format!("{open_paren},{close_paren}"), map["brace_expected"]);
     assert_eq!(start.parse::<usize>().unwrap(), open_paren);
@@ -3868,10 +4099,16 @@ fn non_edit_accelerator_effects_match_notepadpp() {
         u8::from(!editor.active_document().folded_headers.contains(&line))
     };
     editor.fold_all();
-    assert_eq!(format!("{},{}", expanded(&editor, 0), expanded(&editor, 1)), map["fold_all"]);
+    assert_eq!(
+        format!("{},{}", expanded(&editor, 0), expanded(&editor, 1)),
+        map["fold_all"]
+    );
     assert_eq!(map["fold_all"], "0,0");
     editor.unfold_all();
-    assert_eq!(format!("{},{}", expanded(&editor, 0), expanded(&editor, 1)), map["unfold_all"]);
+    assert_eq!(
+        format!("{},{}", expanded(&editor, 0), expanded(&editor, 1)),
+        map["unfold_all"]
+    );
     assert_eq!(map["unfold_all"], "1,1");
     assert_eq!(editor.fold_at(editor.line_start_offset(1)), Some(1));
     assert_eq!(expanded(&editor, 1).to_string(), map["fold_current"]);
@@ -3918,24 +4155,55 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     ];
     let effects_index: usize = map["effects_index"].parse::<usize>().unwrap();
     tabs.active = effects_index;
-    assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_select_eff_len"]);
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["start_len"]
+    );
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["tab_select_eff_len"]
+    );
     assert!(tabs.step_document(true));
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_next_len"]);
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["tab_next_len"]
+    );
     assert!(tabs.step_document(true));
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_next2_len"]);
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["tab_next2_len"]
+    );
     assert!(tabs.step_document(false));
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_prev_len"]);
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["tab_prev_len"]
+    );
     let before_move = tabs.active;
     tabs.move_active_tab(true);
-    assert_eq!(tabs.active, if before_move + 1 < tabs.documents.len() { before_move + 1 } else { before_move });
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_move_width"]);
+    assert_eq!(
+        tabs.active,
+        if before_move + 1 < tabs.documents.len() {
+            before_move + 1
+        } else {
+            before_move
+        }
+    );
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["tab_move_width"]
+    );
     assert!(tabs.select_document(0));
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_first_after_move_len"]);
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["tab_first_after_move_len"]
+    );
     tabs.active = effects_index;
     tabs.step_document(true);
     tabs.step_document(false);
-    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_restore_len"]);
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["tab_restore_len"]
+    );
 
     // Find next/previous via Ctrl+F dialog query and F3 navigation.
     let double_parens: Vec<usize> = fixture
@@ -3943,7 +4211,8 @@ fn non_edit_accelerator_effects_match_notepadpp() {
         .map(|(index, _)| index)
         .collect();
     assert_eq!(double_parens.len(), 3);
-    let expected_span = |index: usize| format!("{},{}", double_parens[index], double_parens[index] + 2);
+    let expected_span =
+        |index: usize| format!("{},{}", double_parens[index], double_parens[index] + 2);
     assert_eq!(expected_span(0), map["find_first"]);
     assert_eq!(expected_span(1), map["find_next"]);
     assert_eq!(expected_span(2), map["find_next2"]);
@@ -3976,7 +4245,10 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     for digit in 2..=5 {
         let key = format!("mark_ext{digit}_caret");
         let (before, after) = map[key.as_str()].split_once(',').unwrap();
-        assert_eq!(before, after, "unpopulated style {digit} must not move caret");
+        assert_eq!(
+            before, after,
+            "unpopulated style {digit} must not move caret"
+        );
     }
 
     // Alt+H hides selected non-edge lines; lines 1/2 become invisible and
@@ -4004,8 +4276,14 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     reload.documents[0].text = fixture.into();
     std::fs::write(&reload_path, updated).unwrap();
     assert_eq!(reload.reload_active_document(0).unwrap(), true);
-    assert_eq!(reload.active_document().text.len().to_string(), map["reload_len"]);
-    assert_eq!(reload.active_document().text.as_bytes(), official_reload.as_slice());
+    assert_eq!(
+        reload.active_document().text.len().to_string(),
+        map["reload_len"]
+    );
+    assert_eq!(
+        reload.active_document().text.as_bytes(),
+        official_reload.as_slice()
+    );
     let _ = std::fs::remove_file(&reload_path);
 
     // Ctrl+S and Ctrl+Shift+S write the current bytes and clear the modified
@@ -4031,18 +4309,18 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(map["restore_counts"], "4,3,4");
     assert_eq!(map["restore_len"], (updated.len() + 2).to_string());
     let mut restore = EditorState::new();
-    restore.documents = vec![
-        rnotepad_plus_plus::editor::Document::new("Untitled"),
-        {
-            let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
-            d.text = format!("YX{updated}");
-            d
-        },
-    ];
+    restore.documents = vec![rnotepad_plus_plus::editor::Document::new("Untitled"), {
+        let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
+        d.text = format!("YX{updated}");
+        d
+    }];
     restore.active = 1;
     restore.close_document(1);
     assert!(restore.restore_last_closed());
-    assert_eq!(restore.active_document().text.len().to_string(), map["restore_len"]);
+    assert_eq!(
+        restore.active_document().text.len().to_string(),
+        map["restore_len"]
+    );
 
     // F11 changes the frame style while fullscreen and restores the original
     // style on the second press; F5/F1 open Run and About dialogs.
@@ -4073,13 +4351,25 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     let extra_view_tabs = official_tab_count - tabs.documents.len();
     tabs.active = effects_index;
     tabs.new_document();
-    assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["new_tab_count"]);
-    assert_eq!(tabs.active_document().text.len().to_string(), map["new_tab_len"]);
+    assert_eq!(
+        (tabs.documents.len() + extra_view_tabs).to_string(),
+        map["new_tab_count"]
+    );
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["new_tab_len"]
+    );
     let new_index = tabs.active;
     tabs.active = effects_index;
     tabs.close_document(new_index);
-    assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["close_tab_count"]);
-    assert_eq!(tabs.active_document().text.len().to_string(), map["close_tab_len"]);
+    assert_eq!(
+        (tabs.documents.len() + extra_view_tabs).to_string(),
+        map["close_tab_count"]
+    );
+    assert_eq!(
+        tabs.active_document().text.len().to_string(),
+        map["close_tab_len"]
+    );
 
     println!("Notepad++ v8.8.8 non-edit accelerator per-command effects: bookmarks, matching braces, folding, tabs, close/new and reload match; trace rows {}", map.len());
 }

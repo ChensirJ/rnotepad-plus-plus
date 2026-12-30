@@ -50,17 +50,12 @@ fn notepadpp_dual_view_parity() {
 #[ignore = "requires the Windows CI-built host metadata DLL and Notepad++ output"]
 fn notepadpp_host_metadata_parity() {
     use rnotepad_plus_plus::{
-        editor::EditorState,
-        language::Language,
-        notepadpp_plugin::run_command_with_documents,
+        editor::EditorState, language::Language, notepadpp_plugin::run_command_with_documents,
     };
 
     let oracle = std::path::PathBuf::from(std::env::var_os("RNP_HOST_METADATA_ORACLE").unwrap());
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_HOST_METADATA_DLL").unwrap());
-    let commands = unsafe {
-        rnotepad_plus_plus::notepadpp_plugin::list_commands(&dll)
-    }
-    .unwrap();
+    let commands = unsafe { rnotepad_plus_plus::notepadpp_plugin::list_commands(&dll) }.unwrap();
     assert_eq!(commands.len(), 2);
     assert_eq!(commands[0].plugin, "Parity Host");
     assert_eq!(commands[0].label, "Report parity host metadata");
@@ -87,7 +82,10 @@ fn notepadpp_host_metadata_parity() {
     .unwrap();
     editor.active_document_mut().text = documents[0].clone();
     let official = std::fs::read(oracle.join("host-metadata-edited.bin")).unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        official.as_slice()
+    );
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
@@ -107,7 +105,9 @@ fn notepadpp_host_metadata_parity() {
     editor.active_document_mut().text = documents[0].clone();
     assert_eq!(
         editor.active_document().text.as_bytes(),
-        std::fs::read(oracle.join("host-language-edited.bin")).unwrap().as_slice()
+        std::fs::read(oracle.join("host-language-edited.bin"))
+            .unwrap()
+            .as_slice()
     );
 
     let mut editor = EditorState::new();
@@ -129,13 +129,27 @@ fn notepadpp_host_metadata_parity() {
     editor.active_document_mut().text = documents[0].clone();
     assert_eq!(
         editor.active_document().text.as_bytes(),
-        std::fs::read(oracle.join("host-language-report-edited.bin")).unwrap().as_slice()
+        std::fs::read(oracle.join("host-language-report-edited.bin"))
+            .unwrap()
+            .as_slice()
     );
     let text = editor.active_document().text.clone();
-    assert!(text.contains("buffer=1,1,0,0"), "missing buffer ID metadata: {text}");
-    assert!(text.contains("modeless=1,1,1,1"), "missing modeless dialog result: {text}");
-    assert!(text.contains("status=1"), "missing status bar result: {text}");
-    assert!(text.contains("version=524376,525168"), "missing version result: {text}");
+    assert!(
+        text.contains("buffer=1,1,0,0"),
+        "missing buffer ID metadata: {text}"
+    );
+    assert!(
+        text.contains("modeless=1,1,1,1"),
+        "missing modeless dialog result: {text}"
+    );
+    assert!(
+        text.contains("status=1"),
+        "missing status bar result: {text}"
+    );
+    assert!(
+        text.contains("version=524376,525168"),
+        "missing version result: {text}"
+    );
     assert!(text.contains("bookmark=20"), "missing bookmark id: {text}");
     assert!(text.contains("macro=0"), "missing macro status: {text}");
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
@@ -171,8 +185,15 @@ fn notepadpp_host_metadata_parity() {
     // The probe appends through host._scintillaMainHandle, so the active
     // secondary view reports into the primary document while still observing
     // the secondary view's metadata.
-    assert!(secondary[0].contains("active=1"), "primary report after active=1: {}", secondary[0]);
-    assert!(secondary[1] == "secondary", "secondary document should be unmodified");
+    assert!(
+        secondary[0].contains("active=1"),
+        "primary report after active=1: {}",
+        secondary[0]
+    );
+    assert!(
+        secondary[1] == "secondary",
+        "secondary document should be unmodified"
+    );
     println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts; buffer IDs, modeless dialog registration, status bar setter and active secondary view reported");
 }
 
@@ -604,7 +625,8 @@ fn native_notepadpp_command_enumeration_loads_probe_fixture() {
     // The portable enumeration helper is only compiled on Windows x64, so the
     // cross-platform check loads the fixture through the same ABI shape.
     let library = unsafe { libloading::Library::new(&file) }.unwrap();
-    let name = unsafe { library.get::<unsafe extern "C" fn() -> *const u16>(b"getName\0") }.unwrap();
+    let name =
+        unsafe { library.get::<unsafe extern "C" fn() -> *const u16>(b"getName\0") }.unwrap();
     let mut length = 0usize;
     unsafe {
         while *name().add(length) != 0 {
@@ -618,10 +640,7 @@ fn native_notepadpp_command_enumeration_loads_probe_fixture() {
 #[test]
 #[ignore = "requires the Windows CI-built rights probe DLL and Notepad++ output"]
 fn notepadpp_plugin_rights_parity() {
-    use rnotepad_plus_plus::{
-        editor::EditorState,
-        notepadpp_plugin::run_command,
-    };
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command};
 
     let oracle = std::path::PathBuf::from(std::env::var_os("RNP_RIGHTS_ORACLE").unwrap());
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_RIGHTS_DLL").unwrap());
@@ -631,7 +650,9 @@ fn notepadpp_plugin_rights_parity() {
 
     let official = std::fs::read_to_string(oracle.join("rights-edited.bin")).unwrap();
     let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
-    let appended = official.strip_prefix(fixture).expect("rights report prefix");
+    let appended = official
+        .strip_prefix(fixture)
+        .expect("rights report prefix");
     let exe = std::fs::read_to_string(oracle.join("rights-exe.txt")).unwrap();
     let line = |name: &str| -> String {
         appended
@@ -662,7 +683,10 @@ fn notepadpp_plugin_rights_parity() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
     unsafe { run_command(&dll, "Report parity rights", &mut editor, 0..0) }.unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_bytes());
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        official.as_bytes()
+    );
     println!("Notepad++ v8.8.8 plugin rights: NPP paths, command/marker/indicator allocators, menu handles and relay failure match");
 }
 #[cfg(all(windows, target_pointer_width = "64"))]
@@ -687,7 +711,9 @@ fn notepadpp_plugin_relay_parity() {
     unsafe { run_command(&source, "Relay to target plugin", &mut editor, 0..0) }.unwrap();
     assert_eq!(
         editor.active_document().text.as_bytes(),
-        [b"relay fixture".as_slice(), expected.as_slice()].concat().as_slice()
+        [b"relay fixture".as_slice(), expected.as_slice()]
+            .concat()
+            .as_slice()
     );
     println!("Notepad++ v8.8.8 inter-plugin relay: messageProc delivery, internalMsg, source module and payload match");
 }
@@ -707,7 +733,10 @@ fn notepadpp_plugin_async_parity() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
     unsafe { run_command(&dll, "Start async append", &mut editor, 0..0) }.unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        official.as_slice()
+    );
     println!("Notepad++ v8.8.8 async plugin callback: delayed SendMessage append matches");
     std::env::remove_var("RNP_NOTEPADPP_ASYNC_PUMP_MS");
 }
@@ -745,7 +774,10 @@ fn notepadpp_plugin_dialog_parity() {
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
     unsafe { run_command(&dll, "Show dialog and append", &mut editor, 0..0) }.unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        official.as_slice()
+    );
     std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
     println!("Notepad++ v8.8.8 plugin dialog: native edit control text and append result match");
 }
@@ -753,10 +785,7 @@ fn notepadpp_plugin_dialog_parity() {
 #[test]
 #[ignore = "requires Windows CI-built encoding probe DLL and Notepad++ output"]
 fn notepadpp_plugin_encoding_parity() {
-    use rnotepad_plus_plus::{
-        editor::EditorState,
-        notepadpp_plugin::run_command_with_encoding,
-    };
+    use rnotepad_plus_plus::{editor::EditorState, notepadpp_plugin::run_command_with_encoding};
 
     let oracle = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_ORACLE").unwrap());
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_DLL").unwrap());
@@ -766,12 +795,15 @@ fn notepadpp_plugin_encoding_parity() {
     let eol: i32 = std::env::var("RNP_ENCODING_EOL").unwrap().parse().unwrap();
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
-    unsafe {
-        run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 4, eol)
-    }
-    .unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
-    println!("Notepad++ v8.8.8 plugin encoding: buffer encoding/EOL metadata and mutation rules match");
+    unsafe { run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 4, eol) }
+        .unwrap();
+    assert_eq!(
+        editor.active_document().text.as_bytes(),
+        official.as_slice()
+    );
+    println!(
+        "Notepad++ v8.8.8 plugin encoding: buffer encoding/EOL metadata and mutation rules match"
+    );
 }
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
@@ -782,9 +814,8 @@ fn notepadpp_encoding_boundaries_parity() {
         notepadpp_plugin::run_command_with_encoding,
     };
 
-    let oracle = std::path::PathBuf::from(
-        std::env::var_os("RNP_ENCODING_BOUNDARY_ORACLE").unwrap(),
-    );
+    let oracle =
+        std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_BOUNDARY_ORACLE").unwrap());
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_BOUNDARY_DLL").unwrap());
     let official = std::fs::read(oracle.join("encoding-boundaries.bin")).unwrap();
     let docs = std::fs::read_to_string(oracle.join("encoding-boundaries-docs.txt")).unwrap();
@@ -803,8 +834,16 @@ fn notepadpp_encoding_boundaries_parity() {
     let utf8bom = dir.join("utf8-bom.txt");
     let cr_only = dir.join("cr-only.txt");
     std::fs::write(&win1252, b"caf\xe9\r\nsecond\n").unwrap();
-    std::fs::write(&utf16, b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00").unwrap();
-    std::fs::write(&utf16be, b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n").unwrap();
+    std::fs::write(
+        &utf16,
+        b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00",
+    )
+    .unwrap();
+    std::fs::write(
+        &utf16be,
+        b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n",
+    )
+    .unwrap();
     std::fs::write(&utf8bom, b"\xef\xbb\xbfcaf\xc3\xa9\r\nsecond\n").unwrap();
     std::fs::write(&cr_only, b"caf\xe9\rsecond\r").unwrap();
 
@@ -812,9 +851,9 @@ fn notepadpp_encoding_boundaries_parity() {
     // UTF-16LE without BOM is detected and surfaced as UTF-8 in Scintilla.
     let docs_lines: Vec<&str> = docs.lines().collect();
     assert!(
-        docs_lines.iter().any(|line| line.starts_with(
-            "doc0 len=13 eol=0 text=636166e90d0a7365636f6e640a"
-        )),
+        docs_lines
+            .iter()
+            .any(|line| line.starts_with("doc0 len=13 eol=0 text=636166e90d0a7365636f6e640a")),
         "missing ANSI legacy raw-buffer row in {docs:?}"
     );
     let doc = Document::open(&win1252).unwrap();
@@ -842,21 +881,30 @@ fn notepadpp_encoding_boundaries_parity() {
     assert_eq!(utf16_doc.text, "café\r\nsecond\n");
     let mut utf16_doc = utf16_doc;
     utf16_doc.save().unwrap();
-    assert_eq!(std::fs::read(&utf16).unwrap(), b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\r\x00\n\x00");
+    assert_eq!(
+        std::fs::read(&utf16).unwrap(),
+        b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\r\x00\n\x00"
+    );
 
     let utf16be_doc = Document::open(&utf16be).unwrap();
     assert_eq!(utf16be_doc.encoding, "UTF-16BE");
     assert_eq!(utf16be_doc.text, "café\r\nsecond\n");
     let mut utf16be_doc = utf16be_doc;
     utf16be_doc.save().unwrap();
-    assert_eq!(std::fs::read(&utf16be).unwrap(), b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\r\x00\n");
+    assert_eq!(
+        std::fs::read(&utf16be).unwrap(),
+        b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\r\x00\n"
+    );
 
     let utf8bom_doc = Document::open(&utf8bom).unwrap();
     assert_eq!(utf8bom_doc.encoding, "UTF-8-BOM");
     assert_eq!(utf8bom_doc.text, "café\r\nsecond\n");
     let mut utf8bom_doc = utf8bom_doc;
     utf8bom_doc.save().unwrap();
-    assert_eq!(std::fs::read(&utf8bom).unwrap(), b"\xef\xbb\xbfcaf\xc3\xa9\r\nsecond\r\n");
+    assert_eq!(
+        std::fs::read(&utf8bom).unwrap(),
+        b"\xef\xbb\xbfcaf\xc3\xa9\r\nsecond\r\n"
+    );
 
     let cr_doc = Document::open(&cr_only).unwrap();
     assert_eq!(cr_doc.encoding, "Windows-1252");
@@ -868,13 +916,12 @@ fn notepadpp_encoding_boundaries_parity() {
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "café\r\nsecond\n".into();
-    unsafe {
-        run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 0, 0)
-    }
-    .unwrap();
+    unsafe { run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 0, 0) }
+        .unwrap();
     assert!(editor.active_document().text.as_bytes().ends_with(appended));
     assert_eq!(
-        &editor.active_document().text.as_bytes()[..editor.active_document().text.len() - appended.len()],
+        &editor.active_document().text.as_bytes()
+            [..editor.active_document().text.len() - appended.len()],
         "café\r\nsecond\n".as_bytes()
     );
     let _ = std::fs::remove_dir_all(&dir);
