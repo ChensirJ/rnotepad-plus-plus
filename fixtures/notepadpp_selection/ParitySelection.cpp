@@ -90,6 +90,10 @@ static void seedColumnMode() {
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0,
                  reinterpret_cast<LPARAM>("abcd\r\nefgh\r\nijkl"));
 }
+static void seedColumnBoundary() {
+    SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0,
+                 reinterpret_cast<LPARAM>("abcdef\r\nxy\r\n\r\nklmnop"));
+}
 
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
@@ -107,6 +111,7 @@ FuncItem *getFuncsArray(int *count) {
         {L"Seed parity line comment", seedLineComment},
         {L"Seed parity locale sort", seedLocaleSort},
         {L"Seed parity column mode", seedColumnMode},
+        {L"Seed parity column boundary", seedColumnBoundary},
     };
     *count = sizeof(commands) / sizeof(commands[0]);
     return commands;

@@ -2717,6 +2717,34 @@ def main():
                 send(view, 2176)  # Undo the seed replacement.
                 if contents() != fixture:
                     raise AssertionError("Notepad++ 42089 cleanup did not restore the base document")
+                boundary_seed = find_command(user.GetMenu(frame), "Seed parity column boundary")
+                if boundary_seed is None:
+                    raise RuntimeError("Notepad++ did not load the column-boundary fixture command")
+                send(view, 2160, start, start + len(b"  keep"))
+                send(frame, 0x0111, boundary_seed)
+                seeded = contents()
+                if b"abcdef\r\nxy\r\n\r\nklmnop" not in seeded:
+                    raise AssertionError("Notepad++ column-boundary seed did not apply")
+                (root / "column-boundary-input.bin").write_bytes(seeded)
+                line0 = seeded.index(b"abcdef")
+                line3 = seeded.index(b"klmnop")
+                anchor = line0 + 1
+                caret = line3 + 3
+                for stage, position in [("begin", anchor), ("end", caret)]:
+                    send(view, 2160, position, position)
+                    send(frame, 0x0111, 42089)
+                    buffer = contents()
+                    if buffer != seeded:
+                        raise AssertionError("Notepad++ 42089 changed the boundary buffer")
+                    ranges = sorted((send(view, 2579, i), send(view, 2577, i))
+                                    for i in range(send(view, 2570)))
+                    (root / f"column-boundary-{stage}.bin").write_bytes(buffer)
+                    (root / f"column-boundary-{stage}.txt").write_bytes(
+                        "".join(f"{a} {b}\n" for a, b in ranges).encode("ascii"))
+                    print(f"Notepad++ v8.8.8 42089 boundary {stage}: ranges={ranges!r}, buffer unchanged", flush=True)
+                send(view, 2176)
+                if contents() != fixture:
+                    raise AssertionError("Notepad++ 42089 boundary cleanup did not restore the base document")
                 if args.scintilla_actions:
                     start = fixture.index(b"  keep")
                     PROCESS_VM = 0x0008 | 0x0010 | 0x0020

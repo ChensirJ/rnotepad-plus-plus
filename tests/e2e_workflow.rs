@@ -710,6 +710,51 @@ fn begin_end_select_column_mode_compares_ranges_to_notepadpp() {
 }
 
 #[test]
+fn begin_end_select_column_mode_compares_short_and_empty_lines_to_notepadpp() {
+    let suffix = "\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let seeded = format!("\r\nabcdef\r\nxy\r\n\r\nklmnop{suffix}");
+    let anchor = seeded.find("abcdef").unwrap() + 1;
+    let caret = seeded.find("klmnop").unwrap() + 3;
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = seeded.clone();
+    assert_eq!(editor.begin_or_end_select_column(anchor), None);
+    let ranges = editor.begin_or_end_select_column(caret).unwrap();
+    assert_eq!(ranges.len(), 4);
+    let selected: Vec<&str> = ranges
+        .iter()
+        .map(|(from, to)| &seeded[*from..*to])
+        .collect();
+    assert_eq!(selected, vec!["bc", "y", "", "lm"]);
+    let oracle = std::env::var_os("RNP_NOTEPADPP_ORACLE").map(std::path::PathBuf::from);
+    if let Some(root) = &oracle {
+        assert_eq!(
+            fs::read(root.join("column-boundary-input.bin")).unwrap(),
+            seeded.as_bytes()
+        );
+        let recorded = fs::read_to_string(root.join("column-boundary-end.txt")).unwrap();
+        let mut expected: Vec<(usize, usize)> = recorded
+            .lines()
+            .map(|line| {
+                let (a, b) = line.split_once(' ').unwrap();
+                (a.parse().unwrap(), b.parse().unwrap())
+            })
+            .collect();
+        expected.sort_unstable();
+        let mut actual: Vec<(usize, usize)> =
+            ranges.iter().map(|(from, to)| (*from, *to)).collect();
+        actual.sort_unstable();
+        assert_eq!(actual, expected);
+        assert_eq!(
+            fs::read(root.join("column-boundary-end.bin")).unwrap(),
+            seeded.as_bytes()
+        );
+        println!("Notepad++ v8.8.8 42089 boundary: short/empty line rectangular ranges and buffer match");
+    }
+    editor.undo();
+    assert_eq!(editor.active_document().text, seeded);
+}
+
+#[test]
 fn begin_end_select_compares_buffer_and_directional_byte_offsets() {
     let input = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let mut editor = EditorState::new();

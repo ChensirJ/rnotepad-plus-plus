@@ -366,9 +366,16 @@ fn column_selection_ranges(text: &str, anchor: usize, caret: usize) -> Vec<(usiz
     let mut ranges = Vec::new();
     for line in start_line..=end_line {
         let line_start = line_starts.get(line).copied().unwrap_or(text.len());
-        let line_end = line_starts
+        let mut line_end = line_starts
             .get(line + 1)
-            .map_or(text.len(), |next| next - 1);
+            .copied()
+            .unwrap_or(text.len());
+        if line_end > line_start && text.as_bytes().get(line_end - 1) == Some(&b'\n') {
+            line_end -= 1;
+        }
+        if line_end > line_start && text.as_bytes().get(line_end - 1) == Some(&b'\r') {
+            line_end -= 1;
+        }
         let line_end = line_end.min(text.len());
         if line_start > text.len() {
             break;
