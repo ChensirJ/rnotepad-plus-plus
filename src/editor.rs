@@ -395,10 +395,6 @@ fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
                 if class != Ordering::Equal {
                     return class;
                 }
-                if x.is_ascii_digit() && y.is_ascii_digit() {
-                    // Leading-zero digit runs are consumed by the numeric arm.
-                    unreachable!();
-                }
                 let (xb, xr) = locale_letter(x);
                 let (yb, yr) = locale_letter(y);
                 let base = xb.cmp(&yb);
