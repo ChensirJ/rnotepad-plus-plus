@@ -135,6 +135,10 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("buffer=1,1,0,0"), "missing buffer ID metadata: {text}");
     assert!(text.contains("modeless=1,1,1,1"), "missing modeless dialog result: {text}");
     assert!(text.contains("status=1"), "missing status bar result: {text}");
+    assert!(text.contains("version=524376,525168"), "missing version result: {text}");
+    assert!(text.contains("bookmark=20"), "missing bookmark id: {text}");
+    assert!(text.contains("macro=0"), "missing macro status: {text}");
+    assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
 
     let mut documents = [fixture.to_string(), "secondary".to_string()];
     let mut primary = documents.clone();

@@ -65,6 +65,10 @@ const NPPM_GETBUFFERENCODING: u32 = 2090;
 const NPPM_SETBUFFERENCODING: u32 = 2091;
 const NPPM_GETBUFFERFORMAT: u32 = 2092;
 const NPPM_SETBUFFERFORMAT: u32 = 2093;
+const NPPM_GETNPPVERSION: u32 = 2074;
+const NPPM_GETBOOKMARKID: u32 = 2135;
+const NPPM_GETCURRENTMACROSTATUS: u32 = 2130;
+const NPPM_GETTABCOLORID: u32 = 2138;
 
 #[repr(C)]
 struct TextRange {
@@ -965,6 +969,22 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                 0
             }
         });
+    }
+    if msg == NPPM_GETNPPVERSION {
+        // Notepad++ v8.8.8 exposes VERSION_INTERNAL_VALUE "8.88" and returns
+        // MAKELONG(auxVer, mainVer); wParam=TRUE zero-pads a short aux part.
+        let main_version: isize = 8;
+        let auxiliary = if wp == 1 { 880 } else { 88 };
+        return (main_version << 16) | auxiliary;
+    }
+    if msg == NPPM_GETBOOKMARKID {
+        return 20;
+    }
+    if msg == NPPM_GETCURRENTMACROSTATUS {
+        return 0;
+    }
+    if msg == NPPM_GETTABCOLORID {
+        return -1;
     }
     if msg == NPPM_GETCURRENTLANGTYPE && lp != 0 {
         let value = VIEWS.with(|slot| {

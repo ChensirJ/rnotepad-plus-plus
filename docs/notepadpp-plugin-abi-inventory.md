@@ -76,6 +76,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_SETMENUITEMCHECK` | 2064 | Record plugin menu check state and return 1 | Rights fixture |
 | `NPPM_GETMENUHANDLE` | 2049 | Return stable non-null handles for main and plugin menu choices, null otherwise | Rights fixture |
 | `NPPM_MSGTOPLUGIN` | 2071 | Relay `CommunicationInfo` to another loaded plugin by full module name through its `messageProc(NPPM_MSGTOPLUGIN, ...)`; return 0 for unknown destination | Dual-plugin relay fixture and rights fixture |
+| `NPPM_GETNPPVERSION` | 2074 | Return `MAKELONG(main, aux)` from `8.88`; `wParam=TRUE` zero-pads aux to 3 digits | Host metadata fixture |
+| `NPPM_GETBOOKMARKID` | 2135 | Return bookmark marker id `20` | Host metadata fixture |
+| `NPPM_GETCURRENTMACROSTATUS` | 2130 | Return macro status `0` (Idle) when no macro exists | Host metadata fixture |
+| `NPPM_GETTABCOLORID` | 2138 | Return `-1` when the tab has no custom color | Host metadata fixture |
 
 ## Verified unmodified release plugins (Windows x64)
 

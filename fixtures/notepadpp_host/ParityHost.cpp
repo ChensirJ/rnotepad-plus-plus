@@ -79,6 +79,16 @@ static void reportHostMetadata() {
     report += "\nmodeless=" + std::to_string(addOne) + "," + std::to_string(addAgain) + "," +
               std::to_string(removeOne) + "," + std::to_string(removeAgain);
     report += "\nstatus=" + std::to_string(statusSet);
+    report += "\nversion=" + std::to_string(
+        static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETNPPVERSION, 0, 0))) +
+        "," + std::to_string(
+        static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETNPPVERSION, 1, 0)));
+    report += "\nbookmark=" + std::to_string(
+        static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETBOOKMARKID, 0, 0)));
+    report += "\nmacro=" + std::to_string(
+        static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETCURRENTMACROSTATUS, 0, 0)));
+    report += "\ntabcolor=" + std::to_string(
+        static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
