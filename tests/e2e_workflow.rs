@@ -3966,6 +3966,15 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(styles[0], styles[2], "second F11 must restore style");
     assert_eq!(map["execute_dialog"], "1");
     assert_eq!(map["about_dialog"], "1");
+    let postit: Vec<i64> = map["postit_style"]
+        .split(',')
+        .map(|value| value.parse().unwrap())
+        .collect();
+    assert_eq!(postit.len(), 3);
+    assert_ne!(postit[0], postit[1], "F12 must change window style");
+    assert_eq!(postit[0], postit[2], "second F12 must restore style");
+    assert_eq!(map["open_dialog"], "1");
+    assert_eq!(map["find_files_dialog"], "1");
 
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.

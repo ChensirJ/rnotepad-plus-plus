@@ -1035,6 +1035,58 @@ def main():
                         style_restored = user.GetWindowLongPtrW(frame, -16)
                     lines.append(("fullscreen_style", f"{style_before},{style_full},{style_restored}"))
 
+                    # F12 toggles PostIt (popup style) and restores the frame.
+                    postit_before = user.GetWindowLongPtrW(frame, -16)
+                    press(0x7B)  # F12
+                    postit_on = user.GetWindowLongPtrW(frame, -16)
+                    if postit_on == postit_before:
+                        send(frame, 0x0111, 44033, 0)  # IDM_VIEW_POSTIT
+                        time.sleep(0.2)
+                        postit_on = user.GetWindowLongPtrW(frame, -16)
+                    press(0x7B)
+                    postit_restored = user.GetWindowLongPtrW(frame, -16)
+                    if postit_restored != postit_before:
+                        send(frame, 0x0111, 44033, 0)
+                        time.sleep(0.2)
+                        postit_restored = user.GetWindowLongPtrW(frame, -16)
+                    lines.append(("postit_style", f"{postit_before},{postit_on},{postit_restored}"))
+
+                    # Ctrl+O opens the native Open dialog.
+                    focus_frame()
+                    press(0x4F, ctrl=True)
+                    open_dialog = 0
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            title = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(candidate, title, len(title))
+                            if title.value and "Open" in title.value:
+                                open_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
+                        if open_dialog:
+                            break
+                        time.sleep(0.05)
+                    lines.append(("open_dialog", str(open_dialog)))
+                    time.sleep(0.2)
+
+                    # Ctrl+Shift+F opens Find in Files dialog.
+                    focus_frame()
+                    press(0x46, ctrl=True, shift=True)
+                    find_files_dialog = 0
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 1652) and user.GetDlgItem(candidate, 1653):
+                                find_files_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
+                        if find_files_dialog:
+                            break
+                        time.sleep(0.05)
+                    lines.append(("find_files_dialog", str(find_files_dialog)))
+                    time.sleep(0.2)
+
                     # F5 opens the Run dialog; F1 opens About.
                     focus_frame()
                     press(0x74)  # F5
