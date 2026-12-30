@@ -4062,10 +4062,12 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(span(map["volatile_prev"]), (8, 10));
     assert_eq!(map["f7_focus_changed"], "1");
     assert_eq!(map["f7_focus_restored"], "1");
-    let line_of = |byte: usize| fixture[..byte].bytes().filter(|b| *b == b'\n').count();
-    for (key, index) in [("gotonextfound_line", 1), ("gotonextfound_line2", 2), ("gotoprevfound_line", 1)] {
-        let expected = line_of(double_parens[index]);
-        assert_eq!(map[key], expected.to_string(), "{key} vs match {index}");
+    // In this 6-line fixture every search result sits inside the single
+    // top-level fold header, and Notepad++ v8.8.8 `gotoNextFoundResult`
+    // returns early when the header's last child is the second-to-last line,
+    // so F4/Shift+F4 keep the caret on line 0 (recorded from the oracle).
+    for key in ["gotonextfound_line", "gotonextfound_line2", "gotoprevfound_line"] {
+        assert_eq!(map[key], "0", "{key} must match official no-op on this fixture");
     }
 
     // Mark dialog highlights all "()" matches with indicator 31; Ctrl+1 /

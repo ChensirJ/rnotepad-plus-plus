@@ -628,6 +628,21 @@ def main():
                         send(view, 2024, line)  # SCI_GOTOLINE
                         time.sleep(0.05)
 
+                    def focus_frame():
+                        subprocess.run([
+                            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                            "$ws = New-Object -ComObject WScript.Shell; "
+                            f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
+                        ], check=True, timeout=20)
+                        user.GetClientRect(frame, c.byref(client))
+                        point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
+                        user.ClientToScreen(frame, c.byref(point))
+                        user.SetCursorPos(point.x, point.y)
+                        user.mouse_event(2, 0, 0, 0, 0)
+                        time.sleep(0.05)
+                        user.mouse_event(4, 0, 0, 0, 0)
+                        time.sleep(0.2)
+
                     lines = []
                     goto_line(2)
                     press(0x71, ctrl=True)  # Ctrl+F2 toggle bookmark
@@ -782,6 +797,7 @@ def main():
                     # Ctrl+F3 / Ctrl+Shift+F3 (set search from selection and
                     # find next/prev) and Ctrl+Alt+F3 / Ctrl+Alt+Shift+F3
                     # (volatile find of the selection, no dialog query change).
+                    focus_frame()
                     send(view, 2160, 8, 10)  # select first "()" at 8..10
                     press(0x72, ctrl=True)  # Ctrl+F3
                     lines.append(("setfind_next", f"{send(view, 2143)},{send(view, 2145)}"))
@@ -796,7 +812,7 @@ def main():
                     # Find All in Current Document (IDC_FINDALL_CURRENTFILE)
                     # fills the results panel; F7 moves focus between the editor
                     # and the finder, F4 / Shift+F4 walk found results.
-                    user.SetForegroundWindow(frame)
+                    focus_frame()
                     press(0x46, ctrl=True)  # Ctrl+F
                     find_all_dialog = None
                     deadline = time.monotonic() + 5
@@ -819,13 +835,35 @@ def main():
                     time.sleep(0.3)
                     user.PostMessageW(find_all_dialog, 0x0010, 0, 0)
                     time.sleep(0.2)
-                    user.SetForegroundWindow(frame)
-                    editor_focus = user.GetFocus()
+                    focus_frame()
+
+                    class GUITHREADINFO(ctypes.Structure):
+                        _fields_ = [
+                            ("cbSize", wt.DWORD), ("flags", wt.DWORD),
+                            ("hwndActive", wt.HWND), ("hwndFocus", wt.HWND),
+                            ("hwndCapture", wt.HWND), ("hwndMenuOwner", wt.HWND),
+                            ("hwndMoveSize", wt.HWND), ("hwndCaret", wt.HWND),
+                            ("rcCaret", wt.RECT),
+                        ]
+                    user.GetWindowThreadProcessId.argtypes = [wt.HWND, c.POINTER(wt.DWORD)]
+                    user.GetWindowThreadProcessId.restype = wt.DWORD
+                    user.GetGUIThreadInfo.argtypes = [wt.DWORD, c.POINTER(GUITHREADINFO)]
+                    user.GetGUIThreadInfo.restype = wt.BOOL
+
+                    def focused_child():
+                        thread = user.GetWindowThreadProcessId(user.GetForegroundWindow(), None)
+                        info = GUITHREADINFO()
+                        info.cbSize = ctypes.sizeof(GUITHREADINFO)
+                        if not user.GetGUIThreadInfo(thread, c.byref(info)):
+                            return 0
+                        return info.hwndFocus
+
+                    editor_focus = focused_child()
                     press(0x76)  # F7 -> focus results
-                    results_focus = user.GetFocus()
+                    results_focus = focused_child()
                     lines.append(("f7_focus_changed", "1" if results_focus != editor_focus else "0"))
                     press(0x76)  # F7 -> back to editor
-                    lines.append(("f7_focus_restored", "1" if user.GetFocus() == editor_focus else "0"))
+                    lines.append(("f7_focus_restored", "1" if focused_child() == editor_focus else "0"))
                     send(view, 2025, 0)  # SCI_GOTOPOS 0
                     press(0x73)  # F4 next found
                     lines.append(("gotonextfound_line", str(caret_line())))
@@ -910,21 +948,6 @@ def main():
                     lines.append(("hide_marker_line0", str(send(view, 2046, 0))))
                     lines.append(("hide_marker_line3", str(send(view, 2046, 3))))
                     send(view, 2176)  # SCI_UNDO
-
-                    def focus_frame():
-                        subprocess.run([
-                            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                            "$ws = New-Object -ComObject WScript.Shell; "
-                            f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
-                        ], check=True, timeout=20)
-                        user.GetClientRect(frame, c.byref(client))
-                        point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
-                        user.ClientToScreen(frame, c.byref(point))
-                        user.SetCursorPos(point.x, point.y)
-                        user.mouse_event(2, 0, 0, 0, 0)
-                        time.sleep(0.05)
-                        user.mouse_event(4, 0, 0, 0, 0)
-                        time.sleep(0.2)
 
                     # Reload from disk after replacing the file.
                     send(frame, 2052, 0, effects_index)
