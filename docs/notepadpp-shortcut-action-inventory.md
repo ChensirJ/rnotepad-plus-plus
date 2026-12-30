@@ -132,7 +132,7 @@ A per-command side-effect fixture compares accelerator effects against the
 official binary. The original bookmarks/braces/folding/reload pass is
 [Windows job 162470056258, run 52515055224](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52515055224/job/162470056258). The expanded fixture adds Ctrl+N, Ctrl+W and
 Ctrl+Shift+W tab create/close effects and passed in [Windows job 162961154576, run 52658645188](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52658645188/job/162961154576)
-(`accelerator effects captured: 36`, `bookmarks, matching braces, folding, tabs, close/new and reload match; trace rows 36`). Original fixture details:
+(`accelerator effects captured: 36`, `bookmarks, matching braces, folding, tabs, close/new and reload match; trace rows 36`). The fixture was then expanded again with Ctrl+F Find dialog + F3 / Shift+F3 search navigation in [Windows job 162976045975, run 52663057357](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52663057357/job/162976045975) (`accelerator effects captured: 40`; observed spans `find_first=8,10`, `find_next=29,31`, `find_next2=40,42`, `find_prev=29,31`). Original fixture details:
 bookmark toggle/removal and next/previous with wrap, matching brace jump and
 selection, fold all/unfold all, fold/unfold current line and level 1/2,
 tab-next/tab-previous/tab-move-forward, and reload from disk. That run logged
