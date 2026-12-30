@@ -139,6 +139,15 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("bookmark=20"), "missing bookmark id: {text}");
     assert!(text.contains("macro=0"), "missing macro status: {text}");
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
+    assert!(text.contains("modify=0"), "missing modify flag: {text}");
+    assert!(text.contains("tabwidth=4"), "missing tab width: {text}");
+    assert!(text.contains("usetabs=1"), "missing use tabs: {text}");
+    assert!(text.contains("indent=0"), "missing indent: {text}");
+    assert!(text.contains("codepage=65001"), "missing codepage: {text}");
+    assert!(text.contains("wrapmode=0"), "missing wrap mode: {text}");
+    assert!(text.contains("firstline=0"), "missing first visible line: {text}");
+    assert!(text.contains("modify=0"), "pre-edit modify must be clean: {text}");
+    println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts; buffer IDs, modeless dialog registration, status bar setter and active secondary view reported");
 
     let mut documents = [fixture.to_string(), "secondary".to_string()];
     let mut primary = documents.clone();

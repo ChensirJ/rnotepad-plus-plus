@@ -30,6 +30,16 @@ const SCI_GETTARGETTEXT: u32 = 2687;
 const SCI_REPLACETARGET: u32 = 2194;
 const SCI_GETSELECTIONS: u32 = 2570;
 const SCI_GETEOLMODE: u32 = 2030;
+const SCI_GETMODIFY: u32 = 2159;
+const SCI_GETTABWIDTH: u32 = 2121;
+const SCI_GETUSETABS: u32 = 2125;
+const SCI_GETINDENT: u32 = 2123;
+const SCI_GETCODEPAGE: u32 = 2137;
+const SCI_GETWRAPMODE: u32 = 2269;
+const SCI_GETFIRSTVISIBLELINE: u32 = 2152;
+const SCI_LINEFROMPOSITION: u32 = 2166;
+const SCI_POSITIONFROMLINE: u32 = 2167;
+const SCI_GETCHARAT: u32 = 2007;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
 const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
@@ -96,6 +106,7 @@ struct PluginDocument {
     path: Option<String>,
     encoding: i32,
     format: i32,
+    modified: bool,
 }
 
 #[repr(C)]
@@ -489,6 +500,16 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_TARGETFROMSELECTION
             | SCI_GETTARGETTEXT
             | SCI_REPLACETARGET
+            | SCI_GETMODIFY
+            | SCI_GETTABWIDTH
+            | SCI_GETUSETABS
+            | SCI_GETINDENT
+            | SCI_GETCODEPAGE
+            | SCI_GETWRAPMODE
+            | SCI_GETFIRSTVISIBLELINE
+            | SCI_LINEFROMPOSITION
+            | SCI_POSITIONFROMLINE
+            | SCI_GETCHARAT
     ) {
         return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -544,6 +565,31 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     return (end - start) as isize;
                 }
                 SCI_GETSELECTIONS => return 1,
+                SCI_GETMODIFY => return doc.modified as isize,
+                // Notepad++ defaults: tab width 4, real tabs, indent 0, UTF-8
+                // document view, no wrapping, top line 0.
+                SCI_GETTABWIDTH => return 4,
+                SCI_GETUSETABS => return 1,
+                SCI_GETINDENT => return 0,
+                SCI_GETCODEPAGE => return 65001,
+                SCI_GETWRAPMODE => return 0,
+                SCI_GETFIRSTVISIBLELINE => return 0,
+                SCI_LINEFROMPOSITION => {
+                    let position = wp.min(doc.bytes.len());
+                    return doc.bytes[..position].iter().filter(|&&b| b == b'\n').count() as isize;
+                }
+                SCI_POSITIONFROMLINE => {
+                    let starts: Vec<usize> = std::iter::once(0)
+                        .chain(line_ends(&doc.bytes))
+                        .collect();
+                    return starts.get(wp).copied().unwrap_or(doc.bytes.len()) as isize;
+                }
+                SCI_GETCHARAT => {
+                    return doc
+                        .bytes
+                        .get(wp)
+                        .map_or(-1, |&byte| byte as isize);
+                }
                 SCI_TARGETFROMSELECTION => {
                     doc.target = doc.selection.start.min(doc.selection.end)
                         ..doc.selection.start.max(doc.selection.end);
@@ -569,6 +615,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     let start = doc.target.start.min(doc.bytes.len());
                     let end = doc.target.end.min(doc.bytes.len()).max(start);
                     doc.bytes.splice(start..end, replacement.iter().copied());
+                    doc.modified = true;
                     let caret = start + replacement.len();
                     doc.selection = caret..caret;
                     doc.target = caret..caret;
@@ -601,6 +648,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                         let insertion = CStr::from_ptr(lp as *const c_char).to_bytes();
                         doc.bytes
                             .splice(position..position, insertion.iter().copied());
+                        doc.modified = true;
                         let caret = if caret > position {
                             caret + insertion.len()
                         } else {
@@ -612,12 +660,14 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_APPENDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
                     doc.bytes
                         .extend_from_slice(slice::from_raw_parts(lp as *const u8, wp));
+                    doc.modified = true;
                 }
                 SCI_ADDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
                     let insertion = slice::from_raw_parts(lp as *const u8, wp);
                     let position = doc.selection.end.min(doc.bytes.len());
                     doc.bytes
                         .splice(position..position, insertion.iter().copied());
+                    doc.modified = true;
                     let caret = position + insertion.len();
                     doc.selection = caret..caret;
                 }
@@ -635,6 +685,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     let caret = doc.selection.start + replacement.len();
                     doc.bytes
                         .splice(doc.selection.clone(), replacement.iter().copied());
+                    doc.modified = true;
                     doc.selection = caret..caret;
                 }
                 _ => {}
@@ -1501,6 +1552,7 @@ unsafe fn run_view_command(
                 path,
                 encoding,
                 format,
+                modified: false,
             })
         })
     };

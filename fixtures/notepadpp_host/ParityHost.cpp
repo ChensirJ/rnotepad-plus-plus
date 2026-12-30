@@ -89,6 +89,28 @@ static void reportHostMetadata() {
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETCURRENTMACROSTATUS, 0, 0)));
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));
+    report += "\nmodify=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETMODIFY, 0, 0)));
+    report += "\ntabwidth=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETTABWIDTH, 0, 0)));
+    report += "\nusetabs=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETUSETABS, 0, 0)));
+    report += "\nindent=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETINDENT, 0, 0)));
+    report += "\ncodepage=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETCODEPAGE, 0, 0)));
+    report += "\nwrapmode=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETWRAPMODE, 0, 0)));
+    report += "\nfirstline=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETFIRSTVISIBLELINE, 0, 0)));
+    const auto caret = SendMessageW(view, SCI_GETCURRENTPOS, 0, 0);
+    report += "\nlinepos=" + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_LINEFROMPOSITION, caret, 0))) +
+        "," + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_POSITIONFROMLINE,
+            SendMessageW(view, SCI_LINEFROMPOSITION, caret, 0), 0))) +
+        "," + std::to_string(
+        static_cast<long long>(SendMessageW(view, SCI_GETCHARAT, caret, 0)));
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
