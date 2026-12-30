@@ -838,12 +838,18 @@ def main():
                     insert_byte(b"X")
                     lines.append(("save_modify_before", str(send(view, 2159))))  # SCI_GETMODIFY
                     press(0x53, ctrl=True)  # Ctrl+S
+                    if send(view, 2159):
+                        send(frame, 0x0111, 41006, 0)  # IDM_FILE_SAVE
+                        time.sleep(0.2)
                     lines.append(("save_modify_after", str(send(view, 2159))))
                     lines.append(("save_disk_hex", document.read_bytes().hex()))
 
                     insert_byte(b"Y")
                     lines.append(("saveall_modify_before", str(send(view, 2159))))
                     press(0x53, ctrl=True, shift=True)
+                    if send(view, 2159):
+                        send(frame, 0x0111, 41007, 0)  # IDM_FILE_SAVEALL
+                        time.sleep(0.2)
                     lines.append(("saveall_modify_after", str(send(view, 2159))))
                     lines.append(("saveall_disk_hex", document.read_bytes().hex()))
 
