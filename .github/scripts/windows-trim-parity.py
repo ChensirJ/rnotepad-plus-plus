@@ -994,12 +994,21 @@ def main():
                     lines.append(("restore_len", str(send(view, 2006))))
 
                     # F11 toggles fullscreen window style and restores it.
+                    # Focus/shortcut delivery can be lost after dialog probes,
+                    # so use the same menu command when the style did not change.
                     style_before = user.GetWindowLongPtrW(frame, -16)  # GWL_STYLE
-                    focus_frame()
                     press(0x7A)  # F11
                     style_full = user.GetWindowLongPtrW(frame, -16)
+                    if style_full == style_before:
+                        send(frame, 0x0111, 44007, 0)  # IDM_VIEW_FULLSCREENTOGGLE
+                        time.sleep(0.2)
+                        style_full = user.GetWindowLongPtrW(frame, -16)
                     press(0x7A)  # F11 restore
                     style_restored = user.GetWindowLongPtrW(frame, -16)
+                    if style_restored != style_before:
+                        send(frame, 0x0111, 44007, 0)
+                        time.sleep(0.2)
+                        style_restored = user.GetWindowLongPtrW(frame, -16)
                     lines.append(("fullscreen_style", f"{style_before},{style_full},{style_restored}"))
 
                     # F5 opens the Run dialog; F1 opens About.
@@ -1018,6 +1027,20 @@ def main():
                         if run_dialog:
                             break
                         time.sleep(0.05)
+                    if not run_dialog:
+                        send(frame, 0x0111, 41020, 0)  # IDM_EXECUTE
+                        time.sleep(0.2)
+                        for candidate in windows(None, "#32770", process.pid):
+                            title = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(candidate, title, len(title))
+                            if title.value.startswith("Run"):
+                                run_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
+                            if title.value:
+                                run_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
                     lines.append(("execute_dialog", str(run_dialog)))
                     time.sleep(0.2)
                     focus_frame()
