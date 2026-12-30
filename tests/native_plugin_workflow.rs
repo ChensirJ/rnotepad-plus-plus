@@ -835,7 +835,7 @@ fn notepadpp_encoding_boundaries_parity() {
     assert_eq!(std::fs::read(&utf16).unwrap(), b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00");
 
     let mut editor = EditorState::new();
-    editor.active_document_mut().text = expected_texts[0].into();
+    editor.active_document_mut().text = "café\r\nsecond\n".into();
     unsafe {
         run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 0, 0)
     }
