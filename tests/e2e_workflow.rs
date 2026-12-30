@@ -3787,36 +3787,30 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(expanded(&editor, 1).to_string(), map["unfold_level2"]);
     assert_eq!(map["unfold_level2"], "1");
 
-    // Tab navigation and moving with mixed lengths. Build the tab list in
-    // the exact order reported by the official host so startup quirks (an
-    // extra clean Untitled tab) are represented faithfully.
-    let official_lengths: Vec<usize> = map["tab_lengths"]
-        .split(',')
-        .map(|value| value.parse().unwrap())
-        .collect();
+    // Tab navigation and moving with mixed lengths. The official host may
+    // restore extra tabs in a split secondary view; NPPM_GETNBOPENFILES reports
+    // all tabs while Ctrl+Next/Prior walks the active primary view. The three
+    // primary tabs are peer_a, effects.cpp and peer_b.
+    let official_tab_count: usize = map["tab_count"].parse().unwrap();
+    assert_eq!(map["open_before_new"], official_tab_count.to_string());
     let mut tabs = EditorState::new();
-    tabs.documents = official_lengths
-        .iter()
-        .map(|length| match *length {
-            7 => {
-                let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
-                d.text = "peer A\n".into();
-                d
-            }
-            46 => {
-                let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
-                d.text = fixture.into();
-                d
-            }
-            14 => {
-                let mut d = rnotepad_plus_plus::editor::Document::new("peer_b.txt");
-                d.text = "peer B longer\n".into();
-                d
-            }
-            0 => rnotepad_plus_plus::editor::Document::new("Untitled"),
-            other => panic!("unexpected official tab length {other}"),
-        })
-        .collect();
+    tabs.documents = vec![
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("peer_a.txt");
+            d.text = "peer A\n".into();
+            d
+        },
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
+            d.text = fixture.into();
+            d
+        },
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("peer_b.txt");
+            d.text = "peer B longer\n".into();
+            d
+        },
+    ];
     let effects_index: usize = map["effects_index"].parse::<usize>().unwrap();
     tabs.active = effects_index;
     assert_eq!(tabs.active_document().text.len().to_string(), map["start_len"]);
@@ -3861,17 +3855,17 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
     assert_eq!(map["open_before_new"], map["tab_count"]);
-    assert_eq!(tabs.documents.len().to_string(), map["open_before_new"]);
+    let extra_view_tabs = official_tab_count - tabs.documents.len();
     tabs.active = effects_index;
     tabs.new_document();
-    assert_eq!(tabs.documents.len().to_string(), map["new_tab_count"]);
+    assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["new_tab_count"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["new_tab_len"]);
     let new_index = tabs.active;
     tabs.close_document(new_index);
-    assert_eq!(tabs.documents.len().to_string(), map["close_tab_count"]);
+    assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["close_tab_count"]);
     assert_eq!(tabs.active_document().text.len().to_string(), map["close_tab_len"]);
     tabs.close_all_documents();
-    assert_eq!(tabs.documents.len().to_string(), map["close_all_count"]);
+    assert_eq!((tabs.documents.len() + extra_view_tabs).to_string(), map["close_all_count"]);
     assert_eq!(tabs.active_document().title, "Untitled");
     assert_eq!(tabs.active_document().text.len().to_string(), map["close_all_len"]);
 
