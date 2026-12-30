@@ -736,6 +736,50 @@ def main():
                     press(0x72, shift=True)
                     lines.append(("find_prev", f"{send(view, 2143)},{send(view, 2145)}"))
 
+                    # Ctrl+M opens the Mark dialog; Mark All highlights each
+                    # match with Notepad++ indicator 31. Ctrl+Numpad1 / Ctrl+0
+                    # walk next/previous marks (Ctrl+Shift+Numpad1 previous).
+                    send(frame, 2052, 0, effects_index)
+                    time.sleep(0.1)
+                    send(view, 2025, 0)
+                    press(0x4D, ctrl=True)  # Ctrl+M
+                    mark_dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 1615):
+                                mark_dialog = candidate
+                                break
+                        if mark_dialog:
+                            break
+                        time.sleep(0.05)
+                    if not mark_dialog:
+                        raise RuntimeError("Notepad++ Mark dialog did not appear")
+                    mark_combo = user.GetDlgItem(mark_dialog, 1601)
+                    mark_all = user.GetDlgItem(mark_dialog, 1615)
+                    if not mark_combo or not mark_all:
+                        raise RuntimeError("Notepad++ Mark dialog missing controls")
+                    query = c.create_unicode_buffer("()")
+                    user.SendMessageW(mark_combo, 0x000C, 0,
+                                      c.cast(query, c.c_void_p).value)
+                    user.SendMessageW(mark_all, 0x00F5, 0, 0)  # BM_CLICK
+                    time.sleep(0.2)
+                    # SCI_INDICATORVALUEAT(31, position)
+                    lines.append(("mark_value_8", str(send(view, 2507, 31, 8))))
+                    lines.append(("mark_value_9", str(send(view, 2507, 31, 9))))
+                    lines.append(("mark_value_29", str(send(view, 2507, 31, 29))))
+                    lines.append(("mark_value_40", str(send(view, 2507, 31, 40))))
+                    lines.append(("mark_value_0", str(send(view, 2507, 31, 0))))
+                    user.PostMessageW(mark_dialog, 0x0010, 0, 0)
+                    time.sleep(0.2)
+                    send(view, 2025, 0)
+                    press(0x31, ctrl=True)  # Ctrl+Numpad1 next mark
+                    lines.append(("mark_next", f"{send(view, 2025) if False else send(view, 2008)}"))
+                    press(0x31, ctrl=True)
+                    lines.append(("mark_next2", str(send(view, 2008))))
+                    press(0x31, ctrl=True, shift=True)  # previous mark
+                    lines.append(("mark_prev", str(send(view, 2008))))
+
                     # Reload from disk after replacing the file.
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)

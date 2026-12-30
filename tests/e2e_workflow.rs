@@ -3869,6 +3869,23 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     let prev_matches = editor.find_all("()", false, false);
     assert_eq!(prev_matches, double_parens);
 
+    // Mark dialog highlights all "()" matches with indicator 31; Ctrl+1 /
+    // Ctrl+Shift+1 navigate next and previous marked positions.
+    assert_eq!(map["mark_value_8"], "1");
+    assert_eq!(map["mark_value_9"], "1");
+    assert_eq!(map["mark_value_29"], "1");
+    assert_eq!(map["mark_value_40"], "1");
+    assert_eq!(map["mark_value_0"], "0");
+    let mark_positions: Vec<usize> = map["mark_next"].parse::<usize>().ok().into_iter()
+        .chain(map["mark_next2"].parse::<usize>().ok())
+        .collect();
+    assert_eq!(mark_positions.len(), 2);
+    assert!(double_parens.iter().any(|p| *p <= mark_positions[0]));
+    assert!(mark_positions[0] < mark_positions[1]);
+    assert!(double_parens.iter().any(|p| *p == mark_positions[1]));
+    assert_eq!(map["mark_prev"], map["mark_next"]);
+    let _ = mark_positions;
+
     // Reload from disk: the file was replaced with a shorter buffer.
     let updated = "int main() {\n  return 0;\n}\n";
     let official_reload = map["reload_text_hex"]
