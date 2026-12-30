@@ -769,3 +769,81 @@ fn notepadpp_plugin_encoding_parity() {
     assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
     println!("Notepad++ v8.8.8 plugin encoding: buffer encoding/EOL metadata and mutation rules match");
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires Windows CI-built encoding probe DLL and Notepad++ output"]
+fn notepadpp_encoding_boundaries_parity() {
+    use rnotepad_plus_plus::{
+        editor::{Document, EditorState},
+        notepadpp_plugin::run_command_with_encoding,
+    };
+
+    let oracle = std::path::PathBuf::from(
+        std::env::var_os("RNP_ENCODING_BOUNDARY_ORACLE").unwrap(),
+    );
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_BOUNDARY_DLL").unwrap());
+    let official = std::fs::read(oracle.join("encoding-boundaries.bin")).unwrap();
+    let marker = b"\n<encoding buffer=1 ";
+    let split = official
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .expect("encoding report marker");
+    let docs = std::str::from_utf8(&official[..split]).unwrap();
+    let appended = &official[split..];
+
+    let dir = std::env::temp_dir().join(format!("rnp-encoding-boundaries-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let win1252 = dir.join("windows1252.txt");
+    let utf16 = dir.join("utf16le-nobom.txt");
+    let win1251 = dir.join("windows1251.txt");
+    std::fs::write(&win1252, b"caf\xe9\r\nsecond\n").unwrap();
+    std::fs::write(&utf16, b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00").unwrap();
+    std::fs::write(&win1251, b"\xcf\xf0\xe8\xe2\xe5\xf2\r\n\xec\xe8\xf0\n").unwrap();
+
+    let expected_texts = [
+        "café\r\nsecond\n",
+        "café\r\nsecond\n",
+        "Привет\r\nмир\n",
+    ];
+    let expected_encodings = ["Windows-1252", "UTF-16LE", "Windows-1252"];
+    for (index, (path, text, encoding)) in [
+        (&win1252, expected_texts[0], expected_encodings[0]),
+        (&utf16, expected_texts[1], expected_encodings[1]),
+        (&win1251, expected_texts[2], expected_encodings[2]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let doc = Document::open(path).unwrap();
+        let expected_line = format!(
+            "doc{index} len={} eol={} text={}",
+            text.as_bytes().len(),
+            0,
+            text.as_bytes()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        );
+        assert!(
+            docs.lines().any(|line| line == expected_line),
+            "missing {expected_line:?} in {docs:?}"
+        );
+        assert_eq!(doc.encoding, encoding);
+        assert_eq!(doc.text, text);
+        let mut doc = doc;
+        doc.save().unwrap();
+    }
+    assert_eq!(std::fs::read(&win1252).unwrap(), b"caf\xe9\r\nsecond\n");
+    assert_eq!(std::fs::read(&utf16).unwrap(), b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00");
+    assert_eq!(std::fs::read(&win1251).unwrap(), b"\xcf\xf0\xe8\xe2\xe5\xf2\r\n\xec\xe8\xf0\n");
+
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = expected_texts[0].into();
+    unsafe {
+        run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 0, 0)
+    }
+    .unwrap();
+    assert_eq!(editor.active_document().text.as_bytes(), appended);
+    let _ = std::fs::remove_dir_all(&dir);
+    println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252, UTF-16LE no BOM and Windows-1251 detection/save match");
+}

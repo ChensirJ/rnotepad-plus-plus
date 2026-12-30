@@ -99,6 +99,7 @@ def main():
     mode.add_argument("--split-notifications", action="store_true")
     mode.add_argument("--plugin-dialog", action="store_true")
     mode.add_argument("--plugin-encoding", action="store_true")
+    mode.add_argument("--encoding-boundaries", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -314,6 +315,9 @@ def main():
         if args.accelerator_effects:
             fixture = b"int main() {\n  if (x) {\n    y();\n  }\n  z();\n}\n"
             document = document_dir / "effects.cpp"
+        if args.encoding_boundaries:
+            fixture = b"caf\xe9\r\nsecond\n"
+            document = document_dir / "windows1252.txt"
         document.write_bytes(fixture)
         if args.remaining_commands:
             # Disable DirectWrite so RTL/LTR (WS_EX_LAYOUTRTL) actually applies
@@ -478,6 +482,12 @@ def main():
             peer = document_dir / "前 α.txt"
             peer.write_bytes(b"peer\n")
             startup_files.insert(0, str(peer))
+        if args.encoding_boundaries:
+            utf16_nobom = document_dir / "utf16le-nobom.txt"
+            utf16_nobom.write_bytes(b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00")
+            win1251 = document_dir / "windows1251.txt"
+            win1251.write_bytes(b"\xcf\xf0\xe8\xe2\xe5\xf2\r\n\xec\xe8\xf0\n")
+            startup_files = [str(document), str(utf16_nobom), str(win1251)]
         if args.accelerator_effects:
             peer_a = document_dir / "peer_a.txt"
             peer_b = document_dir / "peer_b.txt"
@@ -503,7 +513,10 @@ def main():
                             if args.accelerator_effects and length in (len(fixture), len(b"peer A\n"), len(b"peer B longer\n")):
                                 view = candidate
                                 break
-                            if not args.accelerator_effects and length == len(fixture):
+                            if args.encoding_boundaries and length in (len("café\r\nsecond\n".encode()), len("café\r\nsecond\n".encode("utf-16-le")), len("Привет\r\nмир\n".encode("cp1251"))):
+                                view = candidate
+                                break
+                            if not args.accelerator_effects and not args.encoding_boundaries and length == len(fixture):
                                 view = candidate
                                 break
                         if view is not None:
@@ -527,7 +540,7 @@ def main():
                             break
                     else:
                         raise RuntimeError("Notepad++ did not open the effects.cpp fixture")
-                if contents() != fixture:
+                if not args.encoding_boundaries and contents() != fixture:
                     raise AssertionError("Notepad++ did not load the original bytes verbatim")
                 if args.accelerator_effects:
                     from ctypes import wintypes as wt
@@ -1371,6 +1384,36 @@ def main():
                     ], env={**os.environ, "RNP_ENCODING_ORACLE": str(root),
                             "RNP_ENCODING_DLL": str(plugins["encoding"]),
                             "RNP_ENCODING_EOL": str(initial)},
+                        check=True, timeout=120)
+                    return
+                if args.encoding_boundaries:
+                    command = find_command(user.GetMenu(frame), "Report parity encoding")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the encoding probe command")
+                    report_lines = []
+                    tab_count = send(frame, 2031, 0, 0)
+                    for index in range(tab_count):
+                        send(frame, 2052, 0, index)
+                        time.sleep(0.1)
+                        report_lines.append(
+                            f"doc{index} len={send(view, 2006)} eol={send(view, 2030)} "
+                            f"text={contents().hex()}")
+                    send(frame, 2052, 0, 0)
+                    time.sleep(0.1)
+                    send(frame, 0x0111, command)
+                    time.sleep(0.2)
+                    appended = contents()[len(fixture):]
+                    (root / "encoding-boundaries.bin").write_bytes(
+                        ("\n".join(report_lines) + "\n").encode("ascii") + appended)
+                    (root / "encoding-boundaries-dirs.txt").write_text(
+                        "\n".join(s.name for s in startup_files) if False else "\n".join(startup_files),
+                        encoding="utf-8")
+                    print("Notepad++ v8.8.8 encoding boundary fixture captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_encoding_boundaries_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_ENCODING_BOUNDARY_ORACLE": str(root),
+                            "RNP_ENCODING_BOUNDARY_DLL": str(plugins["encoding"])},
                         check=True, timeout=120)
                     return
                 if args.plugin_dialog:
