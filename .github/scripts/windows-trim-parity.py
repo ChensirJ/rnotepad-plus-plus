@@ -920,6 +920,13 @@ def main():
                             break
                         time.sleep(0.05)
                     if not goto_dialog:
+                        send(frame, 0x0111, 42018, 0)  # IDM_SEARCH_GOTOLINE
+                        time.sleep(0.2)
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 2001):
+                                goto_dialog = candidate
+                                break
+                    if not goto_dialog:
                         raise RuntimeError("Notepad++ Go To dialog did not appear")
                     goto_field = user.GetDlgItem(goto_dialog, 2001)
                     goto_text = c.create_unicode_buffer("3")
