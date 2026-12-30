@@ -762,6 +762,7 @@ def main():
                     send(frame, 2052, 0, effects_index)
                     time.sleep(0.1)
                     send(view, 2025, 0)  # SCI_GOTOPOS 0
+                    focus_frame()
                     press(0x46, ctrl=True)  # Ctrl+F
                     find_dialog = None
                     deadline = time.monotonic() + 5
@@ -786,7 +787,18 @@ def main():
                     time.sleep(0.2)
                     lines.append(("find_first", f"{send(view, 2143)},{send(view, 2145)}"))
                     user.PostMessageW(find_dialog, 0x0010, 0, 0)  # WM_CLOSE
-                    time.sleep(0.2)
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        if not any(candidate == find_dialog
+                                   for candidate in windows(None, "#32770", process.pid)):
+                            break
+                        time.sleep(0.05)
+                    subprocess.run([
+                        "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                        "$ws = New-Object -ComObject WScript.Shell; "
+                        f"for ($i=0; $i -lt 30; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 100 }}; exit 1",
+                    ], check=True, timeout=15)
+                    time.sleep(0.1)
                     press(0x72)  # F3 find next
                     lines.append(("find_next", f"{send(view, 2143)},{send(view, 2145)}"))
                     press(0x72)
