@@ -373,7 +373,7 @@ def main():
             plugin_fixtures = [("async", "ParityAsync")]
         elif args.plugin_dialog:
             plugin_fixtures = [("dialog", "ParityDialog")]
-        elif args.plugin_encoding:
+        elif args.plugin_encoding or args.encoding_boundaries:
             plugin_fixtures = [("encoding", "ParityEncoding")]
         elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
