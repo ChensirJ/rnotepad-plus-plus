@@ -3890,6 +3890,15 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(double_parens[0] + 2, 10);
     assert_eq!(double_parens[1] + 2, 31);
 
+    // Alt+H hides selected non-edge lines; lines 1/2 become invisible and
+    // hide markers are placed on lines 0 and 3.
+    assert_eq!(map["hide_line1_visible"], "0");
+    assert_eq!(map["hide_line2_visible"], "0");
+    let mask0: i64 = map["hide_marker_line0"].parse().unwrap();
+    let mask3: i64 = map["hide_marker_line3"].parse().unwrap();
+    assert_ne!(mask0 & (1 << 19), 0, "line 0 hide-begin marker");
+    assert_ne!(mask3 & (1 << 18), 0, "line 3 hide-end marker");
+
     // Reload from disk: the file was replaced with a shorter buffer.
     let updated = "int main() {\n  return 0;\n}\n";
     let official_reload = map["reload_text_hex"]

@@ -795,6 +795,18 @@ def main():
                     press(0x30, ctrl=True, shift=True)  # Ctrl+Shift+0 previous default find mark
                     lines.append(("mark_prev", str(send(view, 2008))))
 
+                    # Alt+H hides selected non-edge lines with MARK_HIDELINES
+                    # begin/end markers 19/18; SCI_GETLINEVISIBLE reports them.
+                    line2_start = send(view, 2167, 1)  # SCI_POSITIONFROMLINE
+                    line3_start = send(view, 2167, 2)
+                    send(view, 2160, line2_start, line3_start)
+                    press(0x48, alt=True)  # Alt+H
+                    lines.append(("hide_line1_visible", str(send(view, 2228, 1))))
+                    lines.append(("hide_line2_visible", str(send(view, 2228, 2))))
+                    lines.append(("hide_marker_line0", str(send(view, 2046, 0))))
+                    lines.append(("hide_marker_line3", str(send(view, 2046, 3))))
+                    send(view, 2176)  # SCI_UNDO
+
                     def focus_frame():
                         subprocess.run([
                             "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
