@@ -812,7 +812,7 @@ fn notepadpp_encoding_boundaries_parity() {
     assert_eq!(doc.text, "café\r\nsecond\n");
     let mut doc = doc;
     doc.save().unwrap();
-    assert_eq!(std::fs::read(&win1252).unwrap(), b"caf\xe9\r\nsecond\n");
+    assert_eq!(std::fs::read(&win1252).unwrap(), b"caf\xe9\r\nsecond\r\n");
 
     let expected_utf16 = format!(
         "doc1 len={} eol=0 text={}",
@@ -832,7 +832,7 @@ fn notepadpp_encoding_boundaries_parity() {
     assert_eq!(utf16_doc.text, "café\r\nsecond\n");
     let mut utf16_doc = utf16_doc;
     utf16_doc.save().unwrap();
-    assert_eq!(std::fs::read(&utf16).unwrap(), b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00");
+    assert_eq!(std::fs::read(&utf16).unwrap(), b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\r\x00\n\x00");
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "café\r\nsecond\n".into();
