@@ -753,7 +753,37 @@ fn notepadpp_plugin_dialog_parity() {
     unsafe { run_command(&dll, "Show dialog and append", &mut editor, 0..0) }.unwrap();
     assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
     std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
-    println!("Notepad++ v8.8.8 plugin dialog: native edit control text and append result match");
+
+    let base = editor.active_document().text.clone();
+    for (mode, result) in [("apply", "multi-dialog"), ("cancel", "multi-cancel")] {
+        let expected = std::fs::read(
+            oracle.join(format!("dialog-multi-{mode}-edited.bin")),
+        )
+        .unwrap();
+        std::env::set_var("RNP_PLUGIN_DIALOG_RESULT", result);
+        std::env::set_var("RNP_PLUGIN_DIALOG_MULTI_MODE", mode);
+        let mut multi = EditorState::new();
+        multi.active_document_mut().text = base.clone();
+        unsafe {
+            run_command(&dll, "Show multi-control dialog and append", &mut multi, 0..0)
+        }
+        .unwrap();
+        assert_eq!(
+            multi.active_document().text.as_bytes(),
+            expected.as_slice(),
+            "multi-control dialog mismatch for {mode}"
+        );
+        let text = multi.active_document().text.clone();
+        assert!(
+            text.ends_with(&format!(
+                "<dialog multi result={result} checked=1 action={mode}>"
+            )),
+            "multi-control dialog report missing for {mode}: {text}"
+        );
+    }
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
+    std::env::remove_var("RNP_PLUGIN_DIALOG_MULTI_MODE");
+    println!("Notepad++ v8.8.8 plugin dialog: native edit control text, multi-control apply/cancel and append results match");
 }
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]

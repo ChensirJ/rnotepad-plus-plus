@@ -1647,6 +1647,74 @@ def main():
                         raise AssertionError(f"Plugin dialog result missing: {contents()!r}")
                     (root / "dialog-edited.bin").write_bytes(contents())
                     print("Notepad++ v8.8.8 plugin dialog fixture captured", flush=True)
+                    base = contents()
+                    multi_command = find_command(user.GetMenu(frame),
+                                                 "Show multi-control dialog and append")
+                    if multi_command is None:
+                        raise RuntimeError("Notepad++ did not register the multi-dialog probe command")
+                    user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+                    def collect_multi(kind, value):
+                        holder = {}
+                        done = threading.Event()
+                        def run():
+                            holder["result"] = user.SendMessageW(frame, 0x0111, multi_command, 0)
+                            done.set()
+                        threading.Thread(target=run, daemon=True).start()
+                        dialog = None
+                        deadline = time.monotonic() + 5
+                        while time.monotonic() < deadline:
+                            found = windows(None, "ParityPluginMultiDialogClass", process.pid)
+                            if found:
+                                dialog = found[0]
+                                break
+                            time.sleep(0.05)
+                        if not dialog:
+                            raise RuntimeError("Notepad++ multi-control plugin dialog did not appear")
+                        edit = checkbox = apply_button = cancel_button = None
+                        children = []
+                        @callback
+                        def collect(child, _):
+                            name = c.create_unicode_buffer(64)
+                            user.GetClassNameW(child, name, len(name))
+                            caption = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(child, caption, len(caption))
+                            children.append((child, name.value, caption.value))
+                            return True
+                        user.EnumChildWindows(dialog, collect, 0)
+                        for child, name, caption in children:
+                            if name == "Edit":
+                                edit = child
+                            elif name == "Button" and caption == "Apply":
+                                apply_button = child
+                            elif name == "Button" and caption == "Cancel":
+                                cancel_button = child
+                            elif name == "Button" and caption == "Enabled":
+                                checkbox = child
+                        if not all((edit, checkbox, apply_button, cancel_button)):
+                            raise RuntimeError(f"Multi plugin dialog missing controls: {children!r}")
+                        text = c.create_unicode_buffer(value)
+                        user.SendMessageW(edit, 0x000C, 0, c.cast(text, c.c_void_p).value)
+                        user.SendMessageW(checkbox, 0x00F5, 0, 0)  # BM_CLICK
+                        target = apply_button if kind == "apply" else cancel_button
+                        user.SendMessageW(target, 0x00F5, 0, 0)  # BM_CLICK
+                        return done
+                    done = collect_multi("apply", "multi-dialog")
+                    done.wait(timeout=5)
+                    if not contents().startswith(base):
+                        raise AssertionError("Multi dialog apply replaced the document")
+                    (root / "dialog-multi-apply-edited.bin").write_bytes(contents())
+                    apply_end = contents()
+                    send(view, 2176)  # SCI_UNDO restores the pre-dialog buffer
+                    if contents() != base:
+                        raise AssertionError("Multi dialog undo did not restore base")
+                    done = collect_multi("cancel", "multi-cancel")
+                    done.wait(timeout=5)
+                    if not contents().startswith(base):
+                        raise AssertionError("Multi dialog cancel replaced the document")
+                    (root / "dialog-multi-cancel-edited.bin").write_bytes(contents())
+                    if contents() == apply_end:
+                        raise AssertionError("Multi dialog cancel did not produce distinct output")
+                    print("Notepad++ v8.8.8 multi-control plugin dialog fixtures captured", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
                         "notepadpp_plugin_dialog_parity", "--", "--exact", "--ignored", "--nocapture",
