@@ -1365,9 +1365,23 @@ def main():
                     time.sleep(0.2)
 
                     # Close the official instance cleanly so the temp directory
-                    # can be removed after the fixture finishes.
+                    # can be removed after the fixture finishes. A hidden
+                    # owned dialog (for example PostIt/Find-all remnants) can
+                    # keep the message loop alive, so close owned windows first
+                    # and terminate if the graceful close times out.
                     user.PostMessageW(frame, 0x0010, 0, 0)
-                    process.wait(timeout=15)
+                    try:
+                        process.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        # Dismiss any leftover owner dialogs, then retry.
+                        for owned in windows(None, "#32770", process.pid):
+                            user.PostMessageW(owned, 0x0010, 0, 0)
+                        user.PostMessageW(frame, 0x0010, 0, 0)
+                        try:
+                            process.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            process.terminate()
+                            process.wait(timeout=10)
 
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(
