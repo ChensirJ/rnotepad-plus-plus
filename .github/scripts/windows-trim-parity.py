@@ -837,7 +837,7 @@ def main():
                     time.sleep(0.2)
                     focus_frame()
 
-                    class GUITHREADINFO(ctypes.Structure):
+                    class GUITHREADINFO(c.Structure):
                         _fields_ = [
                             ("cbSize", wt.DWORD), ("flags", wt.DWORD),
                             ("hwndActive", wt.HWND), ("hwndFocus", wt.HWND),
@@ -853,7 +853,7 @@ def main():
                     def focused_child():
                         thread = user.GetWindowThreadProcessId(user.GetForegroundWindow(), None)
                         info = GUITHREADINFO()
-                        info.cbSize = ctypes.sizeof(GUITHREADINFO)
+                        info.cbSize = c.sizeof(GUITHREADINFO)
                         if not user.GetGUIThreadInfo(thread, c.byref(info)):
                             return 0
                         return info.hwndFocus
