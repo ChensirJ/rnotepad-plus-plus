@@ -552,6 +552,8 @@ def main():
                     user.keybd_event.argtypes = [wt.BYTE, wt.BYTE, wt.DWORD, c.c_size_t]
                     user.GetDlgItem.argtypes = [wt.HWND, c.c_int]
                     user.GetDlgItem.restype = wt.HWND
+                    user.GetDlgCtrlID.argtypes = [wt.HWND]
+                    user.GetDlgCtrlID.restype = c.c_int
                     user.IsWindowVisible.argtypes = [wt.HWND]
                     user.GetWindowLongPtrW.argtypes = [wt.HWND, c.c_int]
                     user.GetWindowLongPtrW.restype = c.c_ssize_t
@@ -1107,30 +1109,31 @@ def main():
                     lines.append(("find_files_dialog", str(find_files_dialog)))
                     time.sleep(0.2)
 
-                    # Ctrl+Alt+I opens the docked incremental-find bar.
+                    # Ctrl+Alt+I shows the docked incremental-find bar. The
+                    # IDC_INCFINDTEXT(1682) edit is a child of the toolbar
+                    # rebar, not a top-level #32770 dialog.
                     focus_frame()
                     press(0x49, ctrl=True, alt=True)
                     incremental_dialog = 0
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
-                        for candidate in windows(None, "#32770", process.pid):
-                            if user.IsWindowVisible(candidate) and user.GetDlgItem(candidate, 1701):
+                        @callback
+                        def find_incremental(child, _):
+                            if user.GetDlgCtrlID(child) == 1682 and user.IsWindowVisible(child):
+                                return False
+                            return True
+                        for child in windows(frame, "ReBarWindow32", process.pid):
+                            if user.GetDlgItem(child, 1682):
                                 incremental_dialog = 1
-                                user.PostMessageW(candidate, 0x0010, 0, 0)
                                 break
+                        if not incremental_dialog:
+                            for child in windows(frame, "Static", process.pid):
+                                if user.GetDlgItem(child, 1682):
+                                    incremental_dialog = 1
+                                    break
                         if incremental_dialog:
                             break
                         time.sleep(0.05)
-                    if not incremental_dialog:
-                        # Incremental find is a modeless tool window, detect the
-                        # top-level owned dialog by title when it exists.
-                        for candidate in windows(None, "#32770", process.pid):
-                            title = c.create_unicode_buffer(128)
-                            user.GetWindowTextW(candidate, title, len(title))
-                            if "Incremental" in title.value:
-                                incremental_dialog = 1
-                                user.PostMessageW(candidate, 0x0010, 0, 0)
-                                break
                     lines.append(("incremental_dialog", str(incremental_dialog)))
                     time.sleep(0.2)
 
