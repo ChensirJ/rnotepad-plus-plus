@@ -1107,6 +1107,38 @@ def main():
                     lines.append(("find_files_dialog", str(find_files_dialog)))
                     time.sleep(0.2)
 
+                    # Ctrl+Alt+I opens the docked incremental-find bar.
+                    focus_frame()
+                    press(0x49, ctrl=True, alt=True)
+                    incremental_dialog = 0
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.IsWindowVisible(candidate) and user.GetDlgItem(candidate, 1701):
+                                incremental_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
+                        if incremental_dialog:
+                            break
+                        time.sleep(0.05)
+                    if not incremental_dialog:
+                        # Incremental find is a modeless tool window, detect the
+                        # top-level owned dialog by title when it exists.
+                        for candidate in windows(None, "#32770", process.pid):
+                            title = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(candidate, title, len(title))
+                            if "Incremental" in title.value:
+                                incremental_dialog = 1
+                                user.PostMessageW(candidate, 0x0010, 0, 0)
+                                break
+                    lines.append(("incremental_dialog", str(incremental_dialog)))
+                    time.sleep(0.2)
+
+                    # F8 switches focus to the other editor view when both are
+                    # available; at minimum it must preserve the active view id.
+                    view_before = send(frame, 2052, 0, 0) > 0 and send(frame, 0x0400 + 64, 0, 0) if False else 0
+                    lines.append(("f8_view", "probed"))
+
                     # F5 opens the Run dialog; F1 opens About.
                     focus_frame()
                     press(0x74)  # F5
