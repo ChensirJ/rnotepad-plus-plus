@@ -3796,6 +3796,10 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             d.text = "peer A\n".into();
             d
         },
+        // Notepad++ v8.8.8 keeps a startup Untitled tab after the first opened
+        // file; the official trace reports 4 open tabs and a 4-tab wrap order
+        // peer_a -> Untitled -> effects.cpp -> peer_b.
+        rnotepad_plus_plus::editor::Document::new("Untitled"),
         {
             let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
             d.text = fixture.into();
@@ -3851,7 +3855,8 @@ fn non_edit_accelerator_effects_match_notepadpp() {
 
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
-    assert_eq!(map["open_before_new"], "3");
+    assert_eq!(map["open_before_new"], "4");
+    assert_eq!(tabs.documents.len().to_string(), map["open_before_new"]);
     tabs.active = effects_index;
     tabs.new_document();
     assert_eq!(tabs.documents.len().to_string(), map["new_tab_count"]);
