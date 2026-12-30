@@ -1631,7 +1631,7 @@ def main():
                             label in state_keys and after["rect"] == before["rect"]
                             and after["frame"] == before["frame"]
                             and after["windows"] == before["windows"]
-                        ):
+                        ) or (label == "Alt+F4" and after["alive"]):
                             # Software-rendered hosted runners sometimes drop
                             # the first injected chord while the window is
                             # settling; refocus the editor and retry once.
