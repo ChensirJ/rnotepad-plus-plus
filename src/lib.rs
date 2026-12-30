@@ -262,6 +262,9 @@ pub mod editor;
 #[cfg(feature = "gui")]
 pub mod gui;
 
+#[cfg(all(feature = "gui", target_os = "macos"))]
+mod gui_macos;
+
 pub mod auto_completion;
 pub mod config;
 pub mod gui_automation;

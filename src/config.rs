@@ -15,7 +15,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             font_size: 14.0,
-            theme: "dark".into(),
+            theme: "system".into(),
             tab_width: 4,
             word_wrap: false,
             keymap: "default".into(),
@@ -28,7 +28,7 @@ impl Config {
             self.font_size = 14.0;
         }
         self.tab_width = self.tab_width.clamp(1, 16);
-        if !matches!(self.theme.as_str(), "dark" | "light") {
+        if !matches!(self.theme.as_str(), "system" | "dark" | "light") {
             self.theme = "dark".into();
         }
         if !matches!(self.keymap.as_str(), "default" | "emacs" | "vim") {
