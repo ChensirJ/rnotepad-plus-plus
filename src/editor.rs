@@ -133,11 +133,7 @@ impl Document {
         Ok(Self {
             title,
             path: Some(path),
-            newline: if text.contains("\r\n") {
-                "CRLF".into()
-            } else {
-                "LF".into()
-            },
+            newline: detect_newline(&text).into(),
             text,
             dirty: false,
             read_only: false,
@@ -176,6 +172,25 @@ impl Document {
             .to_string();
         self.save()
     }
+}
+
+/// Detect the document EOL the way Notepad++ v8.8.8 does: inspect the first
+/// line ending only (CRLF -> CRLF, lone CR -> CR, lone LF -> LF; default LF).
+fn detect_newline(text: &str) -> &'static str {
+    let bytes = text.as_bytes();
+    for (index, &byte) in bytes.iter().enumerate() {
+        if byte == b'\r' {
+            return if bytes.get(index + 1) == Some(&b'\n') {
+                "CRLF"
+            } else {
+                "CR"
+            };
+        }
+        if byte == b'\n' {
+            return "LF";
+        }
+    }
+    "LF"
 }
 
 fn normalize_newlines(text: &str, newline: &str) -> String {
@@ -217,8 +232,8 @@ fn decode_document_bytes(bytes: &[u8]) -> (String, &'static str) {
             ),
         };
     }
-    // Notepad++ detects UTF-16LE without BOM through IsTextUnicode; the
-    // alternating NUL high bytes below mirror that detection for text files.
+    // Notepad++ v8.8.8 detects UTF-16LE without BOM through IsTextUnicode;
+    // UTF-16BE without BOM detection is intentionally disabled upstream.
     if bytes.len() > 3
         && bytes.len() % 2 == 0
         && bytes[0] != 0

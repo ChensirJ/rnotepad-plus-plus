@@ -2907,6 +2907,37 @@ fn editing_feature_matrix_round_trips_utf_boms_and_utf16() {
 }
 
 #[test]
+fn editing_feature_matrix_detects_cr_and_utf16be_bom() {
+    let dir = std::env::temp_dir();
+    let cr = dir.join(format!("rnp-cr-{}.txt", std::process::id()));
+    fs::write(&cr, b"first\rsecond\r").unwrap();
+    let mut doc = rnotepad_plus_plus::editor::Document::open(&cr).unwrap();
+    assert_eq!(doc.newline, "CR");
+    assert_eq!(doc.text, "first\rsecond\r");
+    doc.text.push_str("third\n");
+    doc.dirty = true;
+    doc.save().unwrap();
+    assert_eq!(fs::read(&cr).unwrap(), b"first\rsecond\rthird\r");
+    fs::remove_file(&cr).unwrap();
+
+    let be = dir.join(format!("rnp-be-bom-{}.txt", std::process::id()));
+    fs::write(&be, b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\n").unwrap();
+    let doc = rnotepad_plus_plus::editor::Document::open(&be).unwrap();
+    assert_eq!(doc.encoding, "UTF-16BE");
+    assert_eq!(doc.text, "caf\u{e9}\n");
+    fs::remove_file(&be).unwrap();
+
+    // Notepad++ v8.8.8 disables UTF-16BE without BOM detection; such bytes
+    // fall through to the legacy ANSI/UTF-8 path instead of UTF-16.
+    let be_nobom = dir.join(format!("rnp-be-nobom-{}.txt", std::process::id()));
+    fs::write(&be_nobom, b"\x00c\x00a\x00f\x00\xe9\x00\n").unwrap();
+    let doc = rnotepad_plus_plus::editor::Document::open(&be_nobom).unwrap();
+    assert_ne!(doc.encoding, "UTF-16BE");
+    assert_ne!(doc.encoding, "UTF-16LE-NoBOM");
+    fs::remove_file(&be_nobom).unwrap();
+}
+
+#[test]
 fn editing_feature_matrix_detects_existing_crlf_documents() {
     let path = std::env::temp_dir().join(format!("rnp-crlf-{}.txt", std::process::id()));
     fs::write(&path, b"first\r\nsecond\r\n").unwrap();

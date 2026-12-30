@@ -795,8 +795,14 @@ fn notepadpp_encoding_boundaries_parity() {
     std::fs::create_dir_all(&dir).unwrap();
     let win1252 = dir.join("windows1252.txt");
     let utf16 = dir.join("utf16le-nobom.txt");
+    let utf16be = dir.join("utf16be-bom.txt");
+    let utf8bom = dir.join("utf8-bom.txt");
+    let cr_only = dir.join("cr-only.txt");
     std::fs::write(&win1252, b"caf\xe9\r\nsecond\n").unwrap();
     std::fs::write(&utf16, b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00").unwrap();
+    std::fs::write(&utf16be, b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n").unwrap();
+    std::fs::write(&utf8bom, b"\xef\xbb\xbfcaf\xc3\xa9\r\nsecond\n").unwrap();
+    std::fs::write(&cr_only, b"caf\xe9\rsecond\r").unwrap();
 
     // Legacy ANSI bytes are exposed to plugins in the ANSI codepage view;
     // UTF-16LE without BOM is detected and surfaced as UTF-8 in Scintilla.
@@ -834,6 +840,28 @@ fn notepadpp_encoding_boundaries_parity() {
     utf16_doc.save().unwrap();
     assert_eq!(std::fs::read(&utf16).unwrap(), b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\r\x00\n\x00");
 
+    let utf16be_doc = Document::open(&utf16be).unwrap();
+    assert_eq!(utf16be_doc.encoding, "UTF-16BE");
+    assert_eq!(utf16be_doc.text, "café\r\nsecond\n");
+    let mut utf16be_doc = utf16be_doc;
+    utf16be_doc.save().unwrap();
+    assert_eq!(std::fs::read(&utf16be).unwrap(), b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\r\x00\n");
+
+    let utf8bom_doc = Document::open(&utf8bom).unwrap();
+    assert_eq!(utf8bom_doc.encoding, "UTF-8-BOM");
+    assert_eq!(utf8bom_doc.text, "café\r\nsecond\n");
+    let mut utf8bom_doc = utf8bom_doc;
+    utf8bom_doc.save().unwrap();
+    assert_eq!(std::fs::read(&utf8bom).unwrap(), b"\xef\xbb\xbfcaf\xc3\xa9\r\nsecond\r\n");
+
+    let cr_doc = Document::open(&cr_only).unwrap();
+    assert_eq!(cr_doc.encoding, "Windows-1252");
+    assert_eq!(cr_doc.newline, "CR");
+    assert_eq!(cr_doc.text, "café\rsecond\r");
+    let mut cr_doc = cr_doc;
+    cr_doc.save().unwrap();
+    assert_eq!(std::fs::read(&cr_only).unwrap(), b"caf\xe9\rsecond\r");
+
     let mut editor = EditorState::new();
     editor.active_document_mut().text = "café\r\nsecond\n".into();
     unsafe {
@@ -846,5 +874,5 @@ fn notepadpp_encoding_boundaries_parity() {
         "café\r\nsecond\n".as_bytes()
     );
     let _ = std::fs::remove_dir_all(&dir);
-    println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view and UTF-16LE no BOM detection/save match");
+    println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view, UTF-16LE no BOM, UTF-16BE BOM, UTF-8 BOM and CR EOL detection/save match");
 }

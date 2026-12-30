@@ -487,7 +487,14 @@ def main():
         if args.encoding_boundaries:
             utf16_nobom = document_dir / "utf16le-nobom.txt"
             utf16_nobom.write_bytes(b"c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n\x00")
-            startup_files = [str(document), str(utf16_nobom)]
+            utf16be_bom = document_dir / "utf16be-bom.txt"
+            utf16be_bom.write_bytes(b"\xfe\xff\x00c\x00a\x00f\x00\xe9\x00\r\x00\n\x00s\x00e\x00c\x00o\x00n\x00d\x00\n")
+            utf8_bom = document_dir / "utf8-bom.txt"
+            utf8_bom.write_bytes(b"\xef\xbb\xbfcaf\xc3\xa9\r\nsecond\n")
+            cr_only = document_dir / "cr-only.txt"
+            cr_only.write_bytes(b"caf\xe9\rsecond\r")
+            startup_files = [str(document), str(utf16_nobom), str(utf16be_bom),
+                             str(utf8_bom), str(cr_only)]
         if args.accelerator_effects:
             peer_a = document_dir / "peer_a.txt"
             peer_b = document_dir / "peer_b.txt"
