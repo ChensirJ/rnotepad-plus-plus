@@ -930,6 +930,26 @@ impl RNotepadApp {
         true
     }
 
+    fn select_search_span(&mut self, ctx: &egui::Context, span: Option<(usize, usize)>) -> bool {
+        if let Some((start, end)) = span {
+            self.cursor_set.positions = vec![(start, end)];
+            self.set_editor_caret(ctx, start);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn selection_text(&self) -> Option<String> {
+        let text = &self.state.active_document().text;
+        let (anchor, caret) = *self.cursor_set.positions.first()?;
+        let (start, end) = (anchor.min(caret), anchor.max(caret));
+        if start == end || end > text.len() {
+            return None;
+        }
+        Some(text[start..end].to_string())
+    }
+
     fn switch_view(&mut self) -> usize {
         if !self.split_view {
             self.split_view = true;
@@ -1788,12 +1808,85 @@ impl eframe::App for RNotepadApp {
                     self.status = "Focus Find/Replace".into();
                 }
                 E::FindInFiles => self.status = "Find in Files panel".into(),
-                E::FindNext => self.status = "Find Next".into(),
-                E::FindPrevious => self.status = "Find Previous".into(),
-                E::SetAndFindNext => self.status = "Set Find and Find Next".into(),
-                E::SetAndFindPrevious => self.status = "Set Find and Find Previous".into(),
-                E::VolatileFindNext => self.status = "Volatile Find Next".into(),
-                E::VolatileFindPrevious => self.status = "Volatile Find Previous".into(),
+                E::FindNext | E::FindPrevious => {
+                    let forward = matches!(effect, E::FindNext);
+                    let caret = self
+                        .cursor_set
+                        .positions
+                        .first()
+                        .map_or(0, |(_, position)| *position);
+                    let span = self.state.find_span(
+                        &self.search,
+                        caret,
+                        forward,
+                        self.case_sensitive,
+                        self.whole_word,
+                    );
+                    self.status = if self.select_search_span(ctx, span) {
+                        if forward { "Find Next".into() } else { "Find Previous".into() }
+                    } else {
+                        "No match".into()
+                    };
+                }
+                E::SetAndFindNext | E::SetAndFindPrevious => {
+                    let forward = matches!(effect, E::SetAndFindNext);
+                    // `setSearchTextWithSettings`: the selected text replaces
+                    // the Find field when fillFindFieldWithSelected is on.
+                    if let Some(selected) = self.selection_text() {
+                        self.search = selected;
+                    }
+                    let (anchor, caret) = self
+                        .cursor_set
+                        .positions
+                        .first()
+                        .copied()
+                        .unwrap_or((0, 0));
+                    let from = if forward {
+                        anchor.max(caret)
+                    } else {
+                        anchor.min(caret)
+                    };
+                    let span = self.state.find_span(
+                        &self.search,
+                        from,
+                        forward,
+                        self.case_sensitive,
+                        self.whole_word,
+                    );
+                    self.status = if self.select_search_span(ctx, span) {
+                        if forward {
+                            "Set Find and Find Next".into()
+                        } else {
+                            "Set Find and Find Previous".into()
+                        }
+                    } else {
+                        "No match".into()
+                    };
+                }
+                E::VolatileFindNext | E::VolatileFindPrevious => {
+                    // Ctrl+Alt+F3 / Ctrl+Alt+Shift+F3: search the selected
+                    // text case-insensitively with wrap-around, without
+                    // touching the Find dialog's query.
+                    let forward = matches!(effect, E::VolatileFindNext);
+                    let caret = self
+                        .cursor_set
+                        .positions
+                        .first()
+                        .map_or(0, |(anchor, position)| (*anchor).max(*position));
+                    let query = self.selection_text();
+                    let span = query.as_deref().and_then(|query| {
+                        self.state.find_span(query, caret, forward, false, false)
+                    });
+                    self.status = if self.select_search_span(ctx, span) {
+                        if forward {
+                            "Volatile Find Next".into()
+                        } else {
+                            "Volatile Find Previous".into()
+                        }
+                    } else {
+                        "No selection to search".into()
+                    };
+                }
                 E::Replace => {
                     ctx.memory_mut(|m| m.request_focus(egui::Id::new("find")));
                     self.status = "Replace".into();

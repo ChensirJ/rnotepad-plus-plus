@@ -4949,6 +4949,37 @@ impl EditorState {
             .collect()
     }
 
+    /// Next/previous match relative to `from` with wrap-around, returning the
+    /// selection span Notepad++ selects (`processFindNext`).
+    pub fn find_span(
+        &self,
+        query: &str,
+        from: usize,
+        forward: bool,
+        case_sensitive: bool,
+        whole_word: bool,
+    ) -> Option<(usize, usize)> {
+        if query.is_empty() {
+            return None;
+        }
+        let matches = self.find_all(query, case_sensitive, whole_word);
+        let start = if forward {
+            matches
+                .iter()
+                .copied()
+                .find(|position| *position >= from)
+                .or_else(|| matches.first().copied())?
+        } else {
+            matches
+                .iter()
+                .copied()
+                .rev()
+                .find(|position| *position < from)
+                .or_else(|| matches.last().copied())?
+        };
+        Some((start, (start + query.len()).min(self.active_document().text.len())))
+    }
+
     pub fn find_next(&self, query: &str, from: usize) -> Option<usize> {
         if query.is_empty() {
             None

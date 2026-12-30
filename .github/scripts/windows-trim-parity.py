@@ -772,6 +772,20 @@ def main():
                     press(0x72, shift=True)
                     lines.append(("find_prev", f"{send(view, 2143)},{send(view, 2145)}"))
 
+                    # Ctrl+F3 / Ctrl+Shift+F3 (set search from selection and
+                    # find next/prev) and Ctrl+Alt+F3 / Ctrl+Alt+Shift+F3
+                    # (volatile find of the selection, no dialog query change).
+                    send(view, 2160, 8, 10)  # select first "()" at 8..10
+                    press(0x72, ctrl=True)  # Ctrl+F3
+                    lines.append(("setfind_next", f"{send(view, 2143)},{send(view, 2145)}"))
+                    press(0x72, ctrl=True, shift=True)  # Ctrl+Shift+F3
+                    lines.append(("setfind_prev", f"{send(view, 2143)},{send(view, 2145)}"))
+                    send(view, 2160, 8, 10)
+                    press(0x72, ctrl=True, alt=True)  # Ctrl+Alt+F3
+                    lines.append(("volatile_next", f"{send(view, 2143)},{send(view, 2145)}"))
+                    press(0x72, ctrl=True, alt=True, shift=True)  # Ctrl+Alt+Shift+F3
+                    lines.append(("volatile_prev", f"{send(view, 2143)},{send(view, 2145)}"))
+
                     # Ctrl+M opens the Mark dialog; Mark All highlights each
                     # match with Notepad++ indicator 31. Ctrl+Numpad1 / Ctrl+0
                     # walk next/previous marks (Ctrl+Shift+Numpad1 previous).

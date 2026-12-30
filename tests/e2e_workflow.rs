@@ -4034,6 +4034,21 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     let prev_matches = editor.find_all("()", false, false);
     assert_eq!(prev_matches, double_parens);
 
+    // Ctrl+F3 / Ctrl+Shift+F3: selection "()" at 8..10 seeds the search and
+    // finds the next (29..31) then previous (8..10) match. Ctrl+Alt+F3 /
+    // Ctrl+Alt+Shift+F3 do the same volatile search without touching the
+    // Find dialog query.
+    let span = |value: &str| {
+        let (start, end) = value.split_once(',').unwrap();
+        (start.parse::<usize>().unwrap(), end.parse::<usize>().unwrap())
+    };
+    assert_eq!(editor.find_span("()", 10, true, false, false), Some((29, 31)));
+    assert_eq!(editor.find_span("()", 29, false, false, false), Some((8, 10)));
+    assert_eq!(span(map["setfind_next"]), (29, 31));
+    assert_eq!(span(map["setfind_prev"]), (8, 10));
+    assert_eq!(span(map["volatile_next"]), (29, 31));
+    assert_eq!(span(map["volatile_prev"]), (8, 10));
+
     // Mark dialog highlights all "()" matches with indicator 31; Ctrl+1 /
     // Ctrl+Shift+1 navigate next and previous marked positions.
     assert_eq!(map["mark_value_8"], "1");
