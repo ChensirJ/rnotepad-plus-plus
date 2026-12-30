@@ -98,6 +98,7 @@ def main():
     mode.add_argument("--async-plugin", action="store_true")
     mode.add_argument("--split-notifications", action="store_true")
     mode.add_argument("--plugin-dialog", action="store_true")
+    mode.add_argument("--plugin-encoding", action="store_true")
     args = parser.parse_args()
     copy_tabs = args.copy_all_names or args.copy_all_paths
     args.notifications = args.notifications or args.gui_notifications is not None
@@ -367,6 +368,8 @@ def main():
             plugin_fixtures = [("async", "ParityAsync")]
         elif args.plugin_dialog:
             plugin_fixtures = [("dialog", "ParityDialog")]
+        elif args.plugin_encoding:
+            plugin_fixtures = [("encoding", "ParityEncoding")]
         elif args.non_edit_accelerators or args.accelerator_effects:
             plugin_fixtures = []
         for kind, stem in ([] if args.third_party or args.converter_plugin or args.mime_plugin or copy_tabs or args.whole_word_multiselect else plugin_fixtures):
@@ -988,6 +991,24 @@ def main():
                         check=True, timeout=120)
                     return
 
+                if args.plugin_encoding:
+                    command = find_command(user.GetMenu(frame), "Report parity encoding")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the encoding probe command")
+                    initial = send(view, 2030)  # SCI_GETEOLMODE
+                    send(frame, 0x0111, command)
+                    time.sleep(0.2)
+                    report = contents()
+                    (root / "encoding-edited.bin").write_bytes(report)
+                    print("Notepad++ v8.8.8 encoding fixture captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_plugin_encoding_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_ENCODING_ORACLE": str(root),
+                            "RNP_ENCODING_DLL": str(plugins["encoding"]),
+                            "RNP_ENCODING_EOL": str(initial)},
+                        check=True, timeout=120)
+                    return
                 if args.plugin_dialog:
                     command = find_command(user.GetMenu(frame), "Show dialog and append")
                     if command is None:

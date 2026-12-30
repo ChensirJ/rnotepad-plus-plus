@@ -61,6 +61,10 @@ const NPPM_GETCURRENTWORD: u32 = 4030;
 const NPPM_GETCURRENTLINE: u32 = 4032;
 const NPPM_GETCURRENTCOLUMN: u32 = 4033;
 const NPPM_GETCURRENTLINESTR: u32 = 4036;
+const NPPM_GETBUFFERENCODING: u32 = 2090;
+const NPPM_SETBUFFERENCODING: u32 = 2091;
+const NPPM_GETBUFFERFORMAT: u32 = 2092;
+const NPPM_SETBUFFERFORMAT: u32 = 2093;
 
 #[repr(C)]
 struct TextRange {
@@ -86,6 +90,8 @@ struct PluginDocument {
     target: Range<usize>,
     lang: i32,
     path: Option<String>,
+    encoding: i32,
+    format: i32,
 }
 
 #[repr(C)]
@@ -733,6 +739,52 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             if views.documents[view].is_some() { 0 } else { -1 }
         });
     }
+    if msg == NPPM_GETBUFFERENCODING {
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return -1 };
+            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return -1 };
+            views.documents[target].as_ref().map_or(-1, |doc| doc.encoding as isize)
+        });
+    }
+    if msg == NPPM_SETBUFFERENCODING {
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return 0 };
+            let Some(doc) = views.documents[target].as_mut() else { return 0 };
+            if !(0..=7).contains(&lp) {
+                return 0;
+            }
+            // Notepad++ only allows changing the encoding of a new, unedited document.
+            if !doc.bytes.is_empty() || doc.path.is_some() {
+                return 0;
+            }
+            doc.encoding = lp as i32;
+            return 1;
+        });
+    }
+    if msg == NPPM_GETBUFFERFORMAT {
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return -1 };
+            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return -1 };
+            views.documents[target].as_ref().map_or(-1, |doc| doc.format as isize)
+        });
+    }
+    if msg == NPPM_SETBUFFERFORMAT {
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return 0 };
+            let Some(doc) = views.documents[target].as_mut() else { return 0 };
+            if !(0..=2).contains(&lp) {
+                return 0;
+            }
+            doc.format = lp as i32;
+            return 1;
+        });
+    }
     if msg == NPPM_GETCURRENTBUFFERID {
         return VIEWS.with(|slot| {
             slot.borrow()
@@ -1128,6 +1180,8 @@ pub unsafe fn run_command(
         selection,
         [None, None],
         lang,
+        4,
+        2,
     )?;
     let edited = edited.ok_or("Plugin document missing")?;
     if edited != *text {
@@ -1161,6 +1215,44 @@ pub unsafe fn run_command_with_document(
         selection,
         [document_path.map(str::to_owned), None],
         lang,
+        4,
+        2,
+    )?;
+    let edited = edited.ok_or("Plugin document missing")?;
+    if edited != *text {
+        editor.replace_selections(&mut [(0, text.len())], &edited);
+    }
+    Ok(())
+}
+
+/// Invoke a command with explicit Notepad++ Unicode-mode encoding and EOL
+/// format values, mirroring `NPPM_GETBUFFERENCODING` and `NPPM_GETBUFFERFORMAT`.
+///
+/// # Safety
+/// The DLL must obey the same requirements as [`run_append_command`].
+pub unsafe fn run_command_with_encoding(
+    path: impl AsRef<Path>,
+    name: &str,
+    editor: &mut EditorState,
+    selection: Range<usize>,
+    encoding: i32,
+    format: i32,
+) -> Result<(), String> {
+    let text = &editor.active_document().text;
+    if text.get(selection.clone()).is_none() {
+        return Err("Invalid UTF-8 selection range".into());
+    }
+    let lang = lang_type_for(editor.active_language());
+    let [edited, _] = run_view_command(
+        path.as_ref(),
+        name,
+        [Some(text), None],
+        0,
+        selection,
+        [None, None],
+        lang,
+        encoding,
+        format,
     )?;
     let edited = edited.ok_or("Plugin document missing")?;
     if edited != *text {
@@ -1202,6 +1294,8 @@ pub unsafe fn run_command_with_documents(
         selection,
         paths,
         language.unwrap_or(0),
+        4,
+        2,
     )?;
     *documents = [
         primary.ok_or("Primary plugin document missing")?,
@@ -1232,6 +1326,8 @@ pub unsafe fn run_dual_view_command(
         0..0,
         [None, None],
         0,
+        4,
+        2,
     )?;
     *documents = [
         primary.ok_or("Primary plugin document missing")?,
@@ -1259,6 +1355,7 @@ unsafe fn pump_messages(duration: std::time::Duration) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 unsafe fn run_view_command(
     path: &Path,
     name: &str,
@@ -1267,6 +1364,8 @@ unsafe fn run_view_command(
     selection: Range<usize>,
     document_paths: [Option<String>; 2],
     lang: i32,
+    encoding: i32,
+    format: i32,
 ) -> Result<[Option<String>; 2], String> {
     if VIEWS.with(|slot| slot.borrow().is_some()) {
         return Err("A Notepad++ command is already running on this thread".into());
@@ -1347,6 +1446,8 @@ unsafe fn run_view_command(
                 target: 0..0,
                 lang,
                 path,
+                encoding,
+                format,
             })
         })
     };

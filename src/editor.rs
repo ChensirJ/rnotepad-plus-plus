@@ -121,16 +121,7 @@ impl Document {
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let path = path.as_ref().to_path_buf();
         let bytes = fs::read(&path)?;
-        let (text, encoding) = match String::from_utf8(bytes) {
-            Ok(text) => (text, "UTF-8"),
-            Err(error) => (
-                WINDOWS_1252
-                    .decode_without_bom_handling(error.as_bytes())
-                    .0
-                    .into_owned(),
-                "Windows-1252",
-            ),
-        };
+        let (text, encoding) = decode_document_bytes(&bytes);
         let title = path
             .file_name()
             .and_then(|x| x.to_str())
@@ -169,18 +160,7 @@ impl Document {
         } else {
             normalized
         };
-        let bytes = if self.encoding == "Windows-1252" {
-            let (bytes, _, had_errors) = WINDOWS_1252.encode(&output);
-            if had_errors {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "document contains characters not representable in Windows-1252",
-                ));
-            }
-            bytes.into_owned()
-        } else {
-            output.into_bytes()
-        };
+        let bytes = encode_document_text(&output, &self.encoding)?;
         fs::write(path, bytes)?;
         self.dirty = false;
         Ok(())
@@ -194,6 +174,88 @@ impl Document {
             .unwrap_or("untitled")
             .to_string();
         self.save()
+    }
+}
+
+/// Decode a file the way Notepad++ v8.8.8 determines buffer encoding: UTF-16
+/// BOMs first, then UTF-8 BOM, then valid UTF-8, otherwise Windows-1252.
+fn decode_document_bytes(bytes: &[u8]) -> (String, &'static str) {
+    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        return (decode_utf16(rest, true), "UTF-16LE");
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
+        return (decode_utf16(rest, false), "UTF-16BE");
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
+        return match String::from_utf8(rest.to_vec()) {
+            Ok(text) => (text, "UTF-8-BOM"),
+            Err(error) => (
+                WINDOWS_1252
+                    .decode_without_bom_handling(error.as_bytes())
+                    .0
+                    .into_owned(),
+                "Windows-1252",
+            ),
+        };
+    }
+    match String::from_utf8(bytes.to_vec()) {
+        Ok(text) => (text, "UTF-8"),
+        Err(error) => (
+            WINDOWS_1252
+                .decode_without_bom_handling(error.as_bytes())
+                .0
+                .into_owned(),
+            "Windows-1252",
+        ),
+    }
+}
+
+fn decode_utf16(bytes: &[u8], little_endian: bool) -> String {
+    let mut units = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks_exact(2) {
+        units.push(if little_endian {
+            u16::from_le_bytes([pair[0], pair[1]])
+        } else {
+            u16::from_be_bytes([pair[0], pair[1]])
+        });
+    }
+    String::from_utf16_lossy(&units)
+}
+
+/// Encode buffer text for saving, including the BOM implied by the buffer's
+/// Notepad++ Unicode mode.
+fn encode_document_text(output: &str, encoding: &str) -> io::Result<Vec<u8>> {
+    match encoding {
+        "UTF-8-BOM" => {
+            let mut bytes = vec![0xEF, 0xBB, 0xBF];
+            bytes.extend_from_slice(output.as_bytes());
+            Ok(bytes)
+        }
+        "UTF-16LE" => {
+            let mut bytes = vec![0xFF, 0xFE];
+            for unit in output.encode_utf16() {
+                bytes.extend_from_slice(&unit.to_le_bytes());
+            }
+            Ok(bytes)
+        }
+        "UTF-16BE" => {
+            let mut bytes = vec![0xFE, 0xFF];
+            for unit in output.encode_utf16() {
+                bytes.extend_from_slice(&unit.to_be_bytes());
+            }
+            Ok(bytes)
+        }
+        "Windows-1252" => {
+            let (bytes, _, had_errors) = WINDOWS_1252.encode(output);
+            if had_errors {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "document contains characters not representable in Windows-1252",
+                ));
+            }
+            Ok(bytes.into_owned())
+        }
+        _ => Ok(output.as_bytes().to_vec()),
     }
 }
 

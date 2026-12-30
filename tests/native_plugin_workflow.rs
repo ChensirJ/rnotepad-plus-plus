@@ -745,3 +745,27 @@ fn notepadpp_plugin_dialog_parity() {
     std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
     println!("Notepad++ v8.8.8 plugin dialog: native edit control text and append result match");
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires Windows CI-built encoding probe DLL and Notepad++ output"]
+fn notepadpp_plugin_encoding_parity() {
+    use rnotepad_plus_plus::{
+        editor::EditorState,
+        notepadpp_plugin::run_command_with_encoding,
+    };
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_DLL").unwrap());
+    let official = std::fs::read(oracle.join("encoding-edited.bin")).unwrap();
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    assert!(official.starts_with(fixture.as_bytes()));
+    let eol: i32 = std::env::var("RNP_ENCODING_EOL").unwrap().parse().unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    unsafe {
+        run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 4, eol)
+    }
+    .unwrap();
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    println!("Notepad++ v8.8.8 plugin encoding: buffer encoding/EOL metadata and mutation rules match");
+}
