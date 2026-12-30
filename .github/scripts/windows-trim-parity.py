@@ -793,6 +793,20 @@ def main():
                     # Ctrl+S saves the active document and clears the modified
                     # flag; Ctrl+Shift+S does the same for all dirty documents
                     # and opens Save As without writing changes.
+                    subprocess.run([
+                        "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                        "$ws = New-Object -ComObject WScript.Shell; "
+                        f"for ($i=0; $i -lt 50; $i++) {{ if ($ws.AppActivate({process.pid})) {{ exit 0 }}; Start-Sleep -Milliseconds 200 }}; exit 1",
+                    ], check=True, timeout=20)
+                    user.GetClientRect(frame, c.byref(client))
+                    point = wt.POINT((client.right - client.left) // 2, (client.bottom - client.top) // 2)
+                    user.ClientToScreen(frame, c.byref(point))
+                    user.SetCursorPos(point.x, point.y)
+                    user.mouse_event(2, 0, 0, 0, 0)
+                    time.sleep(0.05)
+                    user.mouse_event(4, 0, 0, 0, 0)
+                    time.sleep(0.2)
+
                     # Scintilla runs in another process; allocate the text
                     # buffer there instead of passing a local ctypes pointer.
                     PROCESS_VM = 0x0008 | 0x0020 | 0x0002  # OP|READ|WRITE
