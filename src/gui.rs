@@ -1235,7 +1235,13 @@ impl eframe::App for RNotepadApp {
                     self.status = "Closed all documents".into();
                 }
                 E::Print => self.status = "Print".into(),
-                E::RestoreLastClosed => self.status = "Restore last closed file".into(),
+                E::RestoreLastClosed => {
+                    self.status = if self.state.restore_last_closed() {
+                        "Restored last closed document".into()
+                    } else {
+                        "No recently closed document".into()
+                    };
+                }
                 E::Exit => self.status = "Exit".into(),
                 E::Find => {
                     ctx.memory_mut(|m| m.request_focus(egui::Id::new("find")));

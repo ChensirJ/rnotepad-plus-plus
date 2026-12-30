@@ -920,12 +920,15 @@ pub struct EditorState {
     call_tip_context: Option<FunctionCallContext>,
     pub search_engine: String,
     pub search_engine_custom: String,
+    /// Recently closed documents for Ctrl+Shift+T (`IDM_FILE_RESTORELASTCLOSEDFILE`).
+    recent_closed: Vec<Document>,
 }
 impl EditorState {
     pub fn new() -> Self {
         Self {
             documents: vec![Document::new("Untitled")],
             search_engine: "google".into(),
+            recent_closed: Vec::new(),
             ..Default::default()
         }
     }
@@ -977,11 +980,22 @@ impl EditorState {
         self.active = self.documents.len() - 1;
     }
     pub fn close_document(&mut self, index: usize) {
-        if self.documents.len() > 1 {
+        if self.documents.len() > 1 && index < self.documents.len() {
             self.selection_mark = None;
-            self.documents.remove(index);
+            let closed = self.documents.remove(index);
+            self.recent_closed.push(closed);
             self.active = self.active.min(self.documents.len() - 1);
         }
+    }
+
+    /// Restore the most recently closed document tab (Ctrl+Shift+T).
+    pub fn restore_last_closed(&mut self) -> bool {
+        let Some(document) = self.recent_closed.pop() else {
+            return false;
+        };
+        self.documents.push(document);
+        self.active = self.documents.len() - 1;
+        true
     }
     pub fn open_document(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
         self.documents.push(Document::open(path)?);

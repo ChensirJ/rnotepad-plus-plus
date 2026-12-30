@@ -868,6 +868,95 @@ def main():
                         time.sleep(0.2)
                     lines.append(("saveas_disk_hex", document.read_bytes().hex()))
 
+                    # Ctrl+H Replace dialog replaces all "()" with "[]".
+                    send(frame, 2052, 0, effects_index)
+                    time.sleep(0.1)
+                    send(view, 2025, 0)
+                    press(0x48, ctrl=True)  # Ctrl+H
+                    replace_dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 1602):
+                                replace_dialog = candidate
+                                break
+                        if replace_dialog:
+                            break
+                        time.sleep(0.05)
+                    if not replace_dialog:
+                        raise RuntimeError("Notepad++ Replace dialog did not appear")
+                    find_field = user.GetDlgItem(replace_dialog, 1601)
+                    replace_field = user.GetDlgItem(replace_dialog, 1602)
+                    replace_all_button = user.GetDlgItem(replace_dialog, 1609)
+                    find_text = c.create_unicode_buffer("()")
+                    replace_text = c.create_unicode_buffer("[]")
+                    user.SendMessageW(find_field, 0x000C, 0,
+                                      c.cast(find_text, c.c_void_p).value)
+                    user.SendMessageW(replace_field, 0x000C, 0,
+                                      c.cast(replace_text, c.c_void_p).value)
+                    user.SendMessageW(replace_all_button, 0x00F5, 0, 0)
+                    time.sleep(0.2)
+                    lines.append(("replace_all_text_hex", contents().hex()))
+                    user.PostMessageW(replace_dialog, 0x0010, 0, 0)
+                    time.sleep(0.2)
+                    send(view, 2176)  # SCI_UNDO restores the saved bytes
+                    lines.append(("replace_all_undo_len", str(send(view, 2006))))
+
+                    # Ctrl+G Go To Line dialog moves caret to line 3.
+                    press(0x47, ctrl=True)  # Ctrl+G
+                    goto_dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 2001):
+                                goto_dialog = candidate
+                                break
+                        if goto_dialog:
+                            break
+                        time.sleep(0.05)
+                    if not goto_dialog:
+                        raise RuntimeError("Notepad++ Go To dialog did not appear")
+                    goto_field = user.GetDlgItem(goto_dialog, 2001)
+                    goto_text = c.create_unicode_buffer("3")
+                    user.SendMessageW(goto_field, 0x000C, 0,
+                                      c.cast(goto_text, c.c_void_p).value)
+                    goto_ok = user.GetDlgItem(goto_dialog, 1)
+                    user.SendMessageW(goto_ok, 0x00F5, 0, 0)
+                    time.sleep(0.2)
+                    lines.append(("goto_line", str(send(view, 2166, send(view, 2008)))))
+                    if goto_dialog:
+                        user.PostMessageW(goto_dialog, 0x0010, 0, 0)
+                        time.sleep(0.1)
+
+                    # Ctrl+P opens the native Print dialog.
+                    press(0x50, ctrl=True)  # Ctrl+P
+                    print_dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 1):
+                                print_dialog = candidate
+                                break
+                        if print_dialog:
+                            break
+                        time.sleep(0.05)
+                    lines.append(("print_dialog", "1" if print_dialog else "0"))
+                    if print_dialog:
+                        user.PostMessageW(print_dialog, 0x0010, 0, 0)
+                        time.sleep(0.2)
+
+                    # Ctrl+W closes the document, Ctrl+Shift+T restores it.
+                    send(frame, 2052, 0, effects_index)
+                    time.sleep(0.1)
+                    before_close = send(frame, 2031, 0, 0)
+                    press(0x57, ctrl=True)
+                    after_close = send(frame, 2031, 0, 0)
+                    press(0x54, ctrl=True, shift=True)
+                    time.sleep(0.3)
+                    after_restore = send(frame, 2031, 0, 0)
+                    lines.append(("restore_counts", f"{before_close},{after_close},{after_restore}"))
+                    lines.append(("restore_len", str(send(view, 2006))))
+
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(
                         "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",

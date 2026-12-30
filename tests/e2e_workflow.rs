@@ -3922,6 +3922,29 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(map["saveas_dialog"], "1");
     assert_eq!(map["saveas_disk_hex"], map["saveall_disk_hex"]);
 
+    // Ctrl+H Replace All replaces every "()" with "[]" and one undo restores
+    // the saved bytes; Ctrl+G Go To Line moves to line 3.
+    let replaced = fixture.replace("()", "[]");
+    assert_eq!(decode_hex(map["replace_all_text_hex"]), replaced.as_bytes());
+    assert_eq!(map["replace_all_undo_len"], fixture.len().to_string());
+    assert_eq!(map["goto_line"], "2");
+    assert_eq!(map["print_dialog"], "1");
+    assert_eq!(map["restore_counts"], "4,3,4");
+    assert_eq!(map["restore_len"], fixture.len().to_string());
+    let mut restore = EditorState::new();
+    restore.documents = vec![
+        rnotepad_plus_plus::editor::Document::new("Untitled"),
+        {
+            let mut d = rnotepad_plus_plus::editor::Document::new("effects.cpp");
+            d.text = fixture.into();
+            d
+        },
+    ];
+    restore.active = 1;
+    restore.close_document(1);
+    assert!(restore.restore_last_closed());
+    assert_eq!(restore.active_document().text.len().to_string(), map["restore_len"]);
+
     // Ctrl+N adds one empty tab and Ctrl+W closes it; Ctrl+Shift+W closes all
     // remaining tabs and leaves one empty Untitled tab.
     assert_eq!(map["open_before_new"], map["tab_count"]);
