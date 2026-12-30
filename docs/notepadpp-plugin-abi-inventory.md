@@ -38,6 +38,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `SCI_REPLACETARGET` | 2194 | Replace target range with NUL-terminated text | URL Plugin fixture |
 | `SCI_GETSELECTIONS` | 2570 | Report one selection | Single-selection fixtures |
 | `SCI_GETEOLMODE` | 2030 | Return document EOL mode | Bridge fixtures |
+| `SCI_GETMODIFY` | 2159 | Return 1 once the buffer has been modified by plugin edits | Host metadata fixture |
+| `SCI_GETTABWIDTH` / `SCI_GETUSETABS` / `SCI_GETINDENT` | 2121/2125/2123 | Return Notepad++ defaults 4 / 1 / 0 | Host metadata fixture |
+| `SCI_GETCODEPAGE` / `SCI_GETWRAPMODE` / `SCI_GETFIRSTVISIBLELINE` | 2137/2269/2152 | Return 65001 / 0 / 0 | Host metadata fixture |
+| `SCI_LINEFROMPOSITION` / `SCI_POSITIONFROMLINE` / `SCI_GETCHARAT` | 2166/2167/2007 | Position/line/chars mapping | Host metadata fixture |
 
 ## Notepad++ host messages
 
@@ -80,6 +84,12 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETBOOKMARKID` | 2135 | Return bookmark marker id `20` | Host metadata fixture |
 | `NPPM_GETCURRENTMACROSTATUS` | 2130 | Return macro status `0` (Idle) when no macro exists | Host metadata fixture |
 | `NPPM_GETTABCOLORID` | 2138 | Return `-1` when the tab has no custom color | Host metadata fixture |
+
+Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
+sequence) and match the official 12-row trace exactly; see
+[Windows job 163421556850](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52796118187/job/163421556850).
+The plugin dialog fixture also covers a multi-control Apply/Cancel dialog with
+edit + checkbox; both official and bridge outputs matched.
 
 ## Verified unmodified release plugins (Windows x64)
 
