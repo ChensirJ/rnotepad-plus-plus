@@ -681,6 +681,11 @@ def main():
                     lines.append(("fold_level2", str(expanded(1))))
                     press(0x32, alt=True, shift=True)
                     lines.append(("unfold_level2", str(expanded(1))))
+                    for level in range(3, 9):
+                        press(0x30 + level, alt=True)
+                        lines.append((f"fold_level{level}", str(expanded(1))))
+                        press(0x30 + level, alt=True, shift=True)
+                        lines.append((f"unfold_level{level}", str(expanded(1))))
 
                     # Locate the effects.cpp tab by length (peer tabs are
                     # distinct lengths) and activate it via NPPM_ACTIVATEDOC.
@@ -716,6 +721,8 @@ def main():
                     lines.append(("tab_prev_len", str(send(view, 2006))))
                     press(0x22, ctrl=True, shift=True)  # move tab forward
                     lines.append(("tab_move_width", str(send(view, 2006))))
+                    press(0x21, ctrl=True, shift=True)  # move tab backward
+                    lines.append(("tab_move_back_width", str(send(view, 2006))))
                     press(0x61, ctrl=True)  # Ctrl+Numpad1 selects first tab
                     lines.append(("tab_first_after_move_len", str(send(view, 2006))))
                     send(frame, 2052, 0, effects_index)
@@ -785,6 +792,47 @@ def main():
                     lines.append(("volatile_next", f"{send(view, 2143)},{send(view, 2145)}"))
                     press(0x72, ctrl=True, alt=True, shift=True)  # Ctrl+Alt+Shift+F3
                     lines.append(("volatile_prev", f"{send(view, 2143)},{send(view, 2145)}"))
+
+                    # Find All in Current Document (IDC_FINDALL_CURRENTFILE)
+                    # fills the results panel; F7 moves focus between the editor
+                    # and the finder, F4 / Shift+F4 walk found results.
+                    user.SetForegroundWindow(frame)
+                    press(0x46, ctrl=True)  # Ctrl+F
+                    find_all_dialog = None
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        for candidate in windows(None, "#32770", process.pid):
+                            if user.GetDlgItem(candidate, 1641):
+                                find_all_dialog = candidate
+                                break
+                        if find_all_dialog:
+                            break
+                        time.sleep(0.05)
+                    if not find_all_dialog:
+                        raise RuntimeError("Notepad++ Find All dialog did not appear")
+                    find_combo = user.GetDlgItem(find_all_dialog, 1601)
+                    find_all_button = user.GetDlgItem(find_all_dialog, 1641)
+                    query = c.create_unicode_buffer("()")
+                    user.SendMessageW(find_combo, 0x000C, 0,
+                                      c.cast(query, c.c_void_p).value)
+                    user.SendMessageW(find_all_button, 0x00F5, 0, 0)  # BM_CLICK
+                    time.sleep(0.3)
+                    user.PostMessageW(find_all_dialog, 0x0010, 0, 0)
+                    time.sleep(0.2)
+                    user.SetForegroundWindow(frame)
+                    editor_focus = user.GetFocus()
+                    press(0x76)  # F7 -> focus results
+                    results_focus = user.GetFocus()
+                    lines.append(("f7_focus_changed", "1" if results_focus != editor_focus else "0"))
+                    press(0x76)  # F7 -> back to editor
+                    lines.append(("f7_focus_restored", "1" if user.GetFocus() == editor_focus else "0"))
+                    send(view, 2025, 0)  # SCI_GOTOPOS 0
+                    press(0x73)  # F4 next found
+                    lines.append(("gotonextfound_line", str(caret_line())))
+                    press(0x73)  # F4 next found again
+                    lines.append(("gotonextfound_line2", str(caret_line())))
+                    press(0x73, shift=True)  # Shift+F4 previous found
+                    lines.append(("gotoprevfound_line", str(caret_line())))
 
                     # Ctrl+M opens the Mark dialog; Mark All highlights each
                     # match with Notepad++ indicator 31. Ctrl+Numpad1 / Ctrl+0

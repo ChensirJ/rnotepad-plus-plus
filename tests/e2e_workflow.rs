@@ -3972,6 +3972,15 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     editor.fold_level(2, false);
     assert_eq!(expanded(&editor, 1).to_string(), map["unfold_level2"]);
     assert_eq!(map["unfold_level2"], "1");
+    // The fixture only nests two levels; folding levels 3..8 is a no-op.
+    for level in 3..=8 {
+        assert_eq!(editor.fold_level(level, true), 0);
+        assert_eq!(expanded(&editor, 1).to_string(), map[format!("fold_level{level}").as_str()]);
+        assert_eq!(map[format!("fold_level{level}").as_str()], "1");
+        editor.fold_level(level, false);
+        assert_eq!(expanded(&editor, 1).to_string(), map[format!("unfold_level{level}").as_str()]);
+        assert_eq!(map[format!("unfold_level{level}").as_str()], "1");
+    }
 
     // Tab navigation and moving with mixed lengths. NPPM_GETNBOPENFILES(0)
     // counts the primary view tabs plus the other view's buffered tab, while
@@ -4011,6 +4020,9 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     tabs.move_active_tab(true);
     assert_eq!(tabs.active, if before_move + 1 < tabs.documents.len() { before_move + 1 } else { before_move });
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_move_width"]);
+    assert!(tabs.move_active_tab(false));
+    assert_eq!(tabs.active_document().text.len().to_string(), map["tab_move_back_width"]);
+    tabs.move_active_tab(true);
     assert!(tabs.select_document(0));
     assert_eq!(tabs.active_document().text.len().to_string(), map["tab_first_after_move_len"]);
     tabs.active = effects_index;
@@ -4048,6 +4060,13 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(span(map["setfind_prev"]), (8, 10));
     assert_eq!(span(map["volatile_next"]), (29, 31));
     assert_eq!(span(map["volatile_prev"]), (8, 10));
+    assert_eq!(map["f7_focus_changed"], "1");
+    assert_eq!(map["f7_focus_restored"], "1");
+    let line_of = |byte: usize| fixture[..byte].bytes().filter(|b| *b == b'\n').count();
+    for (key, index) in [("gotonextfound_line", 1), ("gotonextfound_line2", 2), ("gotoprevfound_line", 1)] {
+        let expected = line_of(double_parens[index]);
+        assert_eq!(map[key], expected.to_string(), "{key} vs match {index}");
+    }
 
     // Mark dialog highlights all "()" matches with indicator 31; Ctrl+1 /
     // Ctrl+Shift+1 navigate next and previous marked positions.
