@@ -270,6 +270,19 @@ fn decode_utf16(bytes: &[u8], little_endian: bool) -> String {
 
 /// Encode buffer text for saving, including the BOM implied by the buffer's
 /// Notepad++ Unicode mode.
+/// Decode raw document bytes with the Notepad++ v8.8.8 detection order:
+/// UTF-16BE/LE BOM, UTF-8 BOM, UTF-16LE without BOM, valid UTF-8, then
+/// Windows-1252. Exposed for parity probes and long-running consistency checks.
+pub fn decode_document(bytes: &[u8]) -> (String, String) {
+    let (text, encoding) = decode_document_bytes(bytes);
+    (text, encoding.to_string())
+}
+
+/// Encode document text for the requested Notepad++ encoding name.
+pub fn encode_document(output: &str, encoding: &str) -> io::Result<Vec<u8>> {
+    encode_document_text(output, encoding)
+}
+
 fn encode_document_text(output: &str, encoding: &str) -> io::Result<Vec<u8>> {
     match encoding {
         "UTF-8-BOM" => {

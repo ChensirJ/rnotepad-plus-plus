@@ -17,9 +17,17 @@ def validate_report(result, seconds):
     if not result["elapsed_seconds"] >= seconds or result["cycles"] <= 0:
         raise ValueError("Soak did not complete the requested duration and workload")
     cycles = result["cycles"]
-    if result["consistency_checks"] != cycles * 6 or result["peak_rss_bytes"] <= 0:
+    checks_per_cycle = result.get("checks_per_cycle", 6)
+    if (not isinstance(checks_per_cycle, int) or checks_per_cycle < 6
+            or result["consistency_checks"] != cycles * checks_per_cycle
+            or result["peak_rss_bytes"] <= 0):
         raise ValueError("Incomplete consistency checks or missing peak memory")
-    for operation, multiplier in {"index_read": 1, "replace_all": 1, "undo": 2, "redo": 1}.items():
+    multipliers = {"index_read": 1, "replace_all": 1, "undo": 2, "redo": 1}
+    for optional in ("macro_replay", "bookmark_step", "fold_toggle",
+                     "encoding_decode", "encoding_encode", "plugin_call"):
+        if optional in result["latency"]:
+            multipliers[optional] = 1
+    for operation, multiplier in multipliers.items():
         latency = result["latency"][operation]
         if latency["samples"] != cycles * multiplier:
             raise ValueError(f"Incomplete latency samples for {operation}")

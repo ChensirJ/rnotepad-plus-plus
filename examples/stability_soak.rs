@@ -1,4 +1,10 @@
-use rnotepad_plus_plus::{editor::EditorState, LargeFile};
+use rnotepad_plus_plus::{
+    editor::{decode_document, encode_document, CursorSet, EditorState},
+    r#macro::EditorMacro,
+    plugin::{Plugin, PluginRegistry},
+    LargeFile,
+};
+use serde_json::Value as JsonValue;
 use serde_json::{json, Value};
 use std::{
     env, fs,
@@ -93,6 +99,23 @@ impl Latency {
     }
 }
 
+struct SoakPlugin;
+
+impl Plugin for SoakPlugin {
+    fn name(&self) -> &str {
+        "soak"
+    }
+    fn tools(&self) -> Vec<String> {
+        vec!["echo".into()]
+    }
+    fn call(&self, tool: &str, args: &JsonValue) -> Result<JsonValue, String> {
+        if tool != "echo" {
+            return Err(format!("unknown tool: {tool}"));
+        }
+        Ok(serde_json::json!({"echo": args}))
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1);
     let seconds: u64 = args
@@ -121,6 +144,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Latency::new(),
         Latency::new(),
     );
+    let mut macro_replay = Latency::new();
+    let mut bookmark_step = Latency::new();
+    let mut fold_toggle = Latency::new();
+    let mut encoding_decode = Latency::new();
+    let mut encoding_encode = Latency::new();
+    let mut plugin_call = Latency::new();
+    let mut macro_editor = EditorState::new();
+    macro_editor.active_document_mut().text = "seed".into();
+    let mut macro_cursors = CursorSet::primary(4);
+    let mut recorder = EditorMacro::default();
+    recorder.record_insert("!");
+    recorder.record_delete_backward();
+    recorder.record_insert("ok");
+    let mut fold_editor = EditorState::new();
+    fold_editor.active_document_mut().text = "header\r\n{\r\n  body\r\n}\r\ntail\r\n".into();
+    let mut plugins = PluginRegistry::new();
+    plugins.register(Box::new(SoakPlugin));
+    let utf16le_nobom: Vec<u8> = "café\r\nsecond\n"
+        .encode_utf16()
+        .flat_map(|unit| unit.to_le_bytes())
+        .collect();
+    let expected_encoding_text = "café\r\nsecond\n";
     let mut cycles = 0u64;
     let started = Instant::now();
     loop {
@@ -170,6 +215,57 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             original,
             "reset cycle {cycles}"
         );
+        // Accelerator-surface workflow: bookmarks, code folding and macro replay.
+        let tick = Instant::now();
+        let (line, added) = editor.toggle_bookmark_at(0);
+        assert_eq!((line, added), (0, true), "bookmark add cycle {cycles}");
+        assert_eq!(
+            editor.bookmark_step(0, true),
+            Some(editor.line_start_offset(0)),
+            "bookmark wrap cycle {cycles}"
+        );
+        let (_, removed) = editor.toggle_bookmark_at(0);
+        assert!(!removed, "bookmark remove cycle {cycles}");
+        bookmark_step.record(tick.elapsed());
+
+        let tick = Instant::now();
+        assert_eq!(fold_editor.fold_all(), 1, "fold cycle {cycles}");
+        assert_eq!(fold_editor.active_document().folded_headers.len(), 1);
+        assert_eq!(fold_editor.unfold_all(), 1, "unfold cycle {cycles}");
+        assert!(fold_editor.active_document().folded_headers.is_empty());
+        fold_toggle.record(tick.elapsed());
+
+        let tick = Instant::now();
+        macro_editor.active_document_mut().text = "seed".into();
+        macro_cursors = CursorSet::primary(4);
+        recorder.replay(&mut macro_editor, &mut macro_cursors);
+        assert_eq!(macro_editor.active_document().text, "seedok", "macro cycle {cycles}");
+        macro_replay.record(tick.elapsed());
+
+        // Encoding boundary workflow: UTF-16LE no BOM decode and UTF-16BE BOM encode.
+        let tick = Instant::now();
+        let (decoded, detected) = decode_document(&utf16le_nobom);
+        encoding_decode.record(tick.elapsed());
+        assert_eq!(detected, "UTF-16LE-NoBOM", "encoding decode cycle {cycles}");
+        assert_eq!(decoded, expected_encoding_text, "encoding text cycle {cycles}");
+
+        let tick = Instant::now();
+        let encoded = encode_document(expected_encoding_text, "UTF-16BE")?;
+        encoding_encode.record(tick.elapsed());
+        assert!(
+            encoded.starts_with(&[0xFE, 0xFF]),
+            "encoding BOM cycle {cycles}"
+        );
+        let (round_trip, round_trip_encoding) = decode_document(&encoded);
+        assert_eq!(round_trip_encoding, "UTF-16BE", "encoding round trip cycle {cycles}");
+        assert_eq!(round_trip, expected_encoding_text, "encoding round trip cycle {cycles}");
+
+        // Plugin registry call path.
+        let tick = Instant::now();
+        let reply = plugins.call("soak", "echo", &serde_json::json!({"cycle": cycles}))?;
+        plugin_call.record(tick.elapsed());
+        assert_eq!(reply["echo"]["cycle"], cycles, "plugin call cycle {cycles}");
+
         cycles += 1;
         if started.elapsed() >= Duration::from_secs(seconds) {
             break;
@@ -183,9 +279,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         json!({
             "schema": 1, "requested_seconds": seconds, "elapsed_seconds": started.elapsed().as_secs_f64(),
             "indexed_lines": LINES, "edited_lines": EDIT_LINES, "cycles": cycles,
-            "consistency_checks": cycles * 6, "index_open_ns": index_open_ns,
+            "checks_per_cycle": 10, "consistency_checks": cycles * 10,
+            "index_open_ns": index_open_ns,
             "latency": {"index_read": read.report(), "replace_all": replace.report(),
-                        "undo": undo.report(), "redo": redo.report()}
+                        "undo": undo.report(), "redo": redo.report(),
+                        "macro_replay": macro_replay.report(),
+                        "bookmark_step": bookmark_step.report(),
+                        "fold_toggle": fold_toggle.report(),
+                        "encoding_decode": encoding_decode.report(),
+                        "encoding_encode": encoding_encode.report(),
+                        "plugin_call": plugin_call.report()}
         })
     );
     Ok(())
