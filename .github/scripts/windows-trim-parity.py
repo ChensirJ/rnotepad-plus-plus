@@ -2811,6 +2811,13 @@ def main():
                 (root / "sort-locale-boundary-input.bin").write_bytes(seeded)
                 for command, stem in [(42100, "sort-locale-boundary-ascending"),
                                       (42101, "sort-locale-boundary-descending")]:
+                    # Reseed before each command so the full selection covers
+                    # exactly the eight boundary lines.
+                    send(view, 2160, 0, len(fixture))
+                    send(frame, 0x0111, boundary_seed)
+                    seeded = contents()
+                    if b"item10" not in seeded or b"\xC3\xA9clair" not in seeded:
+                        raise AssertionError("Notepad++ locale-boundary reseed mismatch")
                     send(view, 2160, 0, len(seeded))
                     send(frame, 0x0111, command)
                     edited = contents()
@@ -2822,6 +2829,8 @@ def main():
                     if contents() != seeded:
                         raise AssertionError(f"Notepad++ {command} locale-boundary undo mismatch")
                     send(view, 2176)
+                    if contents() != fixture:
+                        raise AssertionError(f"Notepad++ {command} boundary cleanup mismatch")
                 if contents() != fixture:
                     raise AssertionError("Notepad++ locale-boundary cleanup did not restore base")
                 seed = find_command(user.GetMenu(frame), "Seed parity column mode")
