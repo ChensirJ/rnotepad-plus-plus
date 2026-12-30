@@ -1061,6 +1061,11 @@ def main():
                     lines.append(("about_dialog", str(about_dialog)))
                     time.sleep(0.2)
 
+                    # Close the official instance cleanly so the temp directory
+                    # can be removed after the fixture finishes.
+                    user.PostMessageW(frame, 0x0010, 0, 0)
+                    process.wait(timeout=15)
+
                     trace = root / "accelerator-effects.txt"
                     trace.write_text(
                         "\n".join(f"{name}\t{value}" for name, value in lines) + "\n",
