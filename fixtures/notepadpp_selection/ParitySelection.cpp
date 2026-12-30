@@ -89,7 +89,7 @@ static void seedLocaleSort() {
 static void seedLocaleBoundary() {
     // Case, symbols, diacritics and digit runs exercise the real locale
     // collation path (LINGUISTIC_IGNORECASE + SORT_DIGITSASNUMBERS).
-    const char text[] = "item2\r\nitem10\r\nA\r\n_under\r\n\xC3\xA9clair\r\neclair\r\n09\r\n9";
+    const char text[] = "item2\r\nitem10\r\nA\r\n_under\r\n\xC3\xA9" "clair\r\neclair\r\n09\r\n9";
     SendMessageW(host._scintillaMainHandle, SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(text));
 }
 static void seedColumnMode() {
