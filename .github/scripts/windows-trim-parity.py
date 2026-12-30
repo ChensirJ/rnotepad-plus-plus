@@ -1401,9 +1401,9 @@ def main():
                     send(view, 2025, 0)
                     send(frame, 0x0111, command)
                     time.sleep(0.2)
-                    appended = contents()[len(fixture):]
-                    (root / "encoding-boundaries.bin").write_bytes(
-                        ("\n".join(report_lines) + "\n").encode("ascii") + appended)
+                    (root / "encoding-boundaries-docs.txt").write_text(
+                        "\n".join(report_lines) + "\n", encoding="ascii")
+                    (root / "encoding-boundaries.bin").write_bytes(contents())
                     (root / "encoding-boundaries-dirs.txt").write_text(
                         "\n".join(s.name for s in startup_files) if False else "\n".join(startup_files),
                         encoding="utf-8")

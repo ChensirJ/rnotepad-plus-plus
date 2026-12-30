@@ -783,13 +783,7 @@ fn notepadpp_encoding_boundaries_parity() {
     );
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_ENCODING_BOUNDARY_DLL").unwrap());
     let official = std::fs::read(oracle.join("encoding-boundaries.bin")).unwrap();
-    let marker = b"\n<encoding buffer=1 ";
-    let split = official
-        .windows(marker.len())
-        .position(|window| window == marker)
-        .expect("encoding report marker");
-    let docs = std::str::from_utf8(&official[..split]).unwrap();
-    let appended = &official[split..];
+    let docs = std::fs::read_to_string(oracle.join("encoding-boundaries-docs.txt")).unwrap();
 
     let dir = std::env::temp_dir().join(format!("rnp-encoding-boundaries-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -840,7 +834,7 @@ fn notepadpp_encoding_boundaries_parity() {
         run_command_with_encoding(&dll, "Report parity encoding", &mut editor, 0..0, 0, 0)
     }
     .unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), appended);
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
     let _ = std::fs::remove_dir_all(&dir);
     println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view and UTF-16LE no BOM detection/save match");
 }
