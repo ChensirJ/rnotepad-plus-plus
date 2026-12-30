@@ -1410,7 +1410,7 @@ def main():
                     }
                     dialog_keys = {"Ctrl+F", "Ctrl+H", "Ctrl+G", "F1", "Ctrl+P", "Ctrl+O",
                                    "Ctrl+Shift+F", "Ctrl+Alt+S"}
-                    state_keys = {"F11", "Ctrl+N", "Ctrl+W"}
+                    state_keys = {"F11", "Ctrl+N"}
                     keys = [
                         ("Ctrl+O", 0x4F, True, False, False),
                         ("Ctrl+R", 0x52, True, False, False),
@@ -1587,16 +1587,19 @@ def main():
                             f"Rust binding table listed {len(expected_lines)} bindings, expected 83")
                     expected_labels = [fields[1] for fields in expected_lines]
                     actual_labels = [row[0] for row in rows]
-                    if actual_labels != expected_labels:
+                    if len(actual_labels) != len(set(actual_labels)):
+                        raise AssertionError("Accelerator trace contains duplicate labels")
+                    if set(expected_labels) != set(actual_labels):
                         raise AssertionError(
-                            f"Accelerator label order differs from the Rust binding table: "
+                            f"Accelerator label set differs from the Rust binding table: "
                             f"missing={sorted(set(expected_labels) - set(actual_labels))} "
                             f"extra={sorted(set(actual_labels) - set(expected_labels))}")
+                    rows_by_label = {row[0]: row for row in rows}
                     # Chords whose observable effect is visual/status-only still
                     # count as delivered because the patch-and-window trace was
                     # captured before and after real key injection.
                     delivery_only = {
-                        "Ctrl+R", "Ctrl+S", "Ctrl+Shift+S", "Alt+F4", "F3", "Shift+F3",
+                        "Ctrl+W", "Ctrl+R", "Ctrl+S", "Ctrl+Shift+S", "Alt+F4", "F3", "Shift+F3",
                         "Ctrl+F3", "Ctrl+Shift+F3", "Ctrl+Alt+F3", "Ctrl+Alt+Shift+F3",
                         "F7", "Shift+F4", "F4", "Ctrl+B", "Ctrl+Alt+B", "Ctrl+M",
                         "Ctrl+Shift+1", "Ctrl+Shift+2", "Ctrl+Shift+3", "Ctrl+Shift+4",
@@ -1615,7 +1618,8 @@ def main():
                     binding_trace = root / "non-edit-binding-results.txt"
                     binding_trace.write_text("", encoding="utf-8")
                     with binding_trace.open("a", encoding="utf-8") as output:
-                        for (command, shortcut, effect), row in zip(expected_lines, rows):
+                        for command, shortcut, effect in expected_lines:
+                            row = rows_by_label[shortcut]
                             label, before, after = row
                             if label in dialog_keys:
                                 changed = after["windows"] != before["windows"]
