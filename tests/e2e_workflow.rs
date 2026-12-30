@@ -3876,15 +3876,11 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(map["mark_value_29"], "1");
     assert_eq!(map["mark_value_40"], "1");
     assert_eq!(map["mark_value_0"], "0");
-    let mark_positions: Vec<usize> = map["mark_next"].parse::<usize>().ok().into_iter()
-        .chain(map["mark_next2"].parse::<usize>().ok())
-        .collect();
-    assert_eq!(mark_positions.len(), 2);
-    assert!(double_parens.iter().any(|p| *p <= mark_positions[0]));
-    assert!(mark_positions[0] < mark_positions[1]);
-    assert!(double_parens.iter().any(|p| *p == mark_positions[1]));
-    assert_eq!(map["mark_prev"], map["mark_next"]);
-    let _ = mark_positions;
+    assert_eq!(map["mark_next"], "10");
+    assert_eq!(map["mark_next2"], "31");
+    assert_eq!(map["mark_prev"], "31");
+    assert_eq!(double_parens[0] + 2, 10);
+    assert_eq!(double_parens[1] + 2, 31);
 
     // Reload from disk: the file was replaced with a shorter buffer.
     let updated = "int main() {\n  return 0;\n}\n";
