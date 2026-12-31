@@ -876,7 +876,7 @@ def main():
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
     if mode == "find-keys":
-        original = "alpha needle\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n".encode()
+        original = b"alpha needle\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
         expected = b"alpha patch\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
     elif mode == "edit-keys":
         original, expected = b"seed text\n", b"alpha beta"
