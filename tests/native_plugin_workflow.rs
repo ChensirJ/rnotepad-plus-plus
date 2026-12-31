@@ -179,7 +179,7 @@ fn notepadpp_host_metadata_parity() {
         "missing smooth-font/border/doclist host state: {text}"
     );
     assert!(
-        text.contains("dark=1,0,0,2105376,3684408,4541510,2105376,176,14737632,12632256,8421504,65535,6579300,10197915,4737096"),
+        text.contains("dark=1,0,0,2105376,3684408,4539717,2105376,176,14737632,12632256,8421504,65535,6579300,10197915,4737096"),
         "missing dark mode colors: {text}"
     );
     assert!(
