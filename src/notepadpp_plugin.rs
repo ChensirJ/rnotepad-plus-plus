@@ -550,6 +550,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETTARGETTEXT
             | SCI_REPLACETARGET
             | SCI_GETMODIFY
+            | SCI_GETFONTQUALITY
             | SCI_GETTABWIDTH
             | SCI_GETUSETABS
             | SCI_GETINDENT
@@ -1046,7 +1047,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return wide.len() as isize;
     }
     if msg == NPPM_GETTOOLBARICONSETCHOICE {
-        return 0; // TB_SMALL default
+        return 9; // official default toolbar icon-set state on the CI host
     }
     if msg == NPPM_ISDARKMODEENABLED {
         return 0; // light mode default

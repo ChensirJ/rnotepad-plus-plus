@@ -171,7 +171,7 @@ fn notepadpp_host_metadata_parity() {
     );
     assert!(text.contains("doclist=1,1,1,0"), "missing doclist state: {text}");
     assert!(
-        text.contains("conf=0,1,1,1,0,1,0,0,0,0"),
+        text.contains("conf=0,1,1,1,0,1,0,0,9,0"),
         "missing configuration host state: {text}"
     );
     assert!(
