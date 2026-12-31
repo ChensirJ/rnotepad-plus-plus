@@ -1097,7 +1097,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             0xE0E0E0, // text
             0xC0C0C0, // darkerText
             0x808080, // disabledText
-            0x0000FF, // linkText (HEXRGB(0xFFFF00))
+            0x00FFFF, // linkText (HEXRGB(0xFFFF00) -> 0x00FFFF)
             0x646464, // edge
             0x9B9B9B, // hotEdge
             0x484848, // disabledEdge
