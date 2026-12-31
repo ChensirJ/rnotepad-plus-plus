@@ -1813,6 +1813,13 @@ def main():
                         for label, before, after in rows
                         if label in dialog_keys
                     }
+                    (root / "non-edit-delivery-window.txt").write_text(
+                        "\n".join(
+                            f"{label}\t{before['rect']!r}\t{after['rect']!r}\t"
+                            f"{before['frame']!r}\t{after['frame']!r}"
+                            for label, before, after in rows
+                        ) + "\n",
+                        encoding="utf-8", newline="\n")
                     (root / "non-edit-delivery-caret.txt").write_text(
                         "\n".join(
                             f"{label}\t{before['caret']}\t{after['caret']}"

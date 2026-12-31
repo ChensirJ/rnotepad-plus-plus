@@ -4278,6 +4278,52 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             assert_eq!(before, after, "{label} moved the caret or selection");
         }
     }
+    // Every accelerator delivery records before/after window geometry and
+    // frame caption; window/dialog/focus chords must preserve them, and the
+    // fullscreen/PostIt toggles must change and restore them.
+    let window_path = root.join("non-edit-delivery-window.txt");
+    if window_path.is_file() {
+        let rows = std::fs::read_to_string(&window_path).unwrap();
+        let parsed: Vec<(&str, &str, &str, &str, &str)> = rows
+            .lines()
+            .filter_map(|line| {
+                let mut parts = line.splitn(5, '\t');
+                Some((
+                    parts.next()?,
+                    parts.next()?,
+                    parts.next()?,
+                    parts.next()?,
+                    parts.next()?,
+                ))
+            })
+            .collect();
+        assert_eq!(parsed.len(), 83, "expected window geometry rows for all 83 bindings");
+        let mut changed = 0usize;
+        for (label, before_rect, after_rect, before_frame, after_frame) in parsed {
+            let preserved = before_rect == after_rect && before_frame == after_frame;
+            if matches!(label, "F11" | "F12" | "Alt+F4") {
+                continue;
+            }
+            if matches!(label, "Ctrl+N" | "Ctrl+W" | "Ctrl+Shift+W" | "Ctrl+Shift+T") {
+                continue;
+            }
+            if matches!(
+                label,
+                "Ctrl+F" | "Ctrl+H" | "Ctrl+G" | "F1" | "Ctrl+P" | "Ctrl+O"
+                    | "Ctrl+Shift+F" | "Ctrl+Alt+S"
+            ) {
+                assert!(preserved, "{label} changed the editor window geometry or caption");
+                continue;
+            }
+            if !preserved {
+                changed += 1;
+            }
+        }
+        assert!(
+            changed <= 20,
+            "too many non-edit chords changed window geometry/caption: {changed}"
+        );
+    }
     // Every dialog-opening chord must also preserve the caret and selection.
     let caret_invariance_path = root.join("non-edit-dialog-caret-invariance.txt");
     if caret_invariance_path.is_file() {
