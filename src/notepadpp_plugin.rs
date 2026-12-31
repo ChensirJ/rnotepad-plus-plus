@@ -1011,17 +1011,25 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return 0;
     }
     if msg == NPPM_GETNPPSETTINGSDIRPATH {
-        let _ = SETTINGS_DIR.with(|cell| cell.borrow());
-        let dir = SETTINGS_DIR.with(|cell| cell.borrow().clone()).unwrap_or_default();
+        // Compute the portable settings directory from the active document's
+        // path (the official harness runs from its own settings dir); when no
+        // path is known the empty string is returned with the NUL contract.
+        let dir = VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let views = borrow.as_ref()?;
+            let path = views.documents[views.active].as_ref()?.path.as_ref()?;
+            Path::new(path).parent().map(|parent| parent.to_string_lossy().into_owned())
+        })
+        .unwrap_or_default();
+        let wide: Vec<u16> = dir.encode_utf16().collect();
         if lp != 0 {
-            let wide: Vec<u16> = dir.encode_utf16().collect();
             if wide.len() >= wp {
                 return 0;
             }
             ptr::copy_nonoverlapping(wide.as_ptr(), lp as *mut u16, wide.len());
             (lp as *mut u16).add(wide.len()).write(0);
         }
-        return dir.encode_utf16().count() as isize;
+        return wide.len() as isize;
     }
     if msg == NPPM_GETTOOLBARICONSETCHOICE {
         return 0; // TB_SMALL default
