@@ -178,6 +178,18 @@ fn notepadpp_host_metadata_parity() {
         text.contains("conf2=0,1,3,0,1,1,0,1,1"),
         "missing smooth-font/border/doclist host state: {text}"
     );
+    assert!(
+        text.contains("dark=1,0,0,2105376,3684408,4541510,2105376,176,14737632,12632256,8421504,255,6579300,10197915,4737096"),
+        "missing dark mode colors: {text}"
+    );
+    assert!(
+        text.contains("sessionfiles=0,0"),
+        "missing session file query contract: {text}"
+    );
+    assert!(
+        text.contains("savesession=0"),
+        "missing save-session null contract: {text}"
+    );
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
     assert!(text.contains("modify=0"), "missing modify flag: {text}");
     assert!(text.contains("tabwidth=4"), "missing tab width: {text}");

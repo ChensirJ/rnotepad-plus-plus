@@ -83,6 +83,9 @@ const NPPM_DISABLEAUTOUPDATE: u32 = 2119;
 const NPPM_REMOVESHORTCUTBYCMDID: u32 = 2120;
 const NPPM_DOCLISTDISABLEPATHCOLUMN: u32 = 2126;
 const NPPM_DOCLISTDISABLEEXTCOLUMN: u32 = 2113;
+const NPPM_GETDARKMODECOLORS: u32 = 2132;
+const NPPM_GETSESSIONFILES: u32 = 2038;
+const NPPM_SAVESESSION: u32 = 2039;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -1077,6 +1080,61 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             DOCLIST_PATH_OFF.with(|cell| *cell.borrow_mut() = off);
         }
         return 1;
+    }
+    if msg == NPPM_GETDARKMODECOLORS {
+        // NppDarkMode::Colors (12 COLORREFs) for the default black tone, as
+        // compiled from NppDarkMode.cpp HEXRGB literals. wParam must equal
+        // sizeof(Colors) (48); a null lParam returns 0.
+        if wp != 48 || lp == 0 {
+            return 0;
+        }
+        let colors: [u32; 12] = [
+            0x202020, // background
+            0x383838, // softerBackground
+            0x454545, // hotBackground
+            0x202020, // pureBackground
+            0x0000B0, // errorBackground (HEXRGB(0xB00000))
+            0xE0E0E0, // text
+            0xC0C0C0, // darkerText
+            0x808080, // disabledText
+            0x0000FF, // linkText (HEXRGB(0xFFFF00))
+            0x646464, // edge
+            0x9B9B9B, // hotEdge
+            0x484848, // disabledEdge
+        ];
+        let out = lp as *mut u32;
+        for (i, value) in colors.iter().enumerate() {
+            out.add(i).write(*value);
+        }
+        return 1;
+    }
+    if msg == NPPM_GETSESSIONFILES {
+        // wParam is a wchar_t** output array, lParam the session path. There
+        // is no readable session in the bridge model; report FALSE.
+        let _ = (wp, lp);
+        return 0;
+    }
+    if msg == NPPM_SAVESESSION {
+        // lParam is a sessionInfo* with {wchar_t* path; int nbFile; wchar_t** files}.
+        // A null sessionInfo or null/empty path returns NULL.
+        if lp == 0 {
+            return 0;
+        }
+        let path = *(lp as *const *const u16);
+        if path.is_null() {
+            return 0;
+        }
+        let mut len = 0usize;
+        unsafe {
+            while *path.add(len) != 0 {
+                len += 1;
+            }
+        }
+        if len == 0 {
+            return 0;
+        }
+        // Not supported: signal failure for now.
+        return 0;
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in

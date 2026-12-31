@@ -236,6 +236,39 @@ static void reportHostMetadata() {
                                             NPPM_DOCLISTDISABLEEXTCOLUMN, 0, 1);
         SendMessageW(host._nppHandle, NPPM_DOCLISTDISABLEPATHCOLUMN, 0, 0);
         SendMessageW(host._nppHandle, NPPM_DOCLISTDISABLEEXTCOLUMN, 0, 0);
+        struct DarkColors {
+            COLORREF background, softerBackground, hotBackground, pureBackground,
+                errorBackground, text, darkerText, disabledText, linkText, edge,
+                hotEdge, disabledEdge;
+        } darkColors{};
+        const auto darkOk = SendMessageW(host._nppHandle, NPPM_GETDARKMODECOLORS,
+                                         sizeof(DarkColors),
+                                         reinterpret_cast<LPARAM>(&darkColors));
+        const auto darkNull = SendMessageW(host._nppHandle, NPPM_GETDARKMODECOLORS,
+                                           sizeof(DarkColors), 0);
+        const auto darkBadSize = SendMessageW(host._nppHandle, NPPM_GETDARKMODECOLORS,
+                                              4, reinterpret_cast<LPARAM>(&darkColors));
+        report += "\ndark=" + std::to_string(darkOk) + "," + std::to_string(darkNull) + "," +
+                  std::to_string(darkBadSize) + "," + std::to_string(darkColors.background) +
+                  "," + std::to_string(darkColors.softerBackground) + "," +
+                  std::to_string(darkColors.hotBackground) + "," +
+                  std::to_string(darkColors.pureBackground) + "," +
+                  std::to_string(darkColors.errorBackground) + "," +
+                  std::to_string(darkColors.text) + "," + std::to_string(darkColors.darkerText) +
+                  "," + std::to_string(darkColors.disabledText) + "," +
+                  std::to_string(darkColors.linkText) + "," + std::to_string(darkColors.edge) +
+                  "," + std::to_string(darkColors.hotEdge) + "," +
+                  std::to_string(darkColors.disabledEdge);
+        wchar_t sessionProbe[2048];
+        const auto sessionFiles = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES,
+                                               reinterpret_cast<WPARAM>(&sessionProbe),
+                                               reinterpret_cast<LPARAM>(L"Z:\\rnp-missing-session.xml"));
+        const auto sessionEmpty = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES, 0, 0);
+        report += "\nsessionfiles=" + std::to_string(sessionFiles) + "," +
+                  std::to_string(sessionEmpty);
+        const auto saveSessionNull = SendMessageW(host._nppHandle, NPPM_SAVESESSION,
+                                                  0, 0);
+        report += "\nsavesession=" + std::to_string(saveSessionNull);
         report += "\nconf2=" + std::to_string(qualityBefore) + "," + std::to_string(smoothSet) +
                   "," + std::to_string(qualityAfter) + "," + std::to_string(qualityReset) + "," +
                   std::to_string(borderSet) + "," + std::to_string(autoUpdate) + "," +

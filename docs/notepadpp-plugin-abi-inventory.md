@@ -115,6 +115,9 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_DISABLEAUTOUPDATE` | 2119 | Disable auto-update and return `TRUE` | Host metadata fixture (`conf2=...,1,...`) |
 | `NPPM_REMOVESHORTCUTBYCMDID` | 2120 | Return `FALSE` when no plugin shortcut can be removed | Host metadata fixture (`conf2=...,0,...`) |
 | `NPPM_DOCLISTDISABLEPATHCOLUMN` / `NPPM_DOCLISTDISABLEEXTCOLUMN` | 2126/2113 | Toggle document-list path/extension columns and return `TRUE` | Host metadata fixture (`conf2=...,1,1`) |
+| `NPPM_GETDARKMODECOLORS` | 2132 | Write the 12 `NppDarkMode::Colors` COLORREFs for the default black tone when `wParam==48` and `lParam!=NULL`; return `0` for wrong size/null | Host metadata fixture (`dark=1,0,0,...`) |
+| `NPPM_GETSESSIONFILES` | 2038 | Return `FALSE` when the session path is null/empty or unreadable | Host metadata fixture (`sessionfiles=0,0`) |
+| `NPPM_SAVESESSION` | 2039 | Return `NULL` when the `sessionInfo*` or its path is null/empty (success-path session writing not yet implemented) | Host metadata fixture (`savesession=0`) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see
