@@ -1720,6 +1720,7 @@ def main():
                     ])
                     keys.append(("Alt+F4", 0x73, False, True, False))
                     rows = []
+                    dialog_invariance = []
                     for label, vk, ctrl, alt, shift in keys:
                         before = snapshot()
                         press(vk, ctrl, alt, shift)
@@ -1770,8 +1771,8 @@ def main():
                                     f"{before['windows']!r} -> {after['windows']!r}")
                             # Opening a dialog chord must leave the editor bytes
                             # untouched (byte-level invariance oracle).
-                            lines.append((
-                                "dialog_invariant_" + label.replace("+", "_"),
+                            dialog_invariance.append((
+                                label,
                                 "1" if after["bytes"] == before["bytes"] else "0",
                             ))
                         elif label in state_keys:
@@ -1795,6 +1796,12 @@ def main():
                             close_dialogs()
                     if process.poll() is None:
                         close_dialogs()
+                    invariance_path = root / "non-edit-dialog-invariance.txt"
+                    invariance_path.write_text(
+                        "\n".join(f"{label}\t{value}" for label, value in dialog_invariance) + "\n",
+                        encoding="utf-8", newline="\n")
+                    print(f"Notepad++ v8.8.8 non-edit dialog byte invariance rows: "
+                          f"{len(dialog_invariance)}", flush=True)
                     print(f"Notepad++ v8.8.8 non-edit accelerators captured: {len(rows)}", flush=True)
                     # Compare the captured label set against the live Rust
                     # binding table: every inventory binding must be present
