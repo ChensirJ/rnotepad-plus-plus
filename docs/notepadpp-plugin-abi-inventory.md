@@ -147,6 +147,10 @@ box + list box) and a modeless dialog registered through
 
 ## Explicit gaps
 
+- Native notification and plugin-dialog UI fixtures are listed in
+  `docs/acceptance-matrix.md` section 2: synchronous and GUI notification sequences,
+  tokenized split-view frame parity, async callbacks, rich-control and modeless dialogs.
+  A GUI-driven dockable plugin panel (`NPPM_DMMREGASDCKDLG`) remains an explicit gap.
 - The bridge now covers modeless-dialog registration, status bar text and buffer-ID metadata in
   addition to language, path and caret host messages. The expanded host metadata fixture
   compared those values with official Notepad++ v8.8.8 in [Windows job 162382451989](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52489081024/job/162382451989),
