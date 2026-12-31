@@ -209,6 +209,23 @@ static void reportHostMetadata() {
                   std::to_string(statusHide2) + "," + std::to_string(statusShown);
         report += "\ndoclist=" + std::to_string(docShow) + "," + std::to_string(docShown) + "," +
                   std::to_string(docHide) + "," + std::to_string(docHidden);
+        const auto langEncoding = SendMessageW(host._nppHandle,
+                                               NPPM_GETCURRENTNATIVELANGENCODING, 0, 0);
+        const auto autoIndent = SendMessageW(host._nppHandle, NPPM_ISAUTOINDENTON, 0, 0);
+        const auto widthSetOk = SendMessageW(host._nppHandle, NPPM_SETLINENUMBERWIDTHMODE, 0, 1);
+        const auto widthConstant = SendMessageW(host._nppHandle, NPPM_GETLINENUMBERWIDTHMODE, 0, 0);
+        const auto widthSetBad = SendMessageW(host._nppHandle, NPPM_SETLINENUMBERWIDTHMODE, 0, 2);
+        const auto widthSetBack = SendMessageW(host._nppHandle, NPPM_SETLINENUMBERWIDTHMODE, 0, 0);
+        const auto widthDynamic = SendMessageW(host._nppHandle, NPPM_GETLINENUMBERWIDTHMODE, 0, 0);
+        const auto cloudLen = SendMessageW(host._nppHandle, NPPM_GETSETTINGSONCLOUDPATH, 0, 0);
+        const auto toolbarChoice = SendMessageW(host._nppHandle,
+                                                NPPM_GETTOOLBARICONSETCHOICE, 0, 0);
+        const auto darkMode = SendMessageW(host._nppHandle, NPPM_ISDARKMODEENABLED, 0, 0);
+        report += "\nconf=" + std::to_string(langEncoding) + "," + std::to_string(autoIndent) +
+                  "," + std::to_string(widthSetOk) + "," + std::to_string(widthConstant) + "," +
+                  std::to_string(widthSetBad) + "," + std::to_string(widthSetBack) + "," +
+                  std::to_string(widthDynamic) + "," + std::to_string(cloudLen) + "," +
+                  std::to_string(toolbarChoice) + "," + std::to_string(darkMode);
     }
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));

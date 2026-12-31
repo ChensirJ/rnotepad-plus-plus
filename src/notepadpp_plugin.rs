@@ -68,6 +68,14 @@ const NPPM_HIDESTATUSBAR: u32 = 2098;
 const NPPM_ISSTATUSBARHIDDEN: u32 = 2099;
 const NPPM_SHOWDOCLIST: u32 = 2109;
 const NPPM_ISDOCLISTSHOWN: u32 = 2110;
+const NPPM_GETCURRENTNATIVELANGENCODING: u32 = 2103;
+const NPPM_ISAUTOINDENTON: u32 = 2129;
+const NPPM_SETLINENUMBERWIDTHMODE: u32 = 2123;
+const NPPM_GETLINENUMBERWIDTHMODE: u32 = 2124;
+const NPPM_GETNPPSETTINGSDIRPATH: u32 = 2143;
+const NPPM_GETSETTINGSONCLOUDPATH: u32 = 2122;
+const NPPM_GETTOOLBARICONSETCHOICE: u32 = 2142;
+const NPPM_ISDARKMODEENABLED: u32 = 2131;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -488,6 +496,7 @@ thread_local! {
     static MENU_HIDDEN: RefCell<bool> = const { RefCell::new(false) };
     static STATUSBAR_SHOWN: RefCell<bool> = const { RefCell::new(true) };
     static DOCLIST_SHOWN: RefCell<bool> = const { RefCell::new(false) };
+    static LINE_NUMBER_DYNAMIC: RefCell<bool> = const { RefCell::new(true) };
 }
 
 struct ViewContextGuard;
@@ -974,6 +983,51 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_ISDOCLISTSHOWN {
         return DOCLIST_SHOWN.with(|cell| *cell.borrow() as isize);
+    }
+    if msg == NPPM_GETCURRENTNATIVELANGENCODING {
+        return 0; // CP_ACP = ANSI codepage in the portable official harness
+    }
+    if msg == NPPM_ISAUTOINDENTON {
+        return 1; // autoIndent_advanced
+    }
+    if msg == NPPM_SETLINENUMBERWIDTHMODE {
+        if lp != 0 && lp != 1 {
+            return 0;
+        }
+        LINE_NUMBER_DYNAMIC.with(|cell| *cell.borrow_mut() = lp == 0);
+        return 1;
+    }
+    if msg == NPPM_GETLINENUMBERWIDTHMODE {
+        return LINE_NUMBER_DYNAMIC.with(|cell| if *cell.borrow() { 0 } else { 1 });
+    }
+    if msg == NPPM_GETSETTINGSONCLOUDPATH {
+        // No cloud settings path in the portable harness.
+        if lp != 0 {
+            if wp == 0 {
+                return 0;
+            }
+            (lp as *mut u16).write(0);
+        }
+        return 0;
+    }
+    if msg == NPPM_GETNPPSETTINGSDIRPATH {
+        let _ = SETTINGS_DIR.with(|cell| cell.borrow());
+        let dir = SETTINGS_DIR.with(|cell| cell.borrow().clone()).unwrap_or_default();
+        if lp != 0 {
+            let wide: Vec<u16> = dir.encode_utf16().collect();
+            if wide.len() >= wp {
+                return 0;
+            }
+            ptr::copy_nonoverlapping(wide.as_ptr(), lp as *mut u16, wide.len());
+            (lp as *mut u16).add(wide.len()).write(0);
+        }
+        return dir.encode_utf16().count() as isize;
+    }
+    if msg == NPPM_GETTOOLBARICONSETCHOICE {
+        return 0; // TB_SMALL default
+    }
+    if msg == NPPM_ISDARKMODEENABLED {
+        return 0; // light mode default
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in

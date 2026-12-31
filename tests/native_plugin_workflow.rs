@@ -170,6 +170,10 @@ fn notepadpp_host_metadata_parity() {
         "missing visual chrome state: {text}"
     );
     assert!(text.contains("doclist=1,1,1,0"), "missing doclist state: {text}");
+    assert!(
+        text.contains("conf=0,1,1,1,0,1,0,0,0,0"),
+        "missing configuration host state: {text}"
+    );
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
     assert!(text.contains("modify=0"), "missing modify flag: {text}");
     assert!(text.contains("tabwidth=4"), "missing tab width: {text}");
