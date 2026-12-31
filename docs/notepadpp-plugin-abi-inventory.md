@@ -124,10 +124,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_RELOADFILE` | 2060 | Reload a matching document from disk and return `TRUE`, else `FALSE` | Host metadata fixture (`fileops=...,1,0,...`) |
 | `NPPM_SAVECURRENTFILE` | 2062 | Save the active modified document to disk and return `TRUE`; `FALSE` when clean/untitled | Host metadata fixture (`fileops=...,0,0,...`) |
 | `NPPM_SAVEALLFILES` | 2063 | Save every modified document with a path and return `TRUE` if any was saved | Host metadata fixture (`fileops=...,0,0,...`) |
-| `NPPM_DMMREGASDCKDLG` | 2057 | Register a dockable plugin panel (`tTbData` with client HWND, name, module name) and return `TRUE` | Host metadata fixture (`docking=1,1,1,0,...`) |
+| `NPPM_DMMREGASDCKDLG` | 2057 | Register a dockable plugin panel (`tTbData` with client HWND, name, module name), show the client window and return `TRUE` | Host metadata fixture (`docking=1,1,1,0,...`; `dockvis=0,1,...`) |
 | `NPPM_DMMGETPLUGINHWNDBYNAME` | 2067 | Return the registered panel HWND by module name (and optional panel name), or `NULL` | Host metadata fixture (`docking=...,1,1,0,...`) |
-| `NPPM_DMMSHOW` / `NPPM_DMMHIDE` / `NPPM_DMMUPDATEDISPINFO` | 2054/2055/2056 | Show, hide or update the registered dockable panel and return `TRUE` | Host metadata fixture (`docking=...,1,1,1,1`) |
-| `NPPM_DMMVIEWOTHERTAB` | 2059 | Show the registered dockable panel by panel name and return `TRUE` | Host metadata fixture (`docking=...,1`) |
+| `NPPM_DMMSHOW` / `NPPM_DMMHIDE` / `NPPM_DMMUPDATEDISPINFO` | 2054/2055/2056 | Show, hide (`ShowWindow`) or update the registered dockable panel and return `TRUE` | Host metadata fixture (`docking=...,1,1,1,1`; `dockvis=...,1,1,0,1,0`) |
+| `NPPM_DMMVIEWOTHERTAB` | 2059 | Show the registered dockable panel by panel name (`ShowWindow`) and return `TRUE` | Host metadata fixture (`docking=...,1`, `dockvis=...,1,0`) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see
@@ -150,7 +150,9 @@ box + list box) and a modeless dialog registered through
 - Native notification and plugin-dialog UI fixtures are listed in
   `docs/acceptance-matrix.md` section 2: synchronous and GUI notification sequences,
   tokenized split-view frame parity, async callbacks, rich-control and modeless dialogs.
-  A GUI-driven dockable plugin panel (`NPPM_DMMREGASDCKDLG`) remains an explicit gap.
+  Dockable panel registration and real visibility transitions (`dockvis=0,1,1,0,1,0`) are
+  compared in the host metadata fixture; rendering a dockable panel inside the egui window
+  (instead of a plugin-owned child window) remains outside the bridge model.
 - The bridge now covers modeless-dialog registration, status bar text and buffer-ID metadata in
   addition to language, path and caret host messages. The expanded host metadata fixture
   compared those values with official Notepad++ v8.8.8 in [Windows job 162382451989](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52489081024/job/162382451989),
