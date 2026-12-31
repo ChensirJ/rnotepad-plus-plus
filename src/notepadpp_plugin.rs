@@ -58,6 +58,16 @@ const NPPM_GETSHORTCUTBYCMDID: u32 = 2100;
 const NPPM_GETNBSESSIONFILES: u32 = 2037;
 const NPPM_GETNATIVELANGFILENAME: u32 = 2140;
 const NPPM_GETAPPDATAPLUGINSALLOWED: u32 = 2111;
+const NPPM_HIDETABBAR: u32 = 2075;
+const NPPM_ISTABBARHIDDEN: u32 = 2076;
+const NPPM_HIDETOOLBAR: u32 = 2094;
+const NPPM_ISTOOLBARHIDDEN: u32 = 2095;
+const NPPM_HIDEMENU: u32 = 2096;
+const NPPM_ISMENUHIDDEN: u32 = 2097;
+const NPPM_HIDESTATUSBAR: u32 = 2098;
+const NPPM_ISSTATUSBARHIDDEN: u32 = 2099;
+const NPPM_SHOWDOCLIST: u32 = 2109;
+const NPPM_ISDOCLISTSHOWN: u32 = 2110;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -472,6 +482,12 @@ thread_local! {
     static INDICATORS: RefCell<IdAllocator> = const { RefCell::new(IdAllocator::new(9, 21)) };
     static MENU_CHECKS: RefCell<Vec<(u32, bool)>> = const { RefCell::new(Vec::new()) };
     static RELAY_PLUGINS: RefCell<Vec<LoadedPlugin>> = const { RefCell::new(Vec::new()) };
+    // Visual chrome state toggled through scheduler-visible host messages.
+    static TABBAR_HIDDEN: RefCell<bool> = const { RefCell::new(false) };
+    static TOOLBAR_HIDDEN: RefCell<bool> = const { RefCell::new(false) };
+    static MENU_HIDDEN: RefCell<bool> = const { RefCell::new(false) };
+    static STATUSBAR_SHOWN: RefCell<bool> = const { RefCell::new(true) };
+    static DOCLIST_SHOWN: RefCell<bool> = const { RefCell::new(false) };
 }
 
 struct ViewContextGuard;
@@ -895,6 +911,69 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             (lp as *mut u8).write(0);
         }
         return 0;
+    }
+    if msg == NPPM_HIDETABBAR {
+        let hide = lp != 0;
+        return TABBAR_HIDDEN.with(|cell| {
+            let mut hidden = cell.borrow_mut();
+            let old = *hidden;
+            if hide != old {
+                *hidden = hide;
+            }
+            old as isize
+        });
+    }
+    if msg == NPPM_ISTABBARHIDDEN {
+        return TABBAR_HIDDEN.with(|cell| *cell.borrow() as isize);
+    }
+    if msg == NPPM_HIDETOOLBAR {
+        let hide = lp == 1;
+        return TOOLBAR_HIDDEN.with(|cell| {
+            let mut hidden = cell.borrow_mut();
+            let was_visible = !*hidden;
+            if hide != *hidden {
+                *hidden = hide;
+            }
+            was_visible as isize
+        });
+    }
+    if msg == NPPM_ISTOOLBARHIDDEN {
+        return TOOLBAR_HIDDEN.with(|cell| *cell.borrow() as isize);
+    }
+    if msg == NPPM_HIDEMENU {
+        let hide = lp == 1;
+        return MENU_HIDDEN.with(|cell| {
+            let mut hidden = cell.borrow_mut();
+            let old = *hidden;
+            if hide != old {
+                *hidden = hide;
+            }
+            old as isize
+        });
+    }
+    if msg == NPPM_ISMENUHIDDEN {
+        return MENU_HIDDEN.with(|cell| *cell.borrow() as isize);
+    }
+    if msg == NPPM_HIDESTATUSBAR {
+        let show = lp != 1;
+        return STATUSBAR_SHOWN.with(|cell| {
+            let mut shown = cell.borrow_mut();
+            let old = *shown;
+            if show != old {
+                *shown = show;
+            }
+            old as isize
+        });
+    }
+    if msg == NPPM_ISSTATUSBARHIDDEN {
+        return STATUSBAR_SHOWN.with(|cell| (!*cell.borrow()) as isize);
+    }
+    if msg == NPPM_SHOWDOCLIST {
+        DOCLIST_SHOWN.with(|cell| *cell.borrow_mut() = lp != 0);
+        return 1;
+    }
+    if msg == NPPM_ISDOCLISTSHOWN {
+        return DOCLIST_SHOWN.with(|cell| *cell.borrow() as isize);
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in

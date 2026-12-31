@@ -99,6 +99,11 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETNBSESSIONFILES` | 2037 | Return `0` for an unreadable session and write `FALSE` to the `BOOL*` valid-XML flag | Host metadata fixture (`session=0,0`) |
 | `NPPM_GETAPPDATAPLUGINSALLOWED` | 2111 | Return `FALSE` in the portable (local-config) configuration matching the official harness | Host metadata fixture (`appdata=0`) |
 | `NPPM_GETNATIVELANGFILENAME` | 2140 | Copy the ASCII native-language file name and return its length; empty in the portable official harness, writing a NUL and returning 0 when the buffer is non-null | Host metadata fixture (`nativeLangContract=1`) |
+| `NPPM_HIDETABBAR` / `NPPM_ISTABBARHIDDEN` | 2075/2076 | Toggle tab-bar visibility, returning the previous hidden state | Host metadata fixture (`chrome=0,1,1,0,...`) |
+| `NPPM_HIDETOOLBAR` / `NPPM_ISTOOLBARHIDDEN` | 2094/2095 | Toggle toolbar visibility, returning the previous visible state | Host metadata fixture (`chrome=...,1,1,0,0,...`) |
+| `NPPM_HIDEMENU` / `NPPM_ISMENUHIDDEN` | 2096/2097 | Toggle menu-bar visibility, returning the previous hidden state | Host metadata fixture (`chrome=...,0,1,1,0,...`) |
+| `NPPM_HIDESTATUSBAR` / `NPPM_ISSTATUSBARHIDDEN` | 2098/2099 | Toggle status-bar visibility, returning the previous shown state | Host metadata fixture (`chrome=...,1,1,0,0`) |
+| `NPPM_SHOWDOCLIST` / `NPPM_ISDOCLISTSHOWN` | 2109/2110 | Show/hide the document list panel and report its visibility | Host metadata fixture (`doclist=1,1,1,0`) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see

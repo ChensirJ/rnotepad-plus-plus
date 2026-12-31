@@ -177,6 +177,38 @@ static void reportHostMetadata() {
         report += "\nappdata=" + std::to_string(appDataAllowed ? 1 : 0);
         report += "\nnativeLang=" + std::string(toUtf8(std::wstring(langFile, langFile + langFileLength).c_str()));
         report += "\nnativeLangContract=" + std::to_string(langFileContract ? 1 : 0);
+        // Visual chrome state: hide/show each bar and check the matching
+        // hidden/shown query plus the returned previous state.
+        const auto tabHide1 = SendMessageW(host._nppHandle, NPPM_HIDETABBAR, 0, 1);
+        const auto tabHidden = SendMessageW(host._nppHandle, NPPM_ISTABBARHIDDEN, 0, 0);
+        const auto tabHide2 = SendMessageW(host._nppHandle, NPPM_HIDETABBAR, 0, 0);
+        const auto tabShown = SendMessageW(host._nppHandle, NPPM_ISTABBARHIDDEN, 0, 0);
+        const auto toolHide1 = SendMessageW(host._nppHandle, NPPM_HIDETOOLBAR, 0, 1);
+        const auto toolHidden = SendMessageW(host._nppHandle, NPPM_ISTOOLBARHIDDEN, 0, 0);
+        const auto toolHide2 = SendMessageW(host._nppHandle, NPPM_HIDETOOLBAR, 0, 0);
+        const auto toolShown = SendMessageW(host._nppHandle, NPPM_ISTOOLBARHIDDEN, 0, 0);
+        const auto menuHide1 = SendMessageW(host._nppHandle, NPPM_HIDEMENU, 0, 1);
+        const auto menuHidden = SendMessageW(host._nppHandle, NPPM_ISMENUHIDDEN, 0, 0);
+        const auto menuHide2 = SendMessageW(host._nppHandle, NPPM_HIDEMENU, 0, 0);
+        const auto menuShown = SendMessageW(host._nppHandle, NPPM_ISMENUHIDDEN, 0, 0);
+        const auto statusHide1 = SendMessageW(host._nppHandle, NPPM_HIDESTATUSBAR, 0, 1);
+        const auto statusHidden = SendMessageW(host._nppHandle, NPPM_ISSTATUSBARHIDDEN, 0, 0);
+        const auto statusHide2 = SendMessageW(host._nppHandle, NPPM_HIDESTATUSBAR, 0, 0);
+        const auto statusShown = SendMessageW(host._nppHandle, NPPM_ISSTATUSBARHIDDEN, 0, 0);
+        const auto docShow = SendMessageW(host._nppHandle, NPPM_SHOWDOCLIST, 0, 1);
+        const auto docShown = SendMessageW(host._nppHandle, NPPM_ISDOCLISTSHOWN, 0, 0);
+        const auto docHide = SendMessageW(host._nppHandle, NPPM_SHOWDOCLIST, 0, 0);
+        const auto docHidden = SendMessageW(host._nppHandle, NPPM_ISDOCLISTSHOWN, 0, 0);
+        report += "\nchrome=" + std::to_string(tabHide1) + "," + std::to_string(tabHidden) + "," +
+                  std::to_string(tabHide2) + "," + std::to_string(tabShown) + "," +
+                  std::to_string(toolHide1) + "," + std::to_string(toolHidden) + "," +
+                  std::to_string(toolHide2) + "," + std::to_string(toolShown) + "," +
+                  std::to_string(menuHide1) + "," + std::to_string(menuHidden) + "," +
+                  std::to_string(menuHide2) + "," + std::to_string(menuShown) + "," +
+                  std::to_string(statusHide1) + "," + std::to_string(statusHidden) + "," +
+                  std::to_string(statusHide2) + "," + std::to_string(statusShown);
+        report += "\ndoclist=" + std::to_string(docShow) + "," + std::to_string(docShown) + "," +
+                  std::to_string(docHide) + "," + std::to_string(docHidden);
     }
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));
