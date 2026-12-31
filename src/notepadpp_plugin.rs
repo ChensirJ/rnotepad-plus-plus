@@ -1335,11 +1335,11 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         } else {
             files = current_session_files();
         }
-        if write_session_file(&path, &files) {
+        return if write_session_file(&path, &files) {
             info.path as isize
         } else {
             0
-        }
+        };
     }
     if msg == NPPM_SAVECURRENTSESSION {
         if lp == 0 {
@@ -1350,11 +1350,11 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             return 0;
         }
         let files = current_session_files();
-        if write_session_file(&path, &files) {
+        return if write_session_file(&path, &files) {
             lp as isize
         } else {
             0
-        }
+        };
     }
     if msg == NPPM_SAVEALLFILES {
         return VIEWS.with(|slot| {
