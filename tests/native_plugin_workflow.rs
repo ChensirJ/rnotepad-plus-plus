@@ -175,7 +175,7 @@ fn notepadpp_host_metadata_parity() {
         "missing configuration host state: {text}"
     );
     assert!(
-        text.contains("conf2=3,1,3,0,1,1,0,1,1"),
+        text.contains("conf2=0,1,3,0,1,1,0,1,1"),
         "missing smooth-font/border/doclist host state: {text}"
     );
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");

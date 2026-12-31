@@ -110,7 +110,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETSETTINGSONCLOUDPATH` | 2122 | Return the cloud settings path length (0) and copy only when the buffer fits | Host metadata fixture (`conf=...,4,...`) |
 | `NPPM_GETTOOLBARICONSETCHOICE` | 2142 | Return the toolbar icon-set state (`4` default on the official CI host) | Host metadata fixture (`conf=...,4,...`) |
 | `NPPM_ISDARKMODEENABLED` | 2131 | Return whether dark mode is enabled (`FALSE` in the default portable configuration) | Host metadata fixture (`conf=...,0`) |
-| `NPPM_SETSMOOTHFONT` | 2116 | Set `SCI_SETFONTQUALITY` to `SC_EFF_QUALITY_DEFAULT` (0) or `SC_EFF_QUALITY_LCD_OPTIMIZED` (3) for both views | Host metadata fixture (`conf2=3,1,3,0,...`) |
+| `NPPM_SETSMOOTHFONT` | 2116 | Set `SCI_SETFONTQUALITY` to `SC_EFF_QUALITY_DEFAULT` (0) or `SC_EFF_QUALITY_LCD_OPTIMIZED` (3) for both views | Host metadata fixture (`conf2=0,1,3,0,...`) |
 | `NPPM_SETEDITORBORDEREDGE` | 2117 | Toggle the editor border edge and return `TRUE` | Host metadata fixture (`conf2=...,1,...`) |
 | `NPPM_DISABLEAUTOUPDATE` | 2119 | Disable auto-update and return `TRUE` | Host metadata fixture (`conf2=...,1,...`) |
 | `NPPM_REMOVESHORTCUTBYCMDID` | 2120 | Return `FALSE` when no plugin shortcut can be removed | Host metadata fixture (`conf2=...,0,...`) |
