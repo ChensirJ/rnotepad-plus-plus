@@ -242,6 +242,64 @@ if mode == "print-pdf" {
         }
         print("darwin GUI (open-tabs): \(names[i]) active, saved bytes match, other file unchanged")
     }
+} else if mode == "close-tab" {
+    guard points.count == 8 else { fail("Expected Save coordinates for close-tab") }
+    let directory = log.deletingLastPathComponent()
+    let first = directory.appendingPathComponent("first.txt")
+    let second = directory.appendingPathComponent("second.txt")
+    try Data("First doc\n".utf8).write(to: first)
+    try Data("Second doc\n".utf8).write(to: second)
+    for name in ["first.txt", "second.txt"] {
+        let offset = logSize()
+        clickLocator("RNP_GUI_OPEN")
+        guard observed("RNP_GUI_OPEN_CLICKED", after: offset) else { fail("Open click was not observed") }
+        _ = waitForControl("Open button in file chooser") {
+            attribute($0, kAXRoleAttribute) as? String == kAXButtonRole && named($0, "Open")
+        }
+        key(5, flags: [.maskCommand, .maskShift]) // Cmd+Shift+G
+        let pathField = waitForControl("Go to Folder path field") {
+            attribute($0, kAXRoleAttribute) as? String == kAXTextFieldRole &&
+                (attribute($0, kAXIdentifierAttribute) as? String == "PathTextField" ||
+                 attribute($0, kAXPlaceholderValueAttribute) as? String == "Go to the folder:")
+        }
+        let fullPath = directory.resolvingSymlinksInPath().appendingPathComponent(name).path
+        if AXUIElementSetAttributeValue(pathField, kAXValueAttribute as CFString, fullPath as CFString) != .success {
+            fail("Could not set Go to Folder path")
+        }
+        Thread.sleep(forTimeInterval: 0.3)
+        if let go = lookupControl(attempts: 8, matches: { element in
+            attribute(element, kAXRoleAttribute) as? String == kAXButtonRole && named(element, "Go")
+        }) {
+            guard AXUIElementPerformAction(go, kAXPressAction as CFString) == .success else {
+                fail("Could not activate Go in Go to Folder")
+            }
+        } else {
+            key(36)
+        }
+        Thread.sleep(forTimeInterval: 0.4)
+        let open = waitForControl("enabled Open button") {
+            attribute($0, kAXRoleAttribute) as? String == kAXButtonRole && named($0, "Open") &&
+                attribute($0, kAXEnabledAttribute) as? Bool == true
+        }
+        guard AXUIElementPerformAction(open, kAXPressAction as CFString) == .success else {
+            fail("Could not activate the Open button")
+        }
+        guard observed("RNP_GUI_ACTIVE \(name)", after: offset) else { fail("Chooser did not open \(name)") }
+        print("darwin GUI (close-tab): opened \(name)")
+    }
+    var offset = logSize()
+    clickLocator("RNP_GUI_TAB second.txt")
+    guard observed("RNP_GUI_ACTIVE second.txt", after: offset) else { fail("second.txt tab did not activate") }
+    offset = logSize()
+    clickLocator("RNP_GUI_CLOSE_TAB")
+    guard observed("RNP_GUI_ACTIVE first.txt", after: offset) else { fail("Close tab did not return to first.txt") }
+    guard try Data(contentsOf: second).count == "Second doc\n".utf8.count else {
+        fail("Closing a clean tab changed its disk bytes")
+    }
+    guard try Data(contentsOf: first).count == "First doc\n".utf8.count else {
+        fail("Closing a tab changed the other document")
+    }
+    print("darwin GUI (close-tab): Close tab removed second.txt and kept disk bytes")
 } else if mode == "undo-redo" {
     guard points.count == 8 else { fail("Expected Save coordinates for undo-redo") }
     guard let history: [Int] = waitForLog(match: { line in

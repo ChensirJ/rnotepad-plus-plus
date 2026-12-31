@@ -354,6 +354,13 @@ jobs:
         run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" open-tabs
         env:
           TARGET: ${{ matrix.target }}
+      - name: macOS native close-tab with disk assertions
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.release_gui.outcome == 'success' }}
+        timeout-minutes: 6
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" close-tab
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Windows GUI native plugin notification sequence
         if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
         timeout-minutes: 6

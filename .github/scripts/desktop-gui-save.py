@@ -767,7 +767,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "undo-redo", "print-pdf", "native-plugin", "split-view"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -793,7 +793,7 @@ def main():
             env["RNP_PRINT_LOG"] = str(root / "print-script.log")
             os.environ["RNP_PRINT_TARGET_TEST_SKIP_SAVE"] = "1"
         launch = [str(binary), "--gui"]
-        if mode != "open-tabs":
+        if mode not in ("open-tabs", "close-tab"):
             launch.append(str(document))
         with log.open("wb") as output, subprocess.Popen(
             launch, stdout=output, stderr=output,
@@ -819,7 +819,7 @@ def main():
                         coordinates = [int(editor[1]), int(editor[2]), *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
                                     str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=90)
-                    if mode in ("open-tabs", "undo-redo"):
+                    if mode in ("open-tabs", "undo-redo", "close-tab"):
                         return 0
                     if mode == "save":
                         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")
