@@ -159,11 +159,8 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("colors=0,16777215"), "missing editor colors: {text}");
     assert!(text.contains("shortcut=0,0"), "missing shortcut lookup: {text}");
     assert!(text.contains("session=0,0"), "missing session file count: {text}");
-    assert!(text.contains("appdata=1"), "missing appdata plugin allowance: {text}");
-    assert!(
-        text.contains("nativeLang=english.xml") || text.contains("nativeLang="),
-        "missing native language file name: {text}"
-    );
+    assert!(text.contains("appdata=0"), "missing appdata plugin allowance: {text}");
+    assert!(text.contains("\nnativeLang=\n"), "missing native language file name: {text}");
     assert!(
         text.contains("nativeLangContract=1"),
         "missing native language filename contract: {text}"

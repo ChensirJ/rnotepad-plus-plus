@@ -881,22 +881,20 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return 0;
     }
     if msg == NPPM_GETAPPDATAPLUGINSALLOWED {
-        // The bridge does not run in local-config mode, so %APPDATA% plugins
-        // are allowed, matching a default Notepad++ v8.8.8 install.
-        return 1;
+        // The official portable harness (doLocalConf.xml) answers FALSE;
+        // the bridge models the same portable configuration.
+        return 0;
     }
     if msg == NPPM_GETNATIVELANGFILENAME {
-        // Native language file name is ASCII in the official ABI; the CI
-        // configuration uses english.xml. lParam copies only when it fits.
-        let text = b"english.xml";
+        // Portable official harness has no loaded native-language file, so
+        // the name is empty; lParam still receives a NUL when it fits.
         if lp != 0 {
-            if text.len() >= wp {
+            if wp == 0 {
                 return 0;
             }
-            ptr::copy_nonoverlapping(text.as_ptr(), lp as *mut u8, text.len());
-            (lp as *mut u8).add(text.len()).write(0);
+            (lp as *mut u8).write(0);
         }
-        return text.len() as isize;
+        return 0;
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in

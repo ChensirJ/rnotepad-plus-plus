@@ -97,8 +97,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETEDITORDEFAULTBACKGROUNDCOLOR` | 2115 | Return default editor background color (`0x00FFFFFF`) | Host metadata fixture (`colors=0,16777215`) |
 | `NPPM_GETSHORTCUTBYCMDID` | 2100 | Return `FALSE` for unknown commands without writing the `ShortcutKey` output | Host metadata fixture (`shortcut=0,0`) |
 | `NPPM_GETNBSESSIONFILES` | 2037 | Return `0` for an unreadable session and write `FALSE` to the `BOOL*` valid-XML flag | Host metadata fixture (`session=0,0`) |
-| `NPPM_GETAPPDATAPLUGINSALLOWED` | 2111 | Return `TRUE` because the bridge is not in local-config mode | Host metadata fixture (`appdata=1`) |
-| `NPPM_GETNATIVELANGFILENAME` | 2140 | Copy the ASCII native-language file name (`english.xml`) and return its length; return 0 when the buffer is too small | Host metadata fixture (`nativeLang=english.xml`, `nativeLangContract=1`) |
+| `NPPM_GETAPPDATAPLUGINSALLOWED` | 2111 | Return `FALSE` in the portable (local-config) configuration matching the official harness | Host metadata fixture (`appdata=0`) |
+| `NPPM_GETNATIVELANGFILENAME` | 2140 | Copy the ASCII native-language file name and return its length; empty in the portable official harness, writing a NUL and returning 0 when the buffer is non-null | Host metadata fixture (`nativeLangContract=1`) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see
