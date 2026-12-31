@@ -1976,9 +1976,15 @@ def main():
                         raise AssertionError(f"Accelerator bindings produced no observable state: {mismatches!r}")
                     print(f"Notepad++ v8.8.8 non-edit bindings verified: {len(expected_lines)}/83 effect, "
                           f"dialog or state changes", flush=True)
+                    effective_delivery = [
+                        label for label in expected_labels
+                        if label not in evidence_by_label
+                        and label not in dialog_keys and label not in state_keys
+                    ]
                     print(f"Notepad++ v8.8.8 non-edit effect-oracle bindings: "
                           f"{sum(1 for label in expected_labels if label in evidence_by_label)}/83 "
-                          f"(remaining delivery-only: {len(delivery_only)})", flush=True)
+                          f"(remaining delivery-only: {len(effective_delivery)}: "
+                          f"{','.join(effective_delivery)})", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "e2e_workflow",
                         "non_edit_accelerators_fixture_covers_inventory", "--", "--exact", "--nocapture",
