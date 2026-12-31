@@ -769,6 +769,52 @@ def windows_input(process, log, mode):
         print("win32 GUI (edit-keys): native typing and lowercase chord saved alpha beta",
               flush=True)
         return
+    if mode == "menu-edit":
+        def click_with_ctrl(x, y):
+            user.keybd_event(0x11, 0, 0, 0)
+            time.sleep(0.05)
+            click(x, y)
+            user.keybd_event(0x11, 0, 2, 0)
+            time.sleep(0.2)
+        def line_point(number):
+            match = wait_for_gui_log(process, log,
+                rb"^RNP_GUI_EDITOR_LINE " + str(number).encode() + rb" (\d+) (\d+)\r?$",
+                f"editor line {number}")
+            return int(match[1]), int(match[2])
+        # Native Edit menu: reverse the line order.
+        click(*locator(b"RNP_GUI_EDIT_MENU"))
+        time.sleep(0.2)
+        click(*locator(b"RNP_GUI_EDIT_REVERSE"))
+        expect_action(process, log, b"RNP_GUI_STATUS Reversed",
+                      "Edit menu Reverse Line Order")
+        offset = log.stat().st_size
+        click(*save)
+        expect_action(process, log, b"RNP_GUI_SAVED", "Save after menu reverse", offset=offset)
+        actual = (log.parent / "document.txt").read_bytes()
+        if actual != b"four\nthree\ntwo\none\n":
+            raise AssertionError(f"Menu reverse bytes mismatch: got {actual!r}")
+        # Multi-cursor: click line 1 then Ctrl+click line 3, toggle comments.
+        click(*line_point(1))
+        time.sleep(0.2)
+        click_with_ctrl(*line_point(3))
+        expect_action(process, log, b"RNP_GUI_STATUS Added mouse cursor at byte",
+                      "second mouse cursor")
+        # Delete both cursor lines with Ctrl+Shift+K, then save.
+        offset = log.stat().st_size
+        press(ord("K"), 0x11, shift=True)
+        expect_action(process, log, b"RNP_GUI_STATUS Deleted 2 line(s)",
+                      "multi-cursor line delete", offset=offset)
+        offset = log.stat().st_size
+        click(*save)
+        expect_action(process, log, b"RNP_GUI_SAVED", "Save after multi-cursor delete",
+                      offset=offset)
+        actual = (log.parent / "document.txt").read_bytes()
+        expected = b"three\none\n"
+        if actual != expected:
+            raise AssertionError(f"Multi-cursor bytes mismatch: expected {expected!r}, got {actual!r}")
+        print("win32 GUI (menu-edit): Edit menu reverse and multi-cursor delete saved exact bytes",
+              flush=True)
+        return
     if mode != "save":
         click(*find, hover="find")
         type_letters("needle")
@@ -803,7 +849,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view", "edit-keys"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view", "edit-keys", "menu-edit"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -817,6 +863,9 @@ def main():
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
     if mode == "edit-keys":
         original, expected = b"seed text\n", b"alpha beta"
+    elif mode == "menu-edit":
+        original = b"one\ntwo\nthree\nfour\n"
+        expected = b"three\none\n"
     with tempfile.TemporaryDirectory(prefix="rnp-gui-", ignore_cleanup_errors=True) as directory:
         root = Path(directory).resolve(strict=True)
         document = root / "document.txt"
@@ -840,7 +889,7 @@ def main():
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
-                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view", "edit-keys"):
+                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view", "edit-keys", "menu-edit"):
                         return 0
                     if mode == "print-pdf" and os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
                         deadline = time.monotonic() + 10
@@ -857,9 +906,11 @@ def main():
                         coordinates = [int(editor[1]), int(editor[2]), *coordinates[-2:]]
                     elif mode == "edit-keys":
                         coordinates = [*coordinates[:6], *coordinates[-2:]]
+                    elif mode == "menu-edit":
+                        coordinates = [*coordinates[:6], *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
                                     str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=150)
-                    if mode in ("open-tabs", "undo-redo", "close-tab", "edit-keys"):
+                    if mode in ("open-tabs", "undo-redo", "close-tab", "edit-keys", "menu-edit"):
                         return 0
                     if mode == "save":
                         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")

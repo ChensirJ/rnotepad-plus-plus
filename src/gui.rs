@@ -1604,7 +1604,9 @@ impl eframe::App for RNotepadApp {
             let count = self.state.unindent_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Unindented {count} line(s)");
         }
-        if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::J)) {
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::J)
+        }) {
             let count = self.state.join_lines_at_cursors(&mut self.cursor_set);
             self.status = format!("Joined {count} line break(s)");
         }
@@ -2208,7 +2210,7 @@ impl eframe::App for RNotepadApp {
                             );
                         }
                     }
-                    ui.menu_button("Edit", |ui| {
+                    let edit_menu = ui.menu_button("Edit", |ui| {
                         ui.set_min_width(240.0);
                         if ui.button("Toggle Read-Only").clicked() {
                             let read_only = self.state.toggle_user_read_only();
@@ -2336,7 +2338,17 @@ impl eframe::App for RNotepadApp {
                                     ui.button("Spaces to Tabs (4 columns)").clicked();
                                 let leading_spaces_to_tabs =
                                     ui.button("Leading Spaces to Tabs (4 columns)").clicked();
-                                let reverse = ui.button("Reverse Line Order").clicked();
+                                let reverse_button = ui.button("Reverse Line Order");
+                                if report_gui_test {
+                                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                        let point = (reverse_button.rect.center() + offset) * scale;
+                                        eprintln!(
+                                            "RNP_GUI_EDIT_REVERSE {:.0} {:.0}",
+                                            point.x, point.y
+                                        );
+                                    }
+                                }
+                                let reverse = reverse_button.clicked();
                                 let sort_ignore_case =
                                     ui.button("Sort Ascending (Ignore Case)").clicked();
                                 let sort_randomly = ui.button("Sort Lines Randomly").clicked();
@@ -2904,6 +2916,12 @@ impl eframe::App for RNotepadApp {
                                 }
                             });
                     });
+                    if report_gui_test {
+                        if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                            let point = (edit_menu.response.rect.center() + offset) * scale;
+                            eprintln!("RNP_GUI_EDIT_MENU {:.0} {:.0}", point.x, point.y);
+                        }
+                    }
                     if ui.button("Settings").clicked() {
                         self.show_settings = !self.show_settings;
                     }
@@ -3809,6 +3827,20 @@ impl eframe::App for RNotepadApp {
                                         .get(logical_line)
                                         .copied()
                                         .unwrap_or(logical_line + 1);
+                                    if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
+                                        && line <= 8
+                                    {
+                                        if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                            let point =
+                                                (egui::pos2(rect.left() + 2.0, rect.center().y)
+                                                    + offset)
+                                                    * scale;
+                                            eprintln!(
+                                                "RNP_GUI_EDITOR_LINE {} {:.0} {:.0}",
+                                                line, point.x, point.y
+                                            );
+                                        }
+                                    }
                                     let bounds = egui::Rect::from_min_max(
                                         egui::pos2(gutter.left(), rect.top()),
                                         egui::pos2(gutter.right(), rect.bottom()),

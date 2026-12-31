@@ -337,6 +337,73 @@ if mode == "print-pdf" {
         previous = expected
         print("darwin GUI (undo-redo): \(stage) saved bytes match")
     }
+} else if mode == "menu-edit" {
+    guard points.count == 8 else { fail("Expected locators for menu-edit") }
+    let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")
+    func waitStatus(_ prefix: String) -> Bool {
+        for _ in 0..<100 {
+            if let text = try? String(contentsOf: log, encoding: .utf8),
+               text.split(whereSeparator: \.isNewline).contains(where: { $0.hasPrefix(prefix) }) {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return false
+    }
+    func linePoint(_ number: Int) -> (CGFloat, CGFloat) {
+        guard let match: (Int, Int) = waitForLog(match: { line in
+            let prefix = "RNP_GUI_EDITOR_LINE \(number) "
+            guard line.hasPrefix(prefix) else { return nil }
+            let fields = line.dropFirst(prefix.count).split(separator: " ")
+            guard fields.count == 2, let x = Int(fields[0]), let y = Int(fields[1]) else { return nil }
+            return (x, y)
+        }) else { fail("Missing editor line locator \(number)") }
+        return (CGFloat(match.0), CGFloat(match.1))
+    }
+    clickLocator("RNP_GUI_EDIT_MENU")
+    Thread.sleep(forTimeInterval: 0.2)
+    clickLocator("RNP_GUI_EDIT_REVERSE")
+    guard waitStatus("RNP_GUI_STATUS Reversed") else { fail("Reverse Line Order status not observed") }
+    var saveOffset = logSize()
+    clickControl(6)
+    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after reverse") }
+    var actual = try Data(contentsOf: document)
+    guard actual == Data("four\nthree\ntwo\none\n".utf8) else {
+        fail("Menu reverse bytes mismatch: got \(actual as NSData)")
+    }
+    let first = linePoint(1)
+    click(first.0, first.1)
+    Thread.sleep(forTimeInterval: 0.2)
+    let third = linePoint(3)
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+        fail("Editor is not the foreground application")
+    }
+    let point = CGPoint(x: bounds.minX + third.0, y: bounds.minY + third.1)
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                                  mouseCursorPosition: point, mouseButton: .left) else {
+            fail("Could not create mouse event")
+        }
+        event.flags = .maskCommand
+        event.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    guard waitStatus("RNP_GUI_STATUS Added mouse cursor at byte") else {
+        fail("Second mouse cursor was not observed")
+    }
+    key(40, flags: [.maskCommand, .maskShift]) // Cmd+Shift+K
+    guard waitStatus("RNP_GUI_STATUS Deleted 2 line(s)") else {
+        fail("Multi-cursor line delete was not observed")
+    }
+    saveOffset = logSize()
+    clickControl(6)
+    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after line delete") }
+    actual = try Data(contentsOf: document)
+    let expected = Data("three\none\n".utf8)
+    guard actual == expected else {
+        fail("Multi-cursor bytes mismatch: expected \(expected as NSData), got \(actual as NSData)")
+    }
+    print("darwin GUI (menu-edit): Edit menu reverse and multi-cursor delete saved exact bytes")
 } else if mode == "edit-keys" {
     guard points.count == 8 else { fail("Expected locators for edit-keys") }
     let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")

@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys) ;;
+    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys|menu-edit) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -27,7 +27,10 @@ export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
-if [[ "$mode" == edit-keys ]]; then
+if [[ "$mode" == menu-edit ]]; then
+    printf 'one\ntwo\nthree\nfour\n' > "$test_dir/original.txt"
+    printf 'three\none\n' > "$test_dir/expected.txt"
+elif [[ "$mode" == edit-keys ]]; then
     printf 'seed text\n' > "$test_dir/original.txt"
     printf 'alpha beta' > "$test_dir/expected.txt"
 elif [[ "$mode" == undo-redo ]]; then
@@ -114,6 +117,38 @@ if [[ "$mode" == undo-redo ]]; then
         cmp "$test_dir/$expected" "$test_dir/document.txt"
         echo "Linux GUI (undo-redo): $stage saved bytes match"
     done
+    exit 0
+fi
+if [[ "$mode" == menu-edit ]]; then
+    edit_menu=$(read_locator RNP_GUI_EDIT_MENU)
+    read -r edit_menu_x edit_menu_y <<< "$edit_menu"
+    reverse=$(read_locator RNP_GUI_EDIT_REVERSE)
+    read -r reverse_x reverse_y <<< "$reverse"
+    click "$edit_menu_x" "$edit_menu_y"
+    click "$reverse_x" "$reverse_y"
+    expect_event "RNP_GUI_STATUS Reversed 4 line-order item(s)"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$save_x" "$save_y"
+    expect_event RNP_GUI_SAVED "$first_line"
+    printf 'four\nthree\ntwo\none\n' > "$test_dir/reversed.expected"
+    cmp "$test_dir/reversed.expected" "$test_dir/document.txt"
+    line1=$(read_locator "RNP_GUI_EDITOR_LINE 1")
+    read -r l1_x l1_y <<< "$line1"
+    line3=$(read_locator "RNP_GUI_EDITOR_LINE 3")
+    read -r l3_x l3_y <<< "$line3"
+    click "$l1_x" "$l1_y"
+    xdotool keydown ctrl
+    click "$l3_x" "$l3_y"
+    xdotool keyup ctrl
+    expect_event "RNP_GUI_STATUS Added mouse cursor at byte"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    xdotool key --clearmodifiers ctrl+shift+k
+    expect_event "RNP_GUI_STATUS Deleted 2 line(s)" "$first_line"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$save_x" "$save_y"
+    expect_event RNP_GUI_SAVED "$first_line"
+    cmp "$test_dir/expected.txt" "$test_dir/document.txt"
+    echo "Linux GUI (menu-edit): Edit menu reverse and multi-cursor delete saved exact bytes"
     exit 0
 fi
 if [[ "$mode" == edit-keys ]]; then
