@@ -835,7 +835,67 @@ fn notepadpp_plugin_dialog_parity() {
     }
     std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
     std::env::remove_var("RNP_PLUGIN_DIALOG_MULTI_MODE");
-    println!("Notepad++ v8.8.8 plugin dialog: native edit control text, multi-control apply/cancel and append results match");
+
+    // Rich dialog: edit + checkbox + radio pair + combo box + list box.
+    for (mode, result, radio, combo, list) in [
+        ("apply", "rich-dialog", "2", "2", "1"),
+        ("cancel", "rich-cancel", "1", "0", "2"),
+    ] {
+        let expected = std::fs::read(oracle.join(format!("dialog-rich-{mode}-edited.bin"))).unwrap();
+        std::env::set_var("RNP_PLUGIN_DIALOG_RESULT", result);
+        std::env::set_var("RNP_PLUGIN_DIALOG_RICH_RADIO", radio);
+        std::env::set_var("RNP_PLUGIN_DIALOG_RICH_COMBO", combo);
+        std::env::set_var("RNP_PLUGIN_DIALOG_RICH_LIST", list);
+        std::env::set_var("RNP_PLUGIN_DIALOG_RICH_MODE", mode);
+        let mut rich = EditorState::new();
+        rich.active_document_mut().text = base.clone();
+        unsafe {
+            run_command(&dll, "Show rich-control dialog and append", &mut rich, 0..0)
+        }
+        .unwrap();
+        assert_eq!(
+            rich.active_document().text.as_bytes(),
+            expected.as_slice(),
+            "rich-control dialog mismatch for {mode}"
+        );
+    }
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RICH_RADIO");
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RICH_COMBO");
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RICH_LIST");
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RICH_MODE");
+
+    // Modeless dialog: registers with NPPM_MODELESSDIALOG, returns while the
+    // window is open and appends the captured text after it closes.
+    for (mode, result, action) in [
+        ("ok", "modeless-ok", "ok"),
+        ("cancel", "modeless-cancel", "cancel"),
+    ] {
+        let expected = std::fs::read(oracle.join(format!("dialog-modeless-{mode}-edited.bin"))).unwrap();
+        std::env::set_var("RNP_PLUGIN_DIALOG_RESULT", result);
+        std::env::set_var("RNP_PLUGIN_DIALOG_MODELESS_MODE", mode);
+        let mut modeless = EditorState::new();
+        modeless.active_document_mut().text = base.clone();
+        unsafe {
+            run_command(&dll, "Show modeless dialog and append", &mut modeless, 0..0)
+        }
+        .unwrap();
+        assert_eq!(
+            modeless.active_document().text.as_bytes(),
+            expected.as_slice(),
+            "modeless dialog mismatch for {mode}"
+        );
+        let text = modeless.active_document().text.clone();
+        assert!(
+            text.ends_with(&format!(
+                "<dialog modeless result={result} action={action}>"
+            )),
+            "modeless dialog report missing for {mode}: {text}"
+        );
+    }
+    std::env::remove_var("RNP_PLUGIN_DIALOG_RESULT");
+    std::env::remove_var("RNP_PLUGIN_DIALOG_MODELESS_MODE");
+    println!("Notepad++ v8.8.8 plugin dialog: native edit control text, multi-control apply/cancel, rich controls, modeless and append results match");
 }
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]

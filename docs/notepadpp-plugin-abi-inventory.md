@@ -123,7 +123,9 @@ Split-view notifications are now compared frame-by-frame (tokenized sender/buffe
 sequence) and match the official 12-row trace exactly; see
 [Windows job 163421556850](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52796118187/job/163421556850).
 The plugin dialog fixture also covers a multi-control Apply/Cancel dialog with
-edit + checkbox; both official and bridge outputs matched.
+edit + checkbox, a rich-control dialog (edit + checkbox + radio group + combo
+box + list box) and a modeless dialog registered through
+`NPPM_MODELESSDIALOG`; official and bridge outputs matched for each.
 
 ## Verified unmodified release plugins (Windows x64)
 

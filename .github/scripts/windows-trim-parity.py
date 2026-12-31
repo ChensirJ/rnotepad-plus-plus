@@ -2174,6 +2174,180 @@ def main():
                     if contents() == apply_end:
                         raise AssertionError("Multi dialog cancel did not produce distinct output")
                     print("Notepad++ v8.8.8 multi-control plugin dialog fixtures captured", flush=True)
+                    # Rich control dialog: edit + checkbox + radio pair + combo + list.
+                    rich_command = find_command(user.GetMenu(frame),
+                                                "Show rich-control dialog and append")
+                    if rich_command is None:
+                        raise RuntimeError("Notepad++ did not register the rich-dialog probe command")
+                    for _ in range(5):
+                        send(view, 2176)
+                        if contents() == base:
+                            break
+                    if contents() != base:
+                        raise AssertionError("Rich dialog baseline undo did not restore base")
+                    def collect_rich(mode, result, radio, combo, list):
+                        holder = {}
+                        done = threading.Event()
+                        def run():
+                            holder["result"] = user.SendMessageW(frame, 0x0111, rich_command, 0)
+                            done.set()
+                        threading.Thread(target=run, daemon=True).start()
+                        dialog = None
+                        deadline = time.monotonic() + 5
+                        while time.monotonic() < deadline:
+                            found = windows(None, "ParityPluginRichDialogClass", process.pid)
+                            if found:
+                                dialog = found[0]
+                                break
+                            time.sleep(0.05)
+                        if not dialog:
+                            raise RuntimeError("Notepad++ rich plugin dialog did not appear")
+                        edit = checkbox = radio1 = radio2 = combo_ctl = list_ctl = apply_button = cancel_button = None
+                        children = []
+                        @callback
+                        def collect(child, _):
+                            name = c.create_unicode_buffer(64)
+                            user.GetClassNameW(child, name, len(name))
+                            caption = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(child, caption, len(caption))
+                            children.append((child, name.value, caption.value))
+                            return True
+                        user.EnumChildWindows(dialog, collect, 0)
+                        for child, name, caption in children:
+                            if name == "Edit":
+                                edit = child
+                            elif name == "Button" and caption == "Apply":
+                                apply_button = child
+                            elif name == "Button" and caption == "Cancel":
+                                cancel_button = child
+                            elif name == "Button" and caption == "Enabled":
+                                checkbox = child
+                            elif name == "Button" and caption == "First":
+                                radio1 = child
+                            elif name == "Button" and caption == "Second":
+                                radio2 = child
+                            elif name == "ComboBox":
+                                combo_ctl = child
+                            elif name == "ListBox":
+                                list_ctl = child
+                        if not all((edit, checkbox, radio1, radio2, combo_ctl, list_ctl,
+                                    apply_button, cancel_button)):
+                            raise RuntimeError(f"Rich plugin dialog missing controls: {children!r}")
+                        text = c.create_unicode_buffer(result)
+                        user.SendMessageW(edit, 0x000C, 0, c.cast(text, c.c_void_p).value)
+                        user.SendMessageW(checkbox, 0x00F5, 0, 0)
+                        user.SendMessageW(radio1 if radio == 1 else radio2, 0x00F5, 0, 0)
+                        user.SendMessageW(combo_ctl, 0x014E, combo, 0)  # CB_SETCURSEL
+                        user.SendMessageW(list_ctl, 0x0186, list, 0)  # LB_SETCURSEL
+                        target = apply_button if mode == "apply" else cancel_button
+                        user.SendMessageW(target, 0x00F5, 0, 0)
+                        return done
+                    done = collect_rich("apply", "rich-dialog", 2, 2, 1)
+                    if not done.wait(timeout=5):
+                        raise AssertionError("Rich dialog apply command did not return")
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b">"):
+                        time.sleep(0.05)
+                    if not contents().startswith(base):
+                        raise AssertionError("Rich dialog apply replaced the document")
+                    expected_rich = ("<dialog rich result=rich-dialog checked=1 radio=2 "
+                                     "combo=gamma list=two action=apply>").encode("utf-8")
+                    if expected_rich not in contents()[len(base):]:
+                        raise AssertionError(f"Rich dialog apply report missing: {contents()[len(base):]!r}")
+                    (root / "dialog-rich-apply-edited.bin").write_bytes(contents())
+                    for _ in range(5):
+                        send(view, 2176)
+                        if contents() == base:
+                            break
+                    if contents() != base:
+                        raise AssertionError("Rich dialog undo did not restore base")
+                    done = collect_rich("cancel", "rich-cancel", 1, 0, 2)
+                    if not done.wait(timeout=5):
+                        raise AssertionError("Rich dialog cancel command did not return")
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b">"):
+                        time.sleep(0.05)
+                    expected_cancel = ("<dialog rich result=rich-cancel checked=1 radio=1 "
+                                       "combo=alpha list=three action=cancel>").encode("utf-8")
+                    if expected_cancel not in contents()[len(base):]:
+                        raise AssertionError(f"Rich dialog cancel report missing: {contents()[len(base):]!r}")
+                    (root / "dialog-rich-cancel-edited.bin").write_bytes(contents())
+                    for _ in range(5):
+                        send(view, 2176)
+                        if contents() == base:
+                            break
+                    # Modeless plugin dialog: registers/unregisters the window
+                    # with NPPM_MODELESSDIALOG and returns while the window is
+                    # open (no modal SendMessage block).
+                    modeless_command = find_command(user.GetMenu(frame),
+                                                    "Show modeless dialog and append")
+                    if modeless_command is None:
+                        raise RuntimeError("Notepad++ did not register the modeless-dialog probe command")
+                    def collect_modeless(mode, result):
+                        holder = {}
+                        done = threading.Event()
+                        def run():
+                            holder["result"] = user.SendMessageW(frame, 0x0111, modeless_command, 0)
+                            done.set()
+                        threading.Thread(target=run, daemon=True).start()
+                        dialog = None
+                        deadline = time.monotonic() + 5
+                        while time.monotonic() < deadline:
+                            found = windows(None, "ParityPluginModelessDialogClass", process.pid)
+                            if found:
+                                dialog = found[0]
+                                break
+                            time.sleep(0.05)
+                        if not dialog:
+                            raise RuntimeError("Notepad++ modeless plugin dialog did not appear")
+                        edit = ok_button = cancel_button = None
+                        children = []
+                        @callback
+                        def collect(child, _):
+                            name = c.create_unicode_buffer(64)
+                            user.GetClassNameW(child, name, len(name))
+                            caption = c.create_unicode_buffer(128)
+                            user.GetWindowTextW(child, caption, len(caption))
+                            children.append((child, name.value, caption.value))
+                            return True
+                        user.EnumChildWindows(dialog, collect, 0)
+                        for child, name, caption in children:
+                            if name == "Edit":
+                                edit = child
+                            elif name == "Button" and caption == "OK":
+                                ok_button = child
+                            elif name == "Button" and caption == "Cancel":
+                                cancel_button = child
+                        if not all((edit, ok_button, cancel_button)):
+                            raise RuntimeError(f"Modeless plugin dialog missing controls: {children!r}")
+                        text = c.create_unicode_buffer(result)
+                        user.SendMessageW(edit, 0x000C, 0, c.cast(text, c.c_void_p).value)
+                        target = ok_button if mode == "ok" else cancel_button
+                        user.SendMessageW(target, 0x00F5, 0, 0)
+                        return done
+                    done = collect_modeless("ok", "modeless-ok")
+                    if not done.wait(timeout=5):
+                        raise AssertionError("Modeless dialog ok command did not return")
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b">"):
+                        time.sleep(0.05)
+                    if b"<dialog modeless result=modeless-ok action=ok>" not in contents()[len(base):]:
+                        raise AssertionError(f"Modeless dialog ok report missing: {contents()[len(base):]!r}")
+                    (root / "dialog-modeless-ok-edited.bin").write_bytes(contents())
+                    for _ in range(5):
+                        send(view, 2176)
+                        if contents() == base:
+                            break
+                    done = collect_modeless("cancel", "modeless-cancel")
+                    if not done.wait(timeout=5):
+                        raise AssertionError("Modeless dialog cancel command did not return")
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline and not contents().endswith(b">"):
+                        time.sleep(0.05)
+                    if b"<dialog modeless result=modeless-cancel action=cancel>" not in contents()[len(base):]:
+                        raise AssertionError(f"Modeless dialog cancel report missing: {contents()[len(base):]!r}")
+                    (root / "dialog-modeless-cancel-edited.bin").write_bytes(contents())
+                    print("Notepad++ v8.8.8 rich and modeless plugin dialog fixtures captured", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
                         "notepadpp_plugin_dialog_parity", "--", "--exact", "--ignored", "--nocapture",
