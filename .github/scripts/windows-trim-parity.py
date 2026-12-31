@@ -1807,6 +1807,12 @@ def main():
                         for label, before, after in rows
                         if label in dialog_keys
                     }
+                    (root / "non-edit-delivery-caret.txt").write_text(
+                        "\n".join(
+                            f"{label}\t{before['caret']}\t{after['caret']}"
+                            for label, before, after in rows
+                        ) + "\n",
+                        encoding="utf-8", newline="\n")
                     (root / "non-edit-dialog-caret-invariance.txt").write_text(
                         "\n".join(f"{label}\t{value}"
                                    for label, value in sorted(dialog_caret_invariance.items())) + "\n",

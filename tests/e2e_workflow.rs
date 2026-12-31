@@ -4205,6 +4205,29 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             assert_eq!(value, "1", "{label} unexpectedly changed the document bytes");
         }
     }
+    // Window/dialog/focus chords must not move the caret or selection. The
+    // harness records every binding's before/after caret tuple; these six are
+    // pure window/dialog/status commands in official v8.8.8.
+    let delivery_caret_path = root.join("non-edit-delivery-caret.txt");
+    if delivery_caret_path.is_file() {
+        let rows = std::fs::read_to_string(&delivery_caret_path).unwrap();
+        let carets: std::collections::HashMap<&str, (&str, &str)> = rows
+            .lines()
+            .filter_map(|line| {
+                let mut parts = line.splitn(3, '\t');
+                Some((parts.next()?, (parts.next()?, parts.next()?)))
+            })
+            .collect();
+        assert_eq!(carets.len(), 83, "expected caret rows for all 83 bindings");
+        for label in [
+            "F11", "F12", "F5", "F1", "Ctrl+Shift+P", "Ctrl+Alt+I", "Ctrl+M",
+        ] {
+            let (before, after) = carets
+                .get(label)
+                .unwrap_or_else(|| panic!("missing caret row for {label}"));
+            assert_eq!(before, after, "{label} moved the caret or selection");
+        }
+    }
     // Every dialog-opening chord must also preserve the caret and selection.
     let caret_invariance_path = root.join("non-edit-dialog-caret-invariance.txt");
     if caret_invariance_path.is_file() {
