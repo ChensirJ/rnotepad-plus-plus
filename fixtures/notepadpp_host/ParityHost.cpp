@@ -221,6 +221,26 @@ static void reportHostMetadata() {
         const auto toolbarChoice = SendMessageW(host._nppHandle,
                                                 NPPM_GETTOOLBARICONSETCHOICE, 0, 0);
         const auto darkMode = SendMessageW(host._nppHandle, NPPM_ISDARKMODEENABLED, 0, 0);
+        const auto qualityBefore = SendMessageW(view, 2612, 0, 0);  // SCI_GETFONTQUALITY
+        const auto smoothSet = SendMessageW(host._nppHandle, NPPM_SETSMOOTHFONT, 0, 1);
+        const auto qualityAfter = SendMessageW(view, 2612, 0, 0);
+        SendMessageW(host._nppHandle, NPPM_SETSMOOTHFONT, 0, 0);
+        const auto qualityReset = SendMessageW(view, 2612, 0, 0);
+        const auto borderSet = SendMessageW(host._nppHandle, NPPM_SETEDITORBORDEREDGE, 0, 1);
+        const auto autoUpdate = SendMessageW(host._nppHandle, NPPM_DISABLEAUTOUPDATE, 0, 0);
+        const auto removeShortcut = SendMessageW(host._nppHandle,
+                                                 NPPM_REMOVESHORTCUTBYCMDID, 0, 0);
+        const auto docPathOff = SendMessageW(host._nppHandle,
+                                             NPPM_DOCLISTDISABLEPATHCOLUMN, 0, 1);
+        const auto docExtOff = SendMessageW(host._nppHandle,
+                                            NPPM_DOCLISTDISABLEEXTCOLUMN, 0, 1);
+        SendMessageW(host._nppHandle, NPPM_DOCLISTDISABLEPATHCOLUMN, 0, 0);
+        SendMessageW(host._nppHandle, NPPM_DOCLISTDISABLEEXTCOLUMN, 0, 0);
+        report += "\nconf2=" + std::to_string(qualityBefore) + "," + std::to_string(smoothSet) +
+                  "," + std::to_string(qualityAfter) + "," + std::to_string(qualityReset) + "," +
+                  std::to_string(borderSet) + "," + std::to_string(autoUpdate) + "," +
+                  std::to_string(removeShortcut) + "," + std::to_string(docPathOff) + "," +
+                  std::to_string(docExtOff);
         report += "\nconf=" + std::to_string(langEncoding) + "," + std::to_string(autoIndent) +
                   "," + std::to_string(widthSetOk) + "," + std::to_string(widthConstant) + "," +
                   std::to_string(widthSetBad) + "," + std::to_string(widthSetBack) + "," +

@@ -31,6 +31,7 @@ const SCI_REPLACETARGET: u32 = 2194;
 const SCI_GETSELECTIONS: u32 = 2570;
 const SCI_GETEOLMODE: u32 = 2030;
 const SCI_GETMODIFY: u32 = 2159;
+const SCI_GETFONTQUALITY: u32 = 2612;
 const SCI_GETTABWIDTH: u32 = 2121;
 const SCI_GETUSETABS: u32 = 2125;
 const SCI_GETINDENT: u32 = 2123;
@@ -76,6 +77,12 @@ const NPPM_GETNPPSETTINGSDIRPATH: u32 = 2143;
 const NPPM_GETSETTINGSONCLOUDPATH: u32 = 2122;
 const NPPM_GETTOOLBARICONSETCHOICE: u32 = 2142;
 const NPPM_ISDARKMODEENABLED: u32 = 2131;
+const NPPM_SETSMOOTHFONT: u32 = 2116;
+const NPPM_SETEDITORBORDEREDGE: u32 = 2117;
+const NPPM_DISABLEAUTOUPDATE: u32 = 2119;
+const NPPM_REMOVESHORTCUTBYCMDID: u32 = 2120;
+const NPPM_DOCLISTDISABLEPATHCOLUMN: u32 = 2126;
+const NPPM_DOCLISTDISABLEEXTCOLUMN: u32 = 2113;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -497,6 +504,10 @@ thread_local! {
     static STATUSBAR_SHOWN: RefCell<bool> = const { RefCell::new(true) };
     static DOCLIST_SHOWN: RefCell<bool> = const { RefCell::new(false) };
     static LINE_NUMBER_DYNAMIC: RefCell<bool> = const { RefCell::new(true) };
+    static FONT_QUALITY: RefCell<i32> = const { RefCell::new(0) };
+    static EDITOR_BORDER: RefCell<bool> = const { RefCell::new(false) };
+    static DOCLIST_PATH_OFF: RefCell<bool> = const { RefCell::new(false) };
+    static DOCLIST_EXT_OFF: RefCell<bool> = const { RefCell::new(false) };
 }
 
 struct ViewContextGuard;
@@ -606,6 +617,9 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_GETMODIFY => return doc.modified as isize,
                 // Notepad++ defaults: tab width 4, real tabs, indent 0, UTF-8
                 // document view, no wrapping, top line 0.
+                SCI_GETFONTQUALITY => {
+                    return FONT_QUALITY.with(|cell| *cell.borrow() as isize)
+                }
                 SCI_GETTABWIDTH => return 4,
                 SCI_GETUSETABS => return 1,
                 SCI_GETINDENT => return 0,
@@ -1036,6 +1050,32 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_ISDARKMODEENABLED {
         return 0; // light mode default
+    }
+    if msg == NPPM_SETSMOOTHFONT {
+        // lParam 0 selects SC_EFF_QUALITY_DEFAULT, otherwise LCD-optimized.
+        let quality = if lp == 0 { 0 } else { 3 };
+        FONT_QUALITY.with(|cell| *cell.borrow_mut() = quality);
+        return 1;
+    }
+    if msg == NPPM_SETEDITORBORDEREDGE {
+        EDITOR_BORDER.with(|cell| *cell.borrow_mut() = lp == 1);
+        return 1;
+    }
+    if msg == NPPM_DISABLEAUTOUPDATE {
+        return 1;
+    }
+    if msg == NPPM_REMOVESHORTCUTBYCMDID {
+        // The bridge exposes no plugin shortcut table to remove.
+        return 0;
+    }
+    if msg == NPPM_DOCLISTDISABLEPATHCOLUMN || msg == NPPM_DOCLISTDISABLEEXTCOLUMN {
+        let off = lp != 0;
+        if msg == NPPM_DOCLISTDISABLEEXTCOLUMN {
+            DOCLIST_EXT_OFF.with(|cell| *cell.borrow_mut() = off);
+        } else {
+            DOCLIST_PATH_OFF.with(|cell| *cell.borrow_mut() = off);
+        }
+        return 1;
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in
