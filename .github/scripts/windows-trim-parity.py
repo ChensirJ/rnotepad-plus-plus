@@ -1548,6 +1548,8 @@ def main():
                             "frame": window_text(frame),
                             "rect": (rect.left, rect.top, rect.right, rect.bottom) if alive else None,
                             "bytes": contents() if alive else b"",
+                            "caret": (send(view, 2008), send(view, 2143), send(view, 2145))
+                            if alive else None,
                         }
 
                     def press(vk, ctrl=False, alt=False, shift=False):
@@ -1800,6 +1802,15 @@ def main():
                         label: ("1" if before["bytes"] == after["bytes"] else "0")
                         for label, before, after in rows
                     }
+                    dialog_caret_invariance = {
+                        label: ("1" if before["caret"] == after["caret"] else "0")
+                        for label, before, after in rows
+                        if label in dialog_keys
+                    }
+                    (root / "non-edit-dialog-caret-invariance.txt").write_text(
+                        "\n".join(f"{label}\t{value}"
+                                   for label, value in sorted(dialog_caret_invariance.items())) + "\n",
+                        encoding="utf-8", newline="\n")
                     (root / "non-edit-delivery-invariance.txt").write_text(
                         "\n".join(f"{label}\t{value}"
                                    for label, value in sorted(delivery_invariance.items())) + "\n",

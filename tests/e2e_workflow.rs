@@ -4205,6 +4205,23 @@ fn non_edit_accelerator_effects_match_notepadpp() {
             assert_eq!(value, "1", "{label} unexpectedly changed the document bytes");
         }
     }
+    // Every dialog-opening chord must also preserve the caret and selection.
+    let caret_invariance_path = root.join("non-edit-dialog-caret-invariance.txt");
+    if caret_invariance_path.is_file() {
+        let rows = std::fs::read_to_string(&caret_invariance_path).unwrap();
+        let pairs: Vec<(&str, &str)> = rows
+            .lines()
+            .filter_map(|line| line.split_once('\t'))
+            .collect();
+        assert!(
+            pairs.len() >= 8,
+            "expected caret/selection invariance rows for all dialog chords, got {}",
+            pairs.len()
+        );
+        for (label, value) in pairs {
+            assert_eq!(value, "1", "{label} changed the caret or selection");
+        }
+    }
     // Every dialog-opening chord must preserve the editor bytes exactly.
     let invariance_path = root.join("non-edit-dialog-invariance.txt");
     if invariance_path.is_file() {
