@@ -28,8 +28,8 @@ export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
 if [[ "$mode" == gutter-fold ]]; then
-    printf 'alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/original.txt"
-    printf 'ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/expected.txt"
+    printf 'ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/original.txt"
+    printf 'alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/expected.txt"
 elif [[ "$mode" == cursors-menu ]]; then
     printf 'needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/original.txt"
     printf 'NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/expected.txt"
@@ -154,8 +154,8 @@ if [[ "$mode" == gutter-fold ]]; then
     done
     xdotool mouseup 1
     sleep 0.3
-    xdotool key --clearmodifiers ctrl+shift+u
-    expect_event "RNP_GUI_STATUS Uppercased 1 selection(s)" "$first_line"
+    xdotool key --clearmodifiers ctrl+shift+l
+    expect_event "RNP_GUI_STATUS Lowercased 1 selection(s)" "$first_line"
     first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
     click "$save_x" "$save_y"
     expect_event RNP_GUI_SAVED "$first_line"

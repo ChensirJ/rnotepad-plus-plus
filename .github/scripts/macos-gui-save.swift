@@ -396,15 +396,15 @@ if mode == "print-pdf" {
     }
     up.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.3)
-    key(32, flags: [.maskCommand, .maskShift]) // Cmd+Shift+U
-    guard ask("RNP_GUI_STATUS Uppercased 1 selection(s)") else {
-        fail("Uppercase drag selection was not observed")
+    key(37, flags: [.maskCommand, .maskShift]) // Cmd+Shift+L
+    guard ask("RNP_GUI_STATUS Lowercased 1 selection(s)") else {
+        fail("Lowercase drag selection was not observed")
     }
     let saveOffset = logSize()
     clickControl(6)
     guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after drag selection") }
     let actual = try Data(contentsOf: document)
-    let expected = Data("ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n".utf8)
+    let expected = Data("alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n".utf8)
     guard actual == expected else {
         fail("Drag selection bytes mismatch: expected \(expected as NSData), got \(actual as NSData)")
     }

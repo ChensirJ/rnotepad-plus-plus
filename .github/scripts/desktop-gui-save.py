@@ -800,15 +800,15 @@ def windows_input(process, log, mode):
         user.mouse_event(4, 0, 0, 0, 0)
         time.sleep(0.3)
         offset = log.stat().st_size
-        press(ord("U"), 0x11, shift=True)
-        expect_action(process, log, b"RNP_GUI_STATUS Uppercased 1 selection(s)",
-                      "uppercase drag selection", offset=offset)
+        press(ord("L"), 0x11, shift=True)
+        expect_action(process, log, b"RNP_GUI_STATUS Lowercased 1 selection(s)",
+                      "lowercase drag selection", offset=offset)
         offset = log.stat().st_size
         click(*save)
         expect_action(process, log, b"RNP_GUI_SAVED", "Save after drag selection",
                       offset=offset)
         actual = (log.parent / "document.txt").read_bytes()
-        expected = b"ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
+        expected = b"alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n"
         if actual != expected:
             raise AssertionError(f"Drag selection bytes mismatch: expected {expected!r}, got {actual!r}")
         print("win32 GUI (gutter-fold): gutter folded/unfolded and drag selection saved exact bytes",
@@ -945,8 +945,8 @@ def main():
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
     if mode == "gutter-fold":
-        original = b"alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n"
-        expected = b"ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
+        original = b"ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
+        expected = b"alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n"
     elif mode == "cursors-menu":
         original = b"needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
         expected = b"NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n"
