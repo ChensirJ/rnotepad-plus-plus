@@ -374,7 +374,7 @@ static void reportHostMetadata() {
                     reinterpret_cast<WPARAM>(outFiles), reinterpret_cast<LPARAM>(sessionPath));
                 out0.resize(wcslen(out0.c_str()));
                 out1.resize(wcslen(out1.c_str()));
-                std::string hex;
+                std::string xml;
                 {
                     const HANDLE handle = CreateFileW(sessionPath, GENERIC_READ,
                         FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -382,20 +382,27 @@ static void reportHostMetadata() {
                         char buffer[4096];
                         DWORD got = 0;
                         while (ReadFile(handle, buffer, sizeof(buffer), &got, nullptr) && got) {
-                            static const char *digits = "0123456789abcdef";
-                            for (DWORD k = 0; k < got; ++k) {
-                                hex.push_back(digits[(buffer[k] >> 4) & 15]);
-                                hex.push_back(digits[buffer[k] & 15]);
-                            }
+                            xml.append(buffer, got);
                         }
                         CloseHandle(handle);
                     }
                 }
+                // Deterministic projection of the TinyXML session layout:
+                // exact declaration, CRLF separators, element order and the
+                // document's filename attribute.
+                const bool shape =
+                    xml.rfind("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\r\n<NotepadPlus>\r\n", 0) == 0 &&
+                    xml.find("    <Session activeView=\"0\">\r\n") != std::string::npos &&
+                    xml.find("        <mainView activeIndex=\"0\">\r\n") != std::string::npos &&
+                    xml.find("        <subView activeIndex=\"0\" />\r\n") != std::string::npos &&
+                    xml.find("    </Session>\r\n</NotepadPlus>\r\n") != std::string::npos &&
+                    xml.find("filename=\"" + toUtf8(docPath) + "\"") != std::string::npos &&
+                    xml.find("<File firstVisibleLine=\"") != std::string::npos;
                 report += "\nsessionwrite=" + std::to_string(saved != 0 ? 1 : 0) + "," +
                           std::to_string(sessionCount) + "," + std::to_string(valid ? 1 : 0) +
                           "," + std::to_string(gotFiles != 0 ? 1 : 0) + "," +
                           toUtf8(out0.c_str()) + "," + toUtf8(out1.c_str());
-                report += "\nsessionhex=" + hex;
+                report += "\nsessionshape=" + std::to_string(shape ? 1 : 0);
             }
         }
         report += "\nconf2=" + std::to_string(qualityBefore) + "," + std::to_string(smoothSet) +
