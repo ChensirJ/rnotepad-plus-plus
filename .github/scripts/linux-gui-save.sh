@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo) ;;
+    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -27,7 +27,10 @@ export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
-if [[ "$mode" == undo-redo ]]; then
+if [[ "$mode" == edit-keys ]]; then
+    printf 'seed text\n' > "$test_dir/original.txt"
+    printf 'alpha beta' > "$test_dir/expected.txt"
+elif [[ "$mode" == undo-redo ]]; then
     printf 'Before α\r\nKeep café\r\n' > "$test_dir/original.txt"
     printf 'After β' > "$test_dir/expected.txt"
 elif [[ "$mode" == *replace* ]]; then
@@ -111,6 +114,20 @@ if [[ "$mode" == undo-redo ]]; then
         cmp "$test_dir/$expected" "$test_dir/document.txt"
         echo "Linux GUI (undo-redo): $stage saved bytes match"
     done
+    exit 0
+fi
+if [[ "$mode" == edit-keys ]]; then
+    click "$editor_x" "$editor_y"
+    xdotool key --clearmodifiers ctrl+a
+    xdotool type --clearmodifiers --delay 20 "alpha beta"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    xdotool key --clearmodifiers ctrl+shift+l
+    expect_event "RNP_GUI_STATUS Lowercased 1 selection(s)" "$first_line"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$save_x" "$save_y"
+    expect_event RNP_GUI_SAVED "$first_line"
+    cmp "$test_dir/expected.txt" "$test_dir/document.txt"
+    echo "Linux GUI (edit-keys): native typing and lowercase chord saved alpha beta"
     exit 0
 fi
 if [[ "$mode" == open-tabs ]]; then

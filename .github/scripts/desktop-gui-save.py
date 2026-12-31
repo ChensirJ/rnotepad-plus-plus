@@ -275,11 +275,16 @@ def windows_input(process, log, mode):
             time.sleep(0.02)
         time.sleep(0.2)
 
-    def press(key, modifier=None):
+    def press(key, modifier=None, shift=False):
         if modifier is not None:
             user.keybd_event(modifier, 0, 0, 0)
+        if shift:
+            user.keybd_event(0x10, 0, 0, 0)
         user.keybd_event(key, 0, 0, 0)
+        time.sleep(0.03)
         user.keybd_event(key, 0, 2, 0)
+        if shift:
+            user.keybd_event(0x10, 0, 2, 0)
         if modifier is not None:
             user.keybd_event(modifier, 0, 2, 0)
         time.sleep(0.15)
@@ -733,6 +738,37 @@ def windows_input(process, log, mode):
             raise AssertionError(f"Native plugin Save mismatch: expected {expected!r}, got {actual!r}")
         print("win32 GUI (native-plugin): scanned DLL command and saved appended bytes", flush=True)
         return
+    if mode == "edit-keys":
+        editor = locator(b"RNP_GUI_EDITOR")
+        click(*editor)
+        time.sleep(0.3)
+        offset = log.stat().st_size
+        press(ord("A"), 0x11)
+        for key in "alpha beta":
+            vk = 0x20 if key == " " else ord(key.upper())
+            user.keybd_event(vk, 0, 0, 0)
+            time.sleep(0.02)
+            user.keybd_event(vk, 0, 2, 0)
+            time.sleep(0.02)
+        time.sleep(0.2)
+        expect_action(process, log, b"RNP_GUI_EDITED_BYTES 10",
+                      "typed editor input", offset=offset)
+        offset = log.stat().st_size
+        press(ord("A"), 0x11)
+        press(ord("L"), 0x11, shift=True)
+        expect_action(process, log, b"RNP_GUI_STATUS Lowercased 1 selection(s)",
+                      "lowercase selection chord", offset=offset)
+        offset = log.stat().st_size
+        click(*save)
+        expect_action(process, log, b"RNP_GUI_SAVED", "Save after keyboard edits",
+                      offset=offset)
+        actual = (log.parent / "document.txt").read_bytes()
+        if actual != b"alpha beta":
+            raise AssertionError(
+                f"Keyboard edit Save mismatch: expected b'alpha beta', got {actual!r}")
+        print("win32 GUI (edit-keys): native typing and lowercase chord saved alpha beta",
+              flush=True)
+        return
     if mode != "save":
         click(*find, hover="find")
         type_letters("needle")
@@ -767,7 +803,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view", "edit-keys"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -779,6 +815,8 @@ def main():
     elif mode in ("replace-save", "miss-replace", "miss-save"):
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
+    if mode == "edit-keys":
+        original, expected = b"seed text\n", b"alpha beta"
     with tempfile.TemporaryDirectory(prefix="rnp-gui-", ignore_cleanup_errors=True) as directory:
         root = Path(directory).resolve(strict=True)
         document = root / "document.txt"
@@ -802,7 +840,7 @@ def main():
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
-                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view"):
+                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view", "edit-keys"):
                         return 0
                     if mode == "print-pdf" and os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
                         deadline = time.monotonic() + 10
@@ -817,9 +855,11 @@ def main():
                     if mode == "save":
                         editor = wait_for_gui_log(process, log, rb"^RNP_GUI_EDITOR (\d+) (\d+)\r?$", "editor coordinates")
                         coordinates = [int(editor[1]), int(editor[2]), *coordinates[-2:]]
+                    elif mode == "edit-keys":
+                        coordinates = [*coordinates[:6], *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
                                     str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=150)
-                    if mode in ("open-tabs", "undo-redo", "close-tab"):
+                    if mode in ("open-tabs", "undo-redo", "close-tab", "edit-keys"):
                         return 0
                     if mode == "save":
                         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")

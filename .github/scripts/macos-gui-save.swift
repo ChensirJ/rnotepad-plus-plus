@@ -337,6 +337,43 @@ if mode == "print-pdf" {
         previous = expected
         print("darwin GUI (undo-redo): \(stage) saved bytes match")
     }
+} else if mode == "edit-keys" {
+    guard points.count == 8 else { fail("Expected locators for edit-keys") }
+    let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")
+    clickLocator("RNP_GUI_EDITOR")
+    Thread.sleep(forTimeInterval: 0.2)
+    key(0, flags: .maskCommand) // Cmd+A
+    for code: CGKeyCode in [0, 37, 35, 4, 0, 49, 11, 14, 17, 0] { key(code) } // alpha beta
+    var typed = false
+    for _ in 0..<100 {
+        if let text = try? String(contentsOf: log, encoding: .utf8),
+           text.split(whereSeparator: \.isNewline).contains("RNP_GUI_EDITED_BYTES 10") {
+            typed = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard typed else { fail("Typed input was not observed") }
+    key(0, flags: .maskCommand) // Cmd+A
+    key(37, flags: [.maskCommand, .maskShift]) // Cmd+Shift+L
+    var lowered = false
+    for _ in 0..<100 {
+        if let text = try? String(contentsOf: log, encoding: .utf8),
+           text.split(whereSeparator: \.isNewline).contains("RNP_GUI_STATUS Lowercased 1 selection(s)") {
+            lowered = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard lowered else { fail("Lowercase selection chord was not observed") }
+    let saveOffset = logSize()
+    clickControl(6)
+    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after keyboard edits") }
+    let actual = try Data(contentsOf: document)
+    guard actual == Data("alpha beta".utf8) else {
+        fail("Keyboard edit Save mismatch: expected alpha beta, got \(actual as NSData)")
+    }
+    print("darwin GUI (edit-keys): native typing and lowercase chord saved alpha beta")
 } else if mode == "save" {
     guard points.count == 4 else {
         fail("Expected window-relative editor and Save coordinates")
