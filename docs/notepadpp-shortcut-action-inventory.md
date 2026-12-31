@@ -137,9 +137,12 @@ bookmark toggle/removal and next/previous with wrap, matching brace jump and
 selection, fold all/unfold all, fold/unfold current line and level 1/2,
 tab-next/tab-previous/tab-move-forward, and reload from disk. That run logged
 `Notepad++ v8.8.8 non-edit accelerator per-command effects: bookmarks, matching
-braces, folding, tabs and reload match; trace rows 29`. The remaining bindings
-still have foreground/window/rect traces rather than per-command editable-state
-side-effect comparisons; that deeper comparison remains pending.
+braces, folding, tabs and reload match; trace rows 29`. Every one of the 83 default
+bindings now carries per-binding oracle rows: byte-invariance (`non-edit-delivery-invariance.txt`),
+caret/selection before/after (`non-edit-delivery-caret.txt`), window geometry and frame caption
+before/after (`non-edit-delivery-window.txt`, run 53045002831), and either a dialog/state
+observation or an official effect row (`non-edit-binding-results.txt`, 82/83 effect-oracle,
+only `Alt+F4` delivery-only).
 
 | Command | Default shortcut | Native accelerator parity |
 |---|---|---|
