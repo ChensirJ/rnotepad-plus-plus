@@ -770,48 +770,31 @@ def windows_input(process, log, mode):
               flush=True)
         return
     if mode == "menu-edit":
-        def click_with_ctrl(x, y):
-            user.keybd_event(0x11, 0, 0, 0)
-            time.sleep(0.05)
-            click(x, y)
-            user.keybd_event(0x11, 0, 2, 0)
+        def open_edit_item(locator_name):
+            click(*locator(b"RNP_GUI_EDIT_MENU"))
             time.sleep(0.2)
-        def line_point(number):
-            match = wait_for_gui_log(process, log,
-                rb"^RNP_GUI_EDITOR_LINE " + str(number).encode() + rb" (\d+) (\d+)\r?$",
-                f"editor line {number}")
-            return int(match[1]), int(match[2])
-        # Native Edit menu: trim trailing whitespace.
-        click(*locator(b"RNP_GUI_EDIT_MENU"))
-        time.sleep(0.2)
-        click(*locator(b"RNP_GUI_EDIT_TRIM"))
-        expect_action(process, log, b"RNP_GUI_STATUS Trimmed whitespace on 4 line(s)",
+            click(*locator(locator_name))
+        # Native Edit menu: Trim Trailing Space, save, then Trim Leading Space.
+        open_edit_item(b"RNP_GUI_EDIT_TRIM")
+        expect_action(process, log, b"RNP_GUI_STATUS Trimmed whitespace on 3 line(s)",
                       "Edit menu Trim Trailing Space")
         offset = log.stat().st_size
         click(*save)
-        expect_action(process, log, b"RNP_GUI_SAVED", "Save after menu trim", offset=offset)
+        expect_action(process, log, b"RNP_GUI_SAVED", "Save after trailing trim", offset=offset)
         actual = (log.parent / "document.txt").read_bytes()
-        if actual != b"one\ntwo\nthree\nfour\n":
-            raise AssertionError(f"Menu trim bytes mismatch: got {actual!r}")
-        # Multi-cursor: click line 1 then Ctrl+click line 3, delete both lines.
-        click(*line_point(1))
-        time.sleep(0.2)
-        click_with_ctrl(*line_point(3))
-        expect_action(process, log, b"RNP_GUI_STATUS Added mouse cursor at byte",
-                      "second mouse cursor")
-        offset = log.stat().st_size
-        press(ord("K"), 0x11, shift=True)
-        expect_action(process, log, b"RNP_GUI_STATUS Deleted 2 line(s)",
-                      "multi-cursor line delete", offset=offset)
+        if actual != b" one\n two\n three\n":
+            raise AssertionError(f"Trailing trim bytes mismatch: got {actual!r}")
+        open_edit_item(b"RNP_GUI_EDIT_TRIM_LEADING")
+        expect_action(process, log, b"RNP_GUI_STATUS Trimmed whitespace on 3 line(s)",
+                      "Edit menu Trim Leading Space")
         offset = log.stat().st_size
         click(*save)
-        expect_action(process, log, b"RNP_GUI_SAVED", "Save after multi-cursor delete",
-                      offset=offset)
+        expect_action(process, log, b"RNP_GUI_SAVED", "Save after leading trim", offset=offset)
         actual = (log.parent / "document.txt").read_bytes()
-        expected = b"two\nfour\n"
+        expected = b"one\ntwo\nthree\n"
         if actual != expected:
-            raise AssertionError(f"Multi-cursor bytes mismatch: expected {expected!r}, got {actual!r}")
-        print("win32 GUI (menu-edit): Edit menu trim and multi-cursor delete saved exact bytes",
+            raise AssertionError(f"Leading trim bytes mismatch: expected {expected!r}, got {actual!r}")
+        print("win32 GUI (menu-edit): Edit menu trailing and leading trim saved exact bytes",
               flush=True)
         return
     if mode != "save":
@@ -863,8 +846,8 @@ def main():
     if mode == "edit-keys":
         original, expected = b"seed text\n", b"alpha beta"
     elif mode == "menu-edit":
-        original = b"one \ntwo \nthree \nfour \n"
-        expected = b"two\nfour\n"
+        original = b" one \n two \n three \n"
+        expected = b"one\ntwo\nthree\n"
     with tempfile.TemporaryDirectory(prefix="rnp-gui-", ignore_cleanup_errors=True) as directory:
         root = Path(directory).resolve(strict=True)
         document = root / "document.txt"

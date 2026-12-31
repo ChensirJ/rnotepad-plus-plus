@@ -28,8 +28,8 @@ export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
 if [[ "$mode" == menu-edit ]]; then
-    printf 'one \ntwo \nthree \nfour \n' > "$test_dir/original.txt"
-    printf 'two\nfour\n' > "$test_dir/expected.txt"
+    printf ' one \n two \n three \n' > "$test_dir/original.txt"
+    printf 'one\ntwo\nthree\n' > "$test_dir/expected.txt"
 elif [[ "$mode" == edit-keys ]]; then
     printf 'seed text\n' > "$test_dir/original.txt"
     printf 'alpha beta' > "$test_dir/expected.txt"
@@ -120,35 +120,29 @@ if [[ "$mode" == undo-redo ]]; then
     exit 0
 fi
 if [[ "$mode" == menu-edit ]]; then
-    edit_menu=$(read_locator RNP_GUI_EDIT_MENU)
-    read -r edit_menu_x edit_menu_y <<< "$edit_menu"
-    trim=$(read_locator RNP_GUI_EDIT_TRIM)
-    read -r trim_x trim_y <<< "$trim"
-    click "$edit_menu_x" "$edit_menu_y"
-    click "$trim_x" "$trim_y"
-    expect_event "RNP_GUI_STATUS Trimmed whitespace on 4 line(s)"
+    open_edit_item() {
+        local menu item
+        menu=$(read_locator RNP_GUI_EDIT_MENU)
+        read -r menu_x menu_y <<< "$menu"
+        first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+        click "$menu_x" "$menu_y"
+        item=$(read_locator "$1")
+        read -r item_x item_y <<< "$item"
+        click "$item_x" "$item_y"
+        expect_event "RNP_GUI_STATUS Trimmed whitespace on 3 line(s)" "$first_line"
+    }
+    open_edit_item RNP_GUI_EDIT_TRIM
     first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
     click "$save_x" "$save_y"
     expect_event RNP_GUI_SAVED "$first_line"
-    printf 'one\ntwo\nthree\nfour\n' > "$test_dir/trimmed.expected"
-    cmp "$test_dir/trimmed.expected" "$test_dir/document.txt"
-    line1=$(read_locator "RNP_GUI_EDITOR_LINE 1")
-    read -r l1_x l1_y <<< "$line1"
-    line3=$(read_locator "RNP_GUI_EDITOR_LINE 3")
-    read -r l3_x l3_y <<< "$line3"
-    click "$l1_x" "$l1_y"
-    xdotool keydown ctrl
-    click "$l3_x" "$l3_y"
-    xdotool keyup ctrl
-    expect_event "RNP_GUI_STATUS Added mouse cursor at byte"
-    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
-    xdotool key --clearmodifiers ctrl+shift+k
-    expect_event "RNP_GUI_STATUS Deleted 2 line(s)" "$first_line"
+    printf ' one\n two\n three\n' > "$test_dir/trailing.expected"
+    cmp "$test_dir/trailing.expected" "$test_dir/document.txt"
+    open_edit_item RNP_GUI_EDIT_TRIM_LEADING
     first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
     click "$save_x" "$save_y"
     expect_event RNP_GUI_SAVED "$first_line"
     cmp "$test_dir/expected.txt" "$test_dir/document.txt"
-    echo "Linux GUI (menu-edit): Edit menu trim and multi-cursor delete saved exact bytes"
+    echo "Linux GUI (menu-edit): Edit menu trailing and leading trim saved exact bytes"
     exit 0
 fi
 if [[ "$mode" == edit-keys ]]; then

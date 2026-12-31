@@ -2303,7 +2303,18 @@ impl eframe::App for RNotepadApp {
                         egui::ScrollArea::vertical()
                             .max_height(420.0)
                             .show(ui, |ui| {
-                                let trim_leading = ui.button("Trim Leading Space").clicked();
+                                let trim_leading_button = ui.button("Trim Leading Space");
+                                if report_gui_test {
+                                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                        let point =
+                                            (trim_leading_button.rect.center() + offset) * scale;
+                                        eprintln!(
+                                            "RNP_GUI_EDIT_TRIM_LEADING {:.0} {:.0}",
+                                            point.x, point.y
+                                        );
+                                    }
+                                }
+                                let trim_leading = trim_leading_button.clicked();
                                 let trim_trailing_button = ui.button("Trim Trailing Space");
                                 if report_gui_test {
                                     if let Some((offset, scale)) = gui_test_coordinates(ctx) {
@@ -3828,20 +3839,6 @@ impl eframe::App for RNotepadApp {
                                         .get(logical_line)
                                         .copied()
                                         .unwrap_or(logical_line + 1);
-                                    if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
-                                        && line <= 8
-                                    {
-                                        if let Some((offset, scale)) = gui_test_coordinates(ctx) {
-                                            let point =
-                                                (egui::pos2(rect.left() + 2.0, rect.center().y)
-                                                    + offset)
-                                                    * scale;
-                                            eprintln!(
-                                                "RNP_GUI_EDITOR_LINE {} {:.0} {:.0}",
-                                                line, point.x, point.y
-                                            );
-                                        }
-                                    }
                                     let bounds = egui::Rect::from_min_max(
                                         egui::pos2(gutter.left(), rect.top()),
                                         egui::pos2(gutter.right(), rect.bottom()),
