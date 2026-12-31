@@ -153,7 +153,7 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("docindex=0"), "missing current doc index: {text}");
     assert!(text.contains("cmdline=1"), "missing command line contract: {text}");
     assert!(
-        text.contains("langs=0,1,81,0,-1,0,46180,4,Rust,9,Rust file"),
+        text.contains("langs=0,1,81,0,-1,2,46180,4,Rust,9,Rust file"),
         "missing language metadata: {text}"
     );
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");

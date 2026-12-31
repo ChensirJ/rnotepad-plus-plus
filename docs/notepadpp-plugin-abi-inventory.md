@@ -87,7 +87,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETNBOPENFILES` | 2031 | Return open-document counts for `ALL_OPEN_FILES` (0), `PRIMARY_VIEW` (1), `SECOND_VIEW` (2); other view types return 0 | Host metadata fixture (primary view count, secondary view count, invalid view type) |
 | `NPPM_GETCURRENTDOCINDEX` | 2047 | Return the active tab index for `MAIN_VIEW` (0) and `-1` for a hidden `SUB_VIEW` (1) | Host metadata fixture (main view active tab index) |
 | `NPPM_GETCURRENTCMDLINE` | 2133 | Return the command-line length; copy UTF-16 text only when the caller buffer fits, returning 0 when it does not | Host metadata fixture (`cmdline=1`, contract checked for both hosts) |
-| `NPPM_GETNBUSERLANG` | 2046 | Return the user-language count (0) and write `IDM_LANG_USER` (46180) when `lParam` is non-null | Host metadata fixture (`langs=...,0,46180,...`) |
+| `NPPM_GETNBUSERLANG` | 2046 | Return the default user-language count (2) and write `IDM_LANG_USER` (46180) when `lParam` is non-null | Host metadata fixture (`langs=...,2,46180,...`) |
 | `NPPM_GETBUFFERLANGTYPE` | 2088 | Return a buffer's `LangType`, `-1` for invalid buffer IDs | Host metadata fixture (`langs=0,1,81,...`) |
 | `NPPM_SETBUFFERLANGTYPE` | 2089 | Set a buffer's `LangType`, rejecting `L_USER` and invalid IDs/types | Host metadata fixture (`setInvalid=0`) |
 | `NPPM_GETLANGUAGENAME` | 2107 | Copy the short language name and return its UTF-16 length (e.g. `Rust`) | Host metadata fixture (`nameLen=4,Rust`) |

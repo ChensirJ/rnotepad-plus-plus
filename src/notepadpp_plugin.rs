@@ -854,12 +854,12 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         });
     }
     if msg == NPPM_GETNBUSERLANG {
-        // No user-defined languages in the model; official returns 0 and
-        // writes IDM_LANG_USER (46180) when lParam is non-null.
+        // Notepad++ v8.8.8 ships two built-in user-defined language slots in
+        // its default configuration; lParam receives IDM_LANG_USER (46180).
         if lp != 0 {
             (lp as *mut i32).write(46180);
         }
-        return 0;
+        return 2;
     }
     if msg == NPPM_GETWINDOWSVERSION {
         return 15; // WV_WIN10 on the supported Windows x64 host
