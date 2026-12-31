@@ -160,6 +160,23 @@ static void reportHostMetadata() {
         report += "\nshortcut=" + std::to_string(scInvalid) + "," + std::to_string(scUnknown);
         report += "\nsession=" + std::to_string(sessionFiles) + "," +
                   std::to_string(sessionValid);
+        const auto appDataAllowed = SendMessageW(host._nppHandle,
+                                                 NPPM_GETAPPDATAPLUGINSALLOWED, 0, 0);
+        const auto langFileLength = static_cast<size_t>(
+            SendMessageW(host._nppHandle, NPPM_GETNATIVELANGFILENAME, 0, 0));
+        char langFile[64] = {};
+        const auto langFileCopied = static_cast<size_t>(
+            SendMessageW(host._nppHandle, NPPM_GETNATIVELANGFILENAME,
+                         ARRAYSIZE(langFile), reinterpret_cast<LPARAM>(langFile)));
+        const auto langFileShort = SendMessageW(host._nppHandle,
+                                                NPPM_GETNATIVELANGFILENAME, 4,
+                                                reinterpret_cast<LPARAM>(langFile));
+        const bool langFileContract = langFileCopied == langFileLength &&
+                                      strlen(langFile) == langFileLength &&
+                                      langFileShort == 0;
+        report += "\nappdata=" + std::to_string(appDataAllowed ? 1 : 0);
+        report += "\nnativeLang=" + std::string(toUtf8(std::wstring(langFile, langFile + langFileLength).c_str()));
+        report += "\nnativeLangContract=" + std::to_string(langFileContract ? 1 : 0);
     }
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));

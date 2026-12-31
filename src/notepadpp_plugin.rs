@@ -56,6 +56,8 @@ const NPPM_GETEDITORDEFAULTFOREGROUNDCOLOR: u32 = 2114;
 const NPPM_GETEDITORDEFAULTBACKGROUNDCOLOR: u32 = 2115;
 const NPPM_GETSHORTCUTBYCMDID: u32 = 2100;
 const NPPM_GETNBSESSIONFILES: u32 = 2037;
+const NPPM_GETNATIVELANGFILENAME: u32 = 2140;
+const NPPM_GETAPPDATAPLUGINSALLOWED: u32 = 2111;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -877,6 +879,24 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             (wp as *mut i32).write(0);
         }
         return 0;
+    }
+    if msg == NPPM_GETAPPDATAPLUGINSALLOWED {
+        // The bridge does not run in local-config mode, so %APPDATA% plugins
+        // are allowed, matching a default Notepad++ v8.8.8 install.
+        return 1;
+    }
+    if msg == NPPM_GETNATIVELANGFILENAME {
+        // Native language file name is ASCII in the official ABI; the CI
+        // configuration uses english.xml. lParam copies only when it fits.
+        let text = b"english.xml";
+        if lp != 0 {
+            if text.len() >= wp {
+                return 0;
+            }
+            ptr::copy_nonoverlapping(text.as_ptr(), lp as *mut u8, text.len());
+            (lp as *mut u8).add(text.len()).write(0);
+        }
+        return text.len() as isize;
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in
