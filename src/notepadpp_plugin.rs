@@ -1279,16 +1279,15 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             return 0;
         }
         // Win64 tTbData layout: hClient(0), pszName(8), dlgID(16)+pad,
-        // uMask(24), hIconTab(32), pszAddInfo(40), rcFloat(48..80),
-        // iPrevCont(80)+pad, pszModuleName(88). Read each pointer with its
-        // own aligned offset (the packed x64 ABI, matching Docking.h).
+        // uMask(24), hIconTab(32), pszAddInfo(40), rcFloat(48..64),
+        // iPrevCont(64)+pad, pszModuleName(72).
         let name = unsafe {
             let ptr = *(lp as *const *const u16).add(1);
             if ptr.is_null() { String::new() } else { wide_string(ptr) }
         };
         let module = unsafe {
             let base = lp as *const u8;
-            let ptr = *(base.add(88) as *const *const u16);
+            let ptr = *(base.add(72) as *const *const u16);
             if ptr.is_null() { String::new() } else { wide_string(ptr) }
         };
         DOCK_PANELS.with(|slot| {
