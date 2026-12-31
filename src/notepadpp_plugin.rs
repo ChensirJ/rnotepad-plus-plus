@@ -1224,28 +1224,39 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         }
         let path = wide_string(lp as *const u16);
         let normalized = path.replace('/', "\\").to_lowercase();
+        let target = VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let views = borrow.as_ref()?;
+            views.documents.iter().position(|doc| {
+                doc.as_ref()
+                    .and_then(|doc| doc.path.as_ref())
+                    .is_some_and(|candidate| {
+                        candidate.replace('/', "\\").to_lowercase() == normalized
+                    })
+            })
+        });
+        let Some(index) = target else { return 0 };
+        let stored = VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            borrow.as_ref().and_then(|views| {
+                views.documents[index].as_ref().and_then(|doc| doc.path.clone())
+            })
+        });
+        let Some(stored) = stored else { return 0 };
+        let Ok(bytes) = std::fs::read(&stored) else { return 0 };
         return VIEWS.with(|slot| {
-            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
-            for (index, doc) in views.documents.iter_mut().enumerate() {
-                if let Some(candidate) = doc.as_ref().and_then(|doc| doc.path.as_ref()) {
-                    if candidate.replace('/', "\\").to_lowercase() == normalized {
-                        if let Some(stored) = doc.as_ref().and_then(|doc| doc.path.as_ref()) {
-                            if let Ok(bytes) = std::fs::read(stored) {
-                                if let Some(doc) = views.documents[index].as_mut() {
-                                    let clamp = doc.bytes.len().min(bytes.len());
-                                    doc.bytes = bytes;
-                                    doc.modified = false;
-                                    doc.selection = (doc.selection.start.min(clamp))
-                                        ..(doc.selection.end.min(clamp));
-                                    doc.target = 0..0;
-                                }
-                                return 1;
-                            }
-                        }
-                    }
-                }
-            }
-            0
+            let mut borrow = slot.borrow_mut();
+            let Some(doc) = borrow.as_mut().and_then(|views| views.documents[index].as_mut())
+            else {
+                return 0;
+            };
+            let clamp = doc.bytes.len().min(bytes.len());
+            doc.bytes = bytes;
+            doc.modified = false;
+            doc.selection =
+                (doc.selection.start.min(clamp))..(doc.selection.end.min(clamp));
+            doc.target = 0..0;
+            1
         });
     }
     if msg == NPPM_DMMREGASDCKDLG {
@@ -1291,13 +1302,13 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_DMMSHOW || msg == NPPM_DMMHIDE || msg == NPPM_DMMUPDATEDISPINFO {
         if msg != NPPM_DMMUPDATEDISPINFO {
-            let visible = if msg == NPPM_DMMSHOW { 1 } else { 0 };
+            let wanted = msg == NPPM_DMMSHOW;
             DOCK_VISIBLE.with(|slot| {
                 let mut map = slot.borrow_mut();
                 if let Some(entry) = map.iter_mut().find(|(client, _)| *client == lp) {
-                    if msg == NPPM_DMMSHOW { entry.1 = true; } else { entry.1 = false; }
+                    entry.1 = wanted;
                 } else {
-                    map.push((lp, visible == 1));
+                    map.push((lp, wanted));
                 }
             });
         }
