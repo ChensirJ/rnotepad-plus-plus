@@ -260,11 +260,11 @@ static void reportHostMetadata() {
                   "," + std::to_string(darkColors.hotEdge) + "," +
                   std::to_string(darkColors.disabledEdge);
         wchar_t sessionProbe[2048];
-        const auto sessionFiles = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES,
-                                               reinterpret_cast<WPARAM>(&sessionProbe),
-                                               reinterpret_cast<LPARAM>(L"Z:\\rnp-missing-session.xml"));
+        const auto sessionFromFile = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES,
+                                                  reinterpret_cast<WPARAM>(&sessionProbe),
+                                                  reinterpret_cast<LPARAM>(L"Z:\\rnp-missing-session.xml"));
         const auto sessionEmpty = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES, 0, 0);
-        report += "\nsessionfiles=" + std::to_string(sessionFiles) + "," +
+        report += "\nsessionfiles=" + std::to_string(sessionFromFile) + "," +
                   std::to_string(sessionEmpty);
         const auto saveSessionNull = SendMessageW(host._nppHandle, NPPM_SAVESESSION,
                                                   0, 0);
