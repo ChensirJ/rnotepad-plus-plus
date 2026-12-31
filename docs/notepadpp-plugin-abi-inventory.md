@@ -117,8 +117,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_DOCLISTDISABLEPATHCOLUMN` / `NPPM_DOCLISTDISABLEEXTCOLUMN` | 2126/2113 | Toggle document-list path/extension columns and return `TRUE` | Host metadata fixture (`conf2=...,1,1`) |
 | `NPPM_GETDARKMODECOLORS` | 2132 | Write the 12 `NppDarkMode::Colors` COLORREFs for the default black tone when `wParam==48` and `lParam!=NULL`; return `0` for wrong size/null | Host metadata fixture (`dark=1,0,0,...`) |
 | `NPPM_GETSESSIONFILES` | 2038 | Copy each `<File filename>` path into the caller's `wchar_t**` array and return `TRUE`; `FALSE` for null/empty/unreadable sessions | Host metadata fixture (`sessionfiles=0,0` for a missing path; `sessionwrite=...,1,1,<doc>,...`) |
-| `NPPM_SAVESESSION` | 2039 | Write a TinyXML-compatible `NotepadPlus/Session` XML for the `sessionInfo*` files that exist and return the session path pointer; `NULL` for null/empty paths | Host metadata fixture (`sessionwrite=1,1,1,1,<doc>,...`, `sessionhex` byte-compared against the official host) |
-| `NPPM_SAVECURRENTSESSION` | 2040 | Write a session XML for all currently open documents with paths and return the session path pointer; `NULL` for null/empty paths | Bridge implementation (covered via `NPPM_SAVESESSION` fixture) |
+| `NPPM_SAVESESSION` | 2039 | Write a TinyXML-compatible `NotepadPlus/Session` XML for the `sessionInfo*` files that exist and return the session path pointer; `NULL` for null/empty paths | Host metadata fixture (`sessionwrite=1,1,1,1,<doc>,...`, `sessionshape=1` deterministic TinyXML layout/escaping check in both hosts) |
+| `NPPM_SAVECURRENTSESSION` | 2040 | Write a session XML for all currently open documents with paths and return the session path pointer; `NULL` for null/empty paths | Standalone dual-host fixture (`currentsession=1,1,1,1,1`, run [53002229607](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53002229607)) |
 | `NPPM_LOADSESSION` | 2058 | Return `TRUE` unconditionally, mirroring the official handler even when the session file is missing | Host metadata fixture (`fileops=...` last field) |
 | `NPPM_SWITCHTOFILE` | 2061 | Switch the active buffer to a matching path and return `TRUE`, else `FALSE` | Host metadata fixture (`fileops=1,0,...`) |
 | `NPPM_RELOADFILE` | 2060 | Reload a matching document from disk and return `TRUE`, else `FALSE` | Host metadata fixture (`fileops=...,1,0,...`) |
@@ -189,9 +189,10 @@ box + list box) and a modeless dialog registered through
 - The Windows GUI native-plugin scan, command invocation and Save-to-disk path now passes in
   [Windows job 162519672781](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52529694915/job/162519672781)
   (log: `win32 GUI (native-plugin): scanned DLL command and saved appended bytes`).
-  Plugin-native dialogs/windows rendered by a DLL are exercised by the single-control and
-  multi-control (edit + checkbox + Apply/Cancel) dialog fixtures; larger control sets and
-  modeless plugin windows remain uncovered.
+  Plugin-native dialogs/windows rendered by a DLL are exercised by the single-control,
+  multi-control (edit + checkbox + Apply/Cancel), rich-control (edit + checkbox + radio +
+  combo + list) and modeless (`NPPM_MODELESSDIALOG`) dialog fixtures; larger control sets
+  beyond those remain uncovered.
 - `NPPM_GETNPPDIRECTORY`, `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETPLUGINHOMEPATH`,
   `NPPM_ALLOCATECMDID`, `NPPM_ALLOCATEMARKER`, `NPPM_ALLOCATEINDICATOR`,
   `NPPM_SETMENUITEMCHECK`, `NPPM_GETMENUHANDLE` and the unknown-module failure of
