@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <string>
 #include "PluginInterface.h"
+#include "Docking.h"
 
 static NppData host;
 
@@ -241,6 +242,69 @@ static void reportHostMetadata() {
                 errorBackground, text, darkerText, disabledText, linkText, edge,
                 hotEdge, disabledEdge;
         } darkColors{};
+        // File switch/save/reload and docking host messages. The active
+        // buffer is queried after the plugin's own edits so the save path is
+        // exercised on modified bytes; restore the original bytes afterwards.
+        wchar_t docPath[2048] = {};
+        DWORD docPathLen = GetEnvironmentVariableW(L"RNP_HOST_METADATA_DOCUMENT",
+            docPath, ARRAYSIZE(docPath));
+        if (!docPathLen) {
+            // Official runs have no env var; use the active document path.
+            SendMessageW(host._nppHandle, NPPM_GETFULLCURRENTPATH,
+                         ARRAYSIZE(docPath), reinterpret_cast<LPARAM>(docPath));
+            docPathLen = wcslen(docPath);
+        }
+        const auto switchSame = docPathLen
+            ? SendMessageW(host._nppHandle, NPPM_SWITCHTOFILE, 0,
+                           reinterpret_cast<LPARAM>(docPath)) : -1;
+        const auto switchMissing = SendMessageW(host._nppHandle, NPPM_SWITCHTOFILE, 0,
+            reinterpret_cast<LPARAM>(L"Z:\\rnp-missing-file.txt"));
+        const auto reloadSame = docPathLen
+            ? SendMessageW(host._nppHandle, NPPM_RELOADFILE, 0,
+                           reinterpret_cast<LPARAM>(docPath)) : -1;
+        const auto reloadMissing = SendMessageW(host._nppHandle, NPPM_RELOADFILE, 0,
+            reinterpret_cast<LPARAM>(L"Z:\\rnp-missing-file.txt"));
+        const auto saveCurrent = SendMessageW(host._nppHandle, NPPM_SAVECURRENTFILE, 0, 0);
+        const auto saveAll = SendMessageW(host._nppHandle, NPPM_SAVEALLFILES, 0, 0);
+        const auto loadSessionMissing = SendMessageW(host._nppHandle, NPPM_LOADSESSION, 0,
+            reinterpret_cast<LPARAM>(L"Z:\\rnp-missing-session.xml"));
+        HWND panel = CreateWindowExW(0, L"STATIC", L"Parity Panel",
+            WS_OVERLAPPED, 0, 0, 100, 40, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        tTbData data{};
+        data.hClient = panel;
+        data.pszName = L"Parity Panel";
+        data.dlgID = 9001;
+        data.uMask = DWS_DF_CONT_LEFT;
+        data.pszModuleName = L"ParityHost.dll";
+        const auto dmmRegister = SendMessageW(host._nppHandle, NPPM_DMMREGASDCKDLG, 0,
+                                              reinterpret_cast<LPARAM>(&data));
+        const auto dmmByName = SendMessageW(host._nppHandle, NPPM_DMMGETPLUGINHWNDBYNAME,
+            reinterpret_cast<WPARAM>(L"Parity Panel"),
+            reinterpret_cast<LPARAM>(L"ParityHost.dll"));
+        const auto dmmByNameModuleOnly = SendMessageW(host._nppHandle,
+            NPPM_DMMGETPLUGINHWNDBYNAME, 0, reinterpret_cast<LPARAM>(L"ParityHost.dll"));
+        const auto dmmMissing = SendMessageW(host._nppHandle, NPPM_DMMGETPLUGINHWNDBYNAME,
+            reinterpret_cast<WPARAM>(L"Other Panel"),
+            reinterpret_cast<LPARAM>(L"ParityHost.dll"));
+        const auto dmmShow = SendMessageW(host._nppHandle, NPPM_DMMSHOW, 0,
+                                          reinterpret_cast<LPARAM>(panel));
+        const auto dmmHide = SendMessageW(host._nppHandle, NPPM_DMMHIDE, 0,
+                                          reinterpret_cast<LPARAM>(panel));
+        const auto dmmUpdate = SendMessageW(host._nppHandle, NPPM_DMMUPDATEDISPINFO, 0,
+                                            reinterpret_cast<LPARAM>(panel));
+        const auto dmmViewOther = SendMessageW(host._nppHandle, NPPM_DMMVIEWOTHERTAB, 0,
+                                               reinterpret_cast<LPARAM>(L"Parity Panel"));
+        if (panel) DestroyWindow(panel);
+        report += "\nfileops=" + std::to_string(switchSame) + "," +
+                  std::to_string(switchMissing) + "," + std::to_string(reloadSame) + "," +
+                  std::to_string(reloadMissing) + "," + std::to_string(saveCurrent) + "," +
+                  std::to_string(saveAll) + "," + std::to_string(loadSessionMissing);
+        report += "\ndocking=" + std::to_string(dmmRegister) + "," +
+                  std::to_string(dmmByName != 0 ? 1 : 0) + "," +
+                  std::to_string(dmmByNameModuleOnly != 0 ? 1 : 0) + "," +
+                  std::to_string(dmmMissing != 0 ? 1 : 0) + "," + std::to_string(dmmShow) +
+                  "," + std::to_string(dmmHide) + "," + std::to_string(dmmUpdate) + "," +
+                  std::to_string(dmmViewOther);
         const auto darkOk = SendMessageW(host._nppHandle, NPPM_GETDARKMODECOLORS,
                                          sizeof(DarkColors),
                                          reinterpret_cast<LPARAM>(&darkColors));

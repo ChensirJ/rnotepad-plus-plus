@@ -359,6 +359,7 @@ def main():
             "Notepad_plus_msgs.h": "PowerEditor/src/MISC/PluginsManager/",
             "Scintilla.h": "scintilla/include/",
             "Sci_Position.h": "scintilla/include/",
+            "Docking.h": "PowerEditor/src/WinControls/DockingWnd/",
         }
         for name, source in headers.items():
             subprocess.run(["curl.exe", "-fsSL", "--retry", "5", "--retry-all-errors",

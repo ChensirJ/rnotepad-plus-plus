@@ -86,6 +86,17 @@ const NPPM_DOCLISTDISABLEEXTCOLUMN: u32 = 2113;
 const NPPM_GETDARKMODECOLORS: u32 = 2132;
 const NPPM_GETSESSIONFILES: u32 = 2038;
 const NPPM_SAVESESSION: u32 = 2039;
+const NPPM_LOADSESSION: u32 = 2058;
+const NPPM_DMMSHOW: u32 = 2054;
+const NPPM_DMMHIDE: u32 = 2055;
+const NPPM_DMMUPDATEDISPINFO: u32 = 2056;
+const NPPM_DMMREGASDCKDLG: u32 = 2057;
+const NPPM_DMMVIEWOTHERTAB: u32 = 2059;
+const NPPM_DMMGETPLUGINHWNDBYNAME: u32 = 2067;
+const NPPM_RELOADFILE: u32 = 2060;
+const NPPM_SWITCHTOFILE: u32 = 2061;
+const NPPM_SAVECURRENTFILE: u32 = 2062;
+const NPPM_SAVEALLFILES: u32 = 2063;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -463,6 +474,19 @@ extern "system" {
     fn DispatchMessageW(message: *const WinMessage) -> isize;
 }
 
+fn wide_string(ptr: *const u16) -> String {
+    if ptr.is_null() {
+        return String::new();
+    }
+    let mut len = 0usize;
+    unsafe {
+        while *ptr.add(len) != 0 {
+            len += 1;
+        }
+        String::from_utf16_lossy(slice::from_raw_parts(ptr, len))
+    }
+}
+
 struct ViewContext {
     windows: [Window; 2],
     documents: [Option<PluginDocument>; 2],
@@ -511,6 +535,8 @@ thread_local! {
     static EDITOR_BORDER: RefCell<bool> = const { RefCell::new(false) };
     static DOCLIST_PATH_OFF: RefCell<bool> = const { RefCell::new(false) };
     static DOCLIST_EXT_OFF: RefCell<bool> = const { RefCell::new(false) };
+    static DOCK_PANELS: RefCell<Vec<(isize, String, String)>> = const { RefCell::new(Vec::new()) };
+    static DOCK_VISIBLE: RefCell<Vec<(isize, bool)>> = const { RefCell::new(Vec::new()) };
 }
 
 struct ViewContextGuard;
@@ -526,6 +552,8 @@ impl Drop for ViewContextGuard {
         MODELESS_DIALOGS.with(|slot| slot.borrow_mut().clear());
         MENU_CHECKS.with(|slot| slot.borrow_mut().clear());
         RELAY_PLUGINS.with(|slot| slot.borrow_mut().clear());
+        DOCK_PANELS.with(|slot| slot.borrow_mut().clear());
+        DOCK_VISIBLE.with(|slot| slot.borrow_mut().clear());
     }
 }
 
@@ -1135,6 +1163,173 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         }
         // Not supported: signal failure for now.
         return 0;
+    }
+    if msg == NPPM_SAVEALLFILES {
+        return VIEWS.with(|slot| {
+            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
+            let mut saved = false;
+            for doc in views.documents.iter_mut().flatten() {
+                if doc.modified {
+                    if let Some(path) = doc.path.clone() {
+                        let text = String::from_utf8_lossy(&doc.bytes).into_owned();
+                        let _ = std::fs::write(&path, text.as_bytes());
+                        doc.modified = false;
+                        saved = true;
+                    }
+                }
+            }
+            isize::from(saved)
+        });
+    }
+    if msg == NPPM_SAVECURRENTFILE {
+        return VIEWS.with(|slot| {
+            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
+            let Some(doc) = views.documents[views.active].as_mut() else { return 0 };
+            if !doc.modified {
+                return 0;
+            }
+            let Some(path) = doc.path.clone() else { return 0 };
+            let text = String::from_utf8_lossy(&doc.bytes).into_owned();
+            match std::fs::write(&path, text.as_bytes()) {
+                Ok(()) => {
+                    doc.modified = false;
+                    1
+                }
+                Err(_) => 0,
+            }
+        });
+    }
+    if msg == NPPM_SWITCHTOFILE {
+        if lp == 0 {
+            return 0;
+        }
+        let path = wide_string(lp as *const u16);
+        let normalized = path.replace('/', "\\").to_lowercase();
+        return VIEWS.with(|slot| {
+            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
+            for (index, doc) in views.documents.iter().enumerate() {
+                if let Some(candidate) = doc.as_ref().and_then(|doc| doc.path.as_ref()) {
+                    if candidate.replace('/', "\\").to_lowercase() == normalized {
+                        views.active = index;
+                        return 1;
+                    }
+                }
+            }
+            0
+        });
+    }
+    if msg == NPPM_RELOADFILE {
+        if lp == 0 {
+            return 0;
+        }
+        let path = wide_string(lp as *const u16);
+        let normalized = path.replace('/', "\\").to_lowercase();
+        return VIEWS.with(|slot| {
+            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
+            for (index, doc) in views.documents.iter_mut().enumerate() {
+                if let Some(candidate) = doc.as_ref().and_then(|doc| doc.path.as_ref()) {
+                    if candidate.replace('/', "\\").to_lowercase() == normalized {
+                        if let Some(stored) = doc.as_ref().and_then(|doc| doc.path.as_ref()) {
+                            if let Ok(bytes) = std::fs::read(stored) {
+                                if let Some(doc) = views.documents[index].as_mut() {
+                                    let clamp = doc.bytes.len().min(bytes.len());
+                                    doc.bytes = bytes;
+                                    doc.modified = false;
+                                    doc.selection = (doc.selection.start.min(clamp))
+                                        ..(doc.selection.end.min(clamp));
+                                    doc.target = 0..0;
+                                }
+                                return 1;
+                            }
+                        }
+                    }
+                }
+            }
+            0
+        });
+    }
+    if msg == NPPM_DMMREGASDCKDLG {
+        // lParam is tTbData*: hClient, pszName, dlgID, uMask, hIconTab,
+        // pszAddInfo, rcFloat(4 ints), iPrevCont, pszModuleName.
+        if lp == 0 {
+            return 0;
+        }
+        let hwnd = unsafe { *(lp as *const isize) };
+        if hwnd == 0 {
+            return 0;
+        }
+        let name = unsafe { wide_string(*(lp as *const *const u16).add(1) as *const u16) };
+        let module = unsafe {
+            let base = lp as *const u8;
+            let ptr = *(base.add(72) as *const *const u16);
+            if ptr.is_null() { String::new() } else { wide_string(ptr) }
+        };
+        DOCK_PANELS.with(|slot| {
+            let mut panels = slot.borrow_mut();
+            panels.retain(|(client, _, _)| *client != hwnd);
+            panels.push((hwnd, name, module));
+        });
+        return 1;
+    }
+    if msg == NPPM_DMMGETPLUGINHWNDBYNAME {
+        if lp == 0 {
+            return 0;
+        }
+        let module = wide_string(lp as *const u16);
+        let name = if wp == 0 { String::new() } else { wide_string(wp as *const u16) };
+        return DOCK_PANELS.with(|slot| {
+            slot.borrow().iter().find_map(|(client, panel_name, panel_module)| {
+                if panel_module.eq_ignore_ascii_case(&module)
+                    && (name.is_empty() || panel_name.eq_ignore_ascii_case(&name))
+                {
+                    Some(*client)
+                } else {
+                    None
+                }
+            }).unwrap_or(0)
+        });
+    }
+    if msg == NPPM_DMMSHOW || msg == NPPM_DMMHIDE || msg == NPPM_DMMUPDATEDISPINFO {
+        if msg != NPPM_DMMUPDATEDISPINFO {
+            let visible = if msg == NPPM_DMMSHOW { 1 } else { 0 };
+            DOCK_VISIBLE.with(|slot| {
+                let mut map = slot.borrow_mut();
+                if let Some(entry) = map.iter_mut().find(|(client, _)| *client == lp) {
+                    if msg == NPPM_DMMSHOW { entry.1 = true; } else { entry.1 = false; }
+                } else {
+                    map.push((lp, visible == 1));
+                }
+            });
+        }
+        return 1;
+    }
+    if msg == NPPM_DMMVIEWOTHERTAB {
+        if lp == 0 {
+            return 0;
+        }
+        let name = wide_string(lp as *const u16);
+        return DOCK_PANELS.with(|slot| {
+            slot.borrow().iter().find_map(|(client, panel_name, _)| {
+                panel_name.eq_ignore_ascii_case(&name).then_some(*client)
+            }).map(|client| {
+                DOCK_VISIBLE.with(|slot| {
+                    let mut map = slot.borrow_mut();
+                    if let Some(entry) = map.iter_mut().find(|(c, _)| *c == client) {
+                        entry.1 = true;
+                    } else {
+                        map.push((client, true));
+                    }
+                });
+                client
+            }).map(|_| 1).unwrap_or(1)
+        });
+    }
+    if msg == NPPM_LOADSESSION {
+        // Official fileLoadSession ignores failures and the handler always
+        // returns TRUE. The bridge has no session tab-loading model, so it
+        // mirrors the return contract without opening documents.
+        let _ = lp;
+        return 1;
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in
