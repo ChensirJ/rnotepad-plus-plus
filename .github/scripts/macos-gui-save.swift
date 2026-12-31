@@ -337,6 +337,50 @@ if mode == "print-pdf" {
         previous = expected
         print("darwin GUI (undo-redo): \(stage) saved bytes match")
     }
+} else if mode == "find-keys" {
+    guard points.count == 8 else { fail("Expected locators for find-keys") }
+    let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")
+    clickControl(0) // Find
+    Thread.sleep(forTimeInterval: 0.2)
+    key(0, flags: .maskCommand)
+    for code: CGKeyCode in [45, 14, 14, 2, 37, 14] { key(code) } // needle
+    Thread.sleep(forTimeInterval: 0.2)
+    key(36)
+    var found = false
+    for _ in 0..<100 {
+        if let text = try? String(contentsOf: log, encoding: .utf8),
+           text.split(whereSeparator: \.isNewline).contains("RNP_GUI_STATUS Match selected") {
+            found = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard found else { fail("Find next via Enter was not observed") }
+    clickControl(2) // Replace
+    Thread.sleep(forTimeInterval: 0.2)
+    key(0, flags: .maskCommand)
+    for code: CGKeyCode in [35, 0, 17, 8, 4] { key(code) } // patch
+    Thread.sleep(forTimeInterval: 0.2)
+    key(36)
+    var replaced = false
+    for _ in 0..<100 {
+        if let text = try? String(contentsOf: log, encoding: .utf8),
+           text.split(whereSeparator: \.isNewline).contains("RNP_GUI_STATUS Replaced next match") {
+            replaced = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard replaced else { fail("Replace next via Enter was not observed") }
+    let saveOffset = logSize()
+    clickControl(6)
+    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after find/replace") }
+    let actual = try Data(contentsOf: document)
+    let expected = Data("alpha patch\r\nneedle beta needle\r\nkeep caf\u{e9}\r\n".utf8)
+    guard actual == expected else {
+        fail("Find/replace bytes mismatch: expected \(expected as NSData), got \(actual as NSData)")
+    }
+    print("darwin GUI (find-keys): Find/Replace fields with Enter saved exact bytes")
 } else if mode == "menu-edit" {
     guard points.count == 8 else { fail("Expected locators for menu-edit") }
     let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")

@@ -3241,6 +3241,55 @@ impl eframe::App for RNotepadApp {
                                     self.status = "No match".into();
                                 }
                             }
+                            let find_next_shortcut = find.lost_focus()
+                                && ctx.input(|i| i.key_pressed(egui::Key::Enter));
+                            if find_next_shortcut {
+                                let matches = self.state.find_all(
+                                    &self.search,
+                                    self.case_sensitive,
+                                    self.whole_word,
+                                );
+                                let from = self
+                                    .cursor_set
+                                    .positions
+                                    .first()
+                                    .map_or(0, |(_, position)| *position);
+                                if let Some(start) = matches
+                                    .iter()
+                                    .copied()
+                                    .find(|position| *position >= from)
+                                    .or_else(|| matches.first().copied())
+                                {
+                                    let end = self.state.active_document().text[start..]
+                                        .char_indices()
+                                        .nth(self.search.chars().count())
+                                        .map_or(
+                                            self.state.active_document().text.len(),
+                                            |(offset, _)| start + offset,
+                                        );
+                                    self.cursor_set.positions = vec![(start, end)];
+                                    self.status = "Match selected".into();
+                                } else {
+                                    self.status = "No match".into();
+                                }
+                            }
+                            let replace_next_shortcut = replace.lost_focus()
+                                && ctx.input(|i| i.key_pressed(egui::Key::Enter));
+                            if replace_next_shortcut {
+                                let replaced = self.state.replace_next(
+                                    &mut self.cursor_set,
+                                    &self.search,
+                                    &self.replacement,
+                                    self.case_sensitive,
+                                    self.whole_word,
+                                );
+                                self.status = if replaced {
+                                    "Replaced next match"
+                                } else {
+                                    "No match"
+                                }
+                                .into();
+                            }
                             if ui.button("Select all matches").clicked() {
                                 let matches = self.state.find_all(
                                     &self.search,

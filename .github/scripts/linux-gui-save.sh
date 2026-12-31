@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys|menu-edit) ;;
+    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys|menu-edit|find-keys) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -27,7 +27,10 @@ export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
-if [[ "$mode" == menu-edit ]]; then
+if [[ "$mode" == find-keys ]]; then
+    printf 'alpha needle\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/original.txt"
+    printf 'alpha patch\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/expected.txt"
+elif [[ "$mode" == menu-edit ]]; then
     printf ' one \n two \n three \n' > "$test_dir/original.txt"
     printf 'one\ntwo\nthree\n' > "$test_dir/expected.txt"
 elif [[ "$mode" == edit-keys ]]; then
@@ -117,6 +120,26 @@ if [[ "$mode" == undo-redo ]]; then
         cmp "$test_dir/$expected" "$test_dir/document.txt"
         echo "Linux GUI (undo-redo): $stage saved bytes match"
     done
+    exit 0
+fi
+if [[ "$mode" == find-keys ]]; then
+    click "$find_x" "$find_y"
+    xdotool key --clearmodifiers ctrl+a
+    xdotool type --clearmodifiers --delay 20 needle
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    xdotool key Return
+    expect_event "RNP_GUI_STATUS Match selected" "$first_line"
+    click "$replace_x" "$replace_y"
+    xdotool key --clearmodifiers ctrl+a
+    xdotool type --clearmodifiers --delay 20 patch
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    xdotool key Return
+    expect_event "RNP_GUI_STATUS Replaced next match" "$first_line"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$save_x" "$save_y"
+    expect_event RNP_GUI_SAVED "$first_line"
+    cmp "$test_dir/expected.txt" "$test_dir/document.txt"
+    echo "Linux GUI (find-keys): Find/Replace fields with Enter saved exact bytes"
     exit 0
 fi
 if [[ "$mode" == menu-edit ]]; then
