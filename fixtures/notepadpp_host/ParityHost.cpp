@@ -390,13 +390,27 @@ static void reportHostMetadata() {
                 // Deterministic projection of the TinyXML session layout:
                 // exact declaration, CRLF separators, element order and the
                 // document's filename attribute.
+                std::wstring escapedPath;
+                for (const wchar_t *p = docPath; *p; ++p) {
+                    const wchar_t c = *p;
+                    if (c == L'&') escapedPath += L"&amp;";
+                    else if (c == L'<') escapedPath += L"&lt;";
+                    else if (c == L'>') escapedPath += L"&gt;";
+                    else if (c == L'"') escapedPath += L"&quot;";
+                    else if (c == L'\'') escapedPath += L"&apos;";
+                    else if (c < 32 || c > 126) {
+                        wchar_t buf[16] = {};
+                        swprintf_s(buf, ARRAYSIZE(buf), L"&#x%04X;", static_cast<unsigned int>(c & 0xffff));
+                        escapedPath += buf;
+                    } else escapedPath.push_back(c);
+                }
                 const bool shape =
                     xml.rfind("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\r\n<NotepadPlus>\r\n", 0) == 0 &&
                     xml.find("    <Session activeView=\"0\">\r\n") != std::string::npos &&
                     xml.find("        <mainView activeIndex=\"0\">\r\n") != std::string::npos &&
                     xml.find("        <subView activeIndex=\"0\" />\r\n") != std::string::npos &&
                     xml.find("    </Session>\r\n</NotepadPlus>\r\n") != std::string::npos &&
-                    xml.find("filename=\"" + toUtf8(docPath) + "\"") != std::string::npos &&
+                    xml.find("filename=\"" + toUtf8(escapedPath.c_str()) + "\"") != std::string::npos &&
                     xml.find("<File firstVisibleLine=\"") != std::string::npos;
                 report += "\nsessionwrite=" + std::to_string(saved != 0 ? 1 : 0) + "," +
                           std::to_string(sessionCount) + "," + std::to_string(valid ? 1 : 0) +
