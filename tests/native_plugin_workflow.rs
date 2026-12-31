@@ -1072,3 +1072,106 @@ fn notepadpp_encoding_boundaries_parity() {
     let _ = std::fs::remove_dir_all(&dir);
     println!("Notepad++ v8.8.8 encoding boundaries: Windows-1252 ANSI raw view, UTF-16LE no BOM, UTF-16BE BOM, UTF-8 BOM and CR EOL detection/save match");
 }
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires the Windows CI-built menu probe DLL and Notepad++ output"]
+fn notepadpp_view_menu_parity() {
+    use rnotepad_plus_plus::{
+        editor::EditorState,
+        notepadpp_plugin::run_command_with_encoding,
+    };
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_VIEW_MENU_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_VIEW_MENU_DLL").unwrap());
+    let official = std::fs::read(oracle.join("view-menus-edited.bin")).unwrap();
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    assert!(official.starts_with(fixture.as_bytes()));
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    unsafe {
+        run_command_with_encoding(
+            &dll,
+            "Report parity view and format menus",
+            &mut editor,
+            0..0,
+            4,
+            0,
+        )
+    }
+    .unwrap();
+    let actual = editor.active_document().text.clone();
+    if actual.as_bytes() != official.as_slice() {
+        let start = actual.find("<state").unwrap_or(0);
+        panic!(
+            "view menu report differs\nbranch: {}\nofficial: {}",
+            &actual[start..],
+            String::from_utf8_lossy(&official[official
+                .windows(6)
+                .position(|w| w == b"<state")
+                .unwrap_or(0)..])
+        );
+    }
+    // Toggle rows: wrap on/off, zoom in/out/restore, whitespace/eol/all-chars,
+    // indent guides, wrap symbols and all three EOL format conversions.
+    for expected in [
+        "state initial wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0",
+        "state wrap_on wrap=1",
+        "state wrap_off wrap=0",
+        "state zoom_in2 zoom=2",
+        "state zoom_out zoom=1",
+        "state zoom_restore zoom=0",
+        "state tabspace_on wrap=0 zoom=0 viewws=1 wssize=2 vieweol=0",
+        "state tabspace_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0",
+        "state eol_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=1",
+        "state eol_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0",
+        "state allchars_on wrap=0 zoom=0 viewws=1 wssize=2 vieweol=1",
+        "state allchars_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0",
+        "state indent_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=0",
+        "state indent_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3",
+        "state wrapsymbol_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=1 wfloc=0",
+        "state wrapsymbol_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0",
+    ] {
+        assert!(actual.contains(expected), "missing view menu state: {expected}\n{actual}");
+    }
+    assert!(
+        actual.contains("state tounix wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=2 format=2"),
+        "missing Unix EOL conversion state: {actual}"
+    );
+    assert!(
+        actual.contains("state todos wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0"),
+        "missing Windows EOL conversion state: {actual}"
+    );
+    assert!(
+        actual.contains("state tomac wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=1 format=1"),
+        "missing Macintosh EOL conversion state: {actual}"
+    );
+    assert!(
+        actual.contains("state todos_restored wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0"),
+        "missing restored EOL state: {actual}"
+    );
+    let mut normalized = String::new();
+    let mut chars = fixture.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                normalized.push_str("\r\n");
+            }
+            '\n' => normalized.push_str("\r\n"),
+            other => normalized.push(other),
+        }
+    }
+    let normalized_hex = normalized
+        .as_bytes()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    assert!(
+        actual.ends_with(&format!("bytes={normalized_hex}>\n")),
+        "restored bytes do not match the CRLF-normalized fixture: {actual}"
+    );
+    println!("Notepad++ v8.8.8 unbound View and Format menu commands match in both hosts");
+}

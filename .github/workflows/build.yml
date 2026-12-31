@@ -97,6 +97,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 5
         run: python .github/scripts/windows-trim-parity.py --host-metadata
+      - name: Notepad++ v8.8.8 unbound View and Format menu comparison
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 8
+        run: python .github/scripts/windows-trim-parity.py --view-menus
       - name: Notepad++ v8.8.8 non-edit accelerator key delivery
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         timeout-minutes: 8

@@ -100,6 +100,7 @@ def main():
     mode.add_argument("--remaining-commands", action="store_true")
     mode.add_argument("--scintilla-actions", action="store_true")
     mode.add_argument("--host-metadata", action="store_true")
+    mode.add_argument("--view-menus", action="store_true")
     mode.add_argument("--non-edit-accelerators", action="store_true")
     mode.add_argument("--accelerator-effects", action="store_true")
     mode.add_argument("--rights", action="store_true")
@@ -374,6 +375,8 @@ def main():
             plugin_fixtures = [("views", "ParityViews")]
         elif args.host_metadata:
             plugin_fixtures = [("host", "ParityHost")]
+        elif args.view_menus:
+            plugin_fixtures = [("menus", "ParityMenus")]
         elif args.rights:
             plugin_fixtures = [("rights", "ParityRights")]
         elif args.gui_native_plugin:
@@ -2453,6 +2456,22 @@ def main():
                             "RNP_HOST_SESSION_FILE": str(document_dir / "host-session.xml"),
                             "RNP_HOST_CURRENT_SESSION_FILE": str(document_dir / "host-current-session.xml"),
                             "RNP_HOST_METADATA_MODULE": plugins["host"].name},
+                        check=True, timeout=120)
+                    return
+                if args.view_menus:
+                    command = find_command(user.GetMenu(frame),
+                                           "Report parity view and format menus")
+                    if command is None:
+                        raise RuntimeError("Notepad++ did not register the view/filter probe command")
+                    send(frame, 0x0111, command)
+                    time.sleep(0.2)
+                    (root / "view-menus-edited.bin").write_bytes(contents())
+                    print("Notepad++ v8.8.8 view and format menu fixture captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_view_menu_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_VIEW_MENU_ORACLE": str(root),
+                            "RNP_VIEW_MENU_DLL": str(plugins["menus"])},
                         check=True, timeout=120)
                     return
                 if args.dual_view:

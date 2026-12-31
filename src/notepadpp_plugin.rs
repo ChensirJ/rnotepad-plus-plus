@@ -41,6 +41,27 @@ const SCI_GETFIRSTVISIBLELINE: u32 = 2152;
 const SCI_LINEFROMPOSITION: u32 = 2166;
 const SCI_POSITIONFROMLINE: u32 = 2167;
 const SCI_GETCHARAT: u32 = 2007;
+const SCI_GETVIEWWS: u32 = 2020;
+const SCI_SETVIEWWS: u32 = 2021;
+const SCI_CONVERTEOLS: u32 = 2029;
+const SCI_SETEOLMODE: u32 = 2031;
+const SCI_GETLINEENDPOSITION: u32 = 2136;
+const SCI_SETWHITESPACESIZE: u32 = 2086;
+const SCI_GETWHITESPACESIZE: u32 = 2087;
+const SCI_GETVIEWEOL: u32 = 2355;
+const SCI_SETVIEWEOL: u32 = 2356;
+const SCI_SETWRAPMODE: u32 = 2268;
+const SCI_ZOOMIN: u32 = 2333;
+const SCI_ZOOMOUT: u32 = 2334;
+const SCI_SETZOOM: u32 = 2373;
+const SCI_GETZOOM: u32 = 2374;
+const SCI_SETINDENTATIONGUIDES: u32 = 2132;
+const SCI_GETINDENTATIONGUIDES: u32 = 2133;
+const SCI_SETWRAPVISUALFLAGS: u32 = 2460;
+const SCI_GETWRAPVISUALFLAGS: u32 = 2461;
+const SCI_SETWRAPVISUALFLAGSLOCATION: u32 = 2462;
+const SCI_GETWRAPVISUALFLAGSLOCATION: u32 = 2463;
+const NPPM_MENUCOMMAND: u32 = 2072;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
 const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
@@ -160,6 +181,18 @@ struct PluginDocument {
     encoding: i32,
     format: i32,
     modified: bool,
+    eol_mode: i32,
+    wrap_mode: i32,
+    zoom: i32,
+    view_ws: i32,
+    view_eol: i32,
+    whitespace_size: i32,
+    indent_guides: i32,
+    wrap_visual_flags: i32,
+    wrap_visual_flags_location: i32,
+    white_space_shown: bool,
+    eol_shown: bool,
+    all_characters_shown: bool,
 }
 
 #[repr(C)]
@@ -707,6 +740,64 @@ impl Drop for ViewContextGuard {
     }
 }
 
+fn detect_eol_mode(bytes: &[u8]) -> i32 {
+    // Notepad++ getEOLFormatForm returns the first end-of-line found.
+    for (index, &byte) in bytes.iter().enumerate() {
+        if byte == b'\r' {
+            return if bytes.get(index + 1) == Some(&b'\n') { 0 } else { 1 };
+        }
+        if byte == b'\n' {
+            return 2;
+        }
+    }
+    0
+}
+
+fn convert_eols(bytes: &[u8], mode: i32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\r' => {
+                let pair = bytes.get(index + 1) == Some(&b'\n');
+                if mode == 1 {
+                    out.push(b'\r');
+                } else if mode == 2 {
+                    out.push(b'\n');
+                } else {
+                    out.extend_from_slice(b"\r\n");
+                }
+                index += if pair { 2 } else { 1 };
+            }
+            b'\n' => {
+                if mode == 0 {
+                    out.extend_from_slice(b"\r\n");
+                } else if mode == 1 {
+                    out.push(b'\r');
+                } else {
+                    out.push(b'\n');
+                }
+                index += 1;
+            }
+            byte => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    out
+}
+
+fn initial_indent_guides(lang: i32) -> i32 {
+    // Python-style indentation languages use SC_IV_LOOKFORWARD (2); the rest
+    // default to SC_IV_LOOKBOTH (3), matching ScintillaEditView.
+    if matches!(lang, 3 | 4 | 6 | 22 | 58 | 85) {
+        2
+    } else {
+        3
+    }
+}
+
 unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
     trace_plugin_message("Scintilla", msg);
     if matches!(
@@ -741,6 +832,26 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_LINEFROMPOSITION
             | SCI_POSITIONFROMLINE
             | SCI_GETCHARAT
+            | SCI_GETVIEWWS
+            | SCI_SETVIEWWS
+            | SCI_CONVERTEOLS
+            | SCI_SETEOLMODE
+            | SCI_GETLINEENDPOSITION
+            | SCI_SETWHITESPACESIZE
+            | SCI_GETWHITESPACESIZE
+            | SCI_GETVIEWEOL
+            | SCI_SETVIEWEOL
+            | SCI_SETWRAPMODE
+            | SCI_ZOOMIN
+            | SCI_ZOOMOUT
+            | SCI_SETZOOM
+            | SCI_GETZOOM
+            | SCI_SETINDENTATIONGUIDES
+            | SCI_GETINDENTATIONGUIDES
+            | SCI_SETWRAPVISUALFLAGS
+            | SCI_GETWRAPVISUALFLAGS
+            | SCI_SETWRAPVISUALFLAGSLOCATION
+            | SCI_GETWRAPVISUALFLAGSLOCATION
     ) {
         return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -806,7 +917,61 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_GETUSETABS => return 1,
                 SCI_GETINDENT => return 0,
                 SCI_GETCODEPAGE => return 65001,
-                SCI_GETWRAPMODE => return 0,
+                SCI_GETWRAPMODE => return doc.wrap_mode as isize,
+                SCI_SETWRAPMODE => {
+                    doc.wrap_mode = if wp == 0 { 0 } else { 1 };
+                }
+                SCI_GETVIEWWS => return doc.view_ws as isize,
+                SCI_SETVIEWWS => doc.view_ws = wp as i32,
+                SCI_GETVIEWEOL => return doc.view_eol as isize,
+                SCI_SETVIEWEOL => doc.view_eol = if wp != 0 { 1 } else { 0 },
+                SCI_GETWHITESPACESIZE => return doc.whitespace_size as isize,
+                SCI_SETWHITESPACESIZE => doc.whitespace_size = wp as i32,
+                SCI_GETZOOM => return doc.zoom as isize,
+                SCI_SETZOOM => doc.zoom = wp as i32,
+                SCI_ZOOMIN => {
+                    if doc.zoom < 60 {
+                        doc.zoom += 1;
+                    }
+                }
+                SCI_ZOOMOUT => {
+                    if doc.zoom > -10 {
+                        doc.zoom -= 1;
+                    }
+                }
+                SCI_GETINDENTATIONGUIDES => return doc.indent_guides as isize,
+                SCI_SETINDENTATIONGUIDES => doc.indent_guides = wp as i32,
+                SCI_GETWRAPVISUALFLAGS => return doc.wrap_visual_flags as isize,
+                SCI_SETWRAPVISUALFLAGS => doc.wrap_visual_flags = wp as i32,
+                SCI_GETWRAPVISUALFLAGSLOCATION => {
+                    return doc.wrap_visual_flags_location as isize
+                }
+                SCI_SETWRAPVISUALFLAGSLOCATION => doc.wrap_visual_flags_location = wp as i32,
+                SCI_GETLINEENDPOSITION => {
+                    let starts: Vec<usize> = std::iter::once(0)
+                        .chain(line_ends(&doc.bytes))
+                        .collect();
+                    if wp + 2 >= starts.len() {
+                        // Last line (or out of range): Scintilla returns the
+                        // start of the next line, which is the buffer length.
+                        return doc.bytes.len() as isize;
+                    }
+                    let start = starts[wp];
+                    let mut end = starts[wp + 1];
+                    if end > start && doc.bytes.get(end - 1) == Some(&b'\n') {
+                        end -= 1;
+                    }
+                    if end > start && doc.bytes.get(end - 1) == Some(&b'\r') {
+                        end -= 1;
+                    }
+                    return end as isize;
+                }
+                SCI_SETEOLMODE => doc.eol_mode = wp as i32,
+                SCI_CONVERTEOLS => {
+                    doc.bytes = convert_eols(&doc.bytes, wp as i32);
+                    doc.selection = doc.selection.start.min(doc.bytes.len())
+                        ..doc.selection.end.min(doc.bytes.len());
+                }
                 SCI_GETFIRSTVISIBLELINE => return 0,
                 SCI_LINEFROMPOSITION => {
                     let position = wp.min(doc.bytes.len());
@@ -855,16 +1020,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     doc.target = caret..caret;
                     return replacement.len() as isize;
                 }
-                SCI_GETEOLMODE => {
-                    // Match Notepad++ document EOL mode: CRLF=0, CR=1, LF=2.
-                    if doc.bytes.windows(2).any(|pair| pair == b"\r\n") {
-                        return 0;
-                    }
-                    if doc.bytes.contains(&b'\r') {
-                        return 1;
-                    }
-                    return 2;
-                }
+                SCI_GETEOLMODE => return doc.eol_mode as isize,
                 SCI_SETSEL => {
                     let anchor = wp.min(doc.bytes.len());
                     let caret = if lp < 0 {
@@ -1062,6 +1218,88 @@ fn line_bytes_around(bytes: &[u8], caret: usize) -> Vec<u8> {
 
 unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
     trace_plugin_message("host", msg);
+    if msg == NPPM_MENUCOMMAND {
+        let _ = wp;
+        let command = lp as i32;
+        const IDM_VIEW_ALL_CHARACTERS: i32 = 44019;
+        const IDM_VIEW_INDENT_GUIDE: i32 = 44020;
+        const IDM_VIEW_WRAP: i32 = 44022;
+        const IDM_VIEW_ZOOMIN: i32 = 44023;
+        const IDM_VIEW_ZOOMOUT: i32 = 44024;
+        const IDM_VIEW_TAB_SPACE: i32 = 44025;
+        const IDM_VIEW_EOL: i32 = 44026;
+        const IDM_VIEW_ZOOMRESTORE: i32 = 44033;
+        const IDM_VIEW_WRAP_SYMBOL: i32 = 44041;
+        const IDM_FORMAT_TODOS: i32 = 45001;
+        const IDM_FORMAT_TOUNIX: i32 = 45002;
+        const IDM_FORMAT_TOMAC: i32 = 45003;
+        VIEWS.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let Some(views) = slot.as_mut() else { return };
+            let Some(doc) = views.documents[views.active].as_mut() else { return };
+            match command {
+                IDM_VIEW_WRAP => {
+                    doc.wrap_mode = if doc.wrap_mode == 0 { 1 } else { 0 };
+                }
+                IDM_VIEW_ZOOMIN => {
+                    if doc.zoom < 60 {
+                        doc.zoom += 1;
+                    }
+                }
+                IDM_VIEW_ZOOMOUT => {
+                    if doc.zoom > -10 {
+                        doc.zoom -= 1;
+                    }
+                }
+                IDM_VIEW_ZOOMRESTORE => doc.zoom = 0,
+                IDM_VIEW_TAB_SPACE => {
+                    doc.white_space_shown = !doc.white_space_shown;
+                    doc.view_ws = i32::from(doc.white_space_shown);
+                    doc.whitespace_size = 2;
+                }
+                IDM_VIEW_EOL => {
+                    doc.eol_shown = !doc.eol_shown;
+                    doc.view_eol = i32::from(doc.eol_shown);
+                }
+                IDM_VIEW_ALL_CHARACTERS => {
+                    doc.all_characters_shown = !doc.all_characters_shown;
+                    let shown = doc.all_characters_shown;
+                    doc.white_space_shown = shown;
+                    doc.eol_shown = shown;
+                    doc.view_ws = i32::from(shown);
+                    doc.view_eol = i32::from(shown);
+                    doc.whitespace_size = 2;
+                }
+                IDM_VIEW_INDENT_GUIDE => {
+                    doc.indent_guides = if doc.indent_guides == 0 {
+                        initial_indent_guides(doc.lang)
+                    } else {
+                        0
+                    };
+                }
+                IDM_VIEW_WRAP_SYMBOL => {
+                    doc.wrap_visual_flags_location = 0;
+                    doc.wrap_visual_flags = if doc.wrap_visual_flags == 0 { 1 } else { 0 };
+                }
+                IDM_FORMAT_TODOS | IDM_FORMAT_TOUNIX | IDM_FORMAT_TOMAC => {
+                    let mode = if command == IDM_FORMAT_TODOS {
+                        0
+                    } else if command == IDM_FORMAT_TOUNIX {
+                        2
+                    } else {
+                        1
+                    };
+                    doc.format = mode;
+                    doc.eol_mode = mode;
+                    doc.bytes = convert_eols(&doc.bytes, mode);
+                    let len = doc.bytes.len();
+                    doc.selection = doc.selection.start.min(len)..doc.selection.end.min(len);
+                }
+                _ => {}
+            }
+        });
+        return 1;
+    }
     if msg == NPPM_GETCURRENTSCINTILLA && lp != 0 {
         let active = VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active));
         (lp as *mut i32).write(active as i32);
@@ -1684,6 +1922,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                 return 0;
             }
             doc.format = lp as i32;
+            doc.eol_mode = lp as i32;
             return 1;
         });
     }
@@ -2358,15 +2597,31 @@ unsafe fn run_view_command(
         texts.map(|text| {
             let path = document_paths.get(index).cloned().flatten();
             index += 1;
-            text.map(|text| PluginDocument {
-                bytes: text.as_bytes().to_vec(),
-                selection: 0..0,
-                target: 0..0,
-                lang,
-                path,
-                encoding,
-                format,
-                modified: false,
+            text.map(|text| {
+                let bytes = text.as_bytes().to_vec();
+                let eol_mode = detect_eol_mode(&bytes);
+                PluginDocument {
+                    bytes,
+                    selection: 0..0,
+                    target: 0..0,
+                    lang,
+                    path,
+                    encoding,
+                    format,
+                    modified: false,
+                    eol_mode,
+                    wrap_mode: 0,
+                    zoom: 0,
+                    view_ws: 0,
+                    view_eol: 0,
+                    whitespace_size: 2,
+                    indent_guides: initial_indent_guides(lang),
+                    wrap_visual_flags: 0,
+                    wrap_visual_flags_location: 0,
+                    white_space_shown: false,
+                    eol_shown: false,
+                    all_characters_shown: false,
+                }
             })
         })
     };
