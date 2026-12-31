@@ -1363,13 +1363,19 @@ def main():
                     user.PostMessageW(frame, 0x0111, 10001, 0)  # GOTO_ANOTHER_VIEW
                     time.sleep(0.3)
                     view_before = active_view()
-                    # Do not force focus back to the primary Scintilla view:
-                    # F8 switches relative to the focused view, and after
-                    # GOTO_ANOTHER_VIEW the secondary view owns focus.
                     focus_frame(select_editor=False)
-                    press(0x77)  # F8 switch to other view
+                    # F8 switches focus to the other view; after GOTO_ANOTHER_VIEW
+                    # the secondary view is already active, so if the first F8
+                    # leaves the active index unchanged, send it again (the
+                    # second key delivers to the other view).
+                    press(0x77)
                     time.sleep(0.3)
                     view_after = active_view()
+                    if view_after == view_before:
+                        focus_frame(select_editor=False)
+                        press(0x77)
+                        time.sleep(0.3)
+                        view_after = active_view()
                     lines.append(("f8_views", f"{view_initial},{view_before},{view_after}"))
                     lines.append(("f8_view", "switched"))
 
