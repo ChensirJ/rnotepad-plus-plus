@@ -636,7 +636,7 @@ def main():
                         send(view, 2024, line)  # SCI_GOTOLINE
                         time.sleep(0.05)
 
-                    def focus_frame():
+                    def focus_frame(select_editor=True):
                         # Bring the frame to the foreground with Win32 first:
                         # a hung or occupied PowerShell COM bridge must not
                         # abort the whole accelerator fixture.
@@ -661,17 +661,18 @@ def main():
                         time.sleep(0.05)
                         user.mouse_event(4, 0, 0, 0, 0)
                         time.sleep(0.2)
-                        # Give the Scintilla child keyboard focus explicitly so
-                        # injected chords never land on a stale menu/dialog.
-                        own_thread = kernel.GetCurrentThreadId()
-                        fg_thread = user.GetWindowThreadProcessId(
-                            user.GetForegroundWindow(), None)
-                        user.AttachThreadInput(own_thread, fg_thread, True)
-                        try:
-                            user.SetForegroundWindow(frame)
-                            user.SetFocus(view)
-                        finally:
-                            user.AttachThreadInput(own_thread, fg_thread, False)
+                        if select_editor:
+                            # Give the Scintilla child keyboard focus explicitly
+                            # so injected chords never land on a stale menu.
+                            own_thread = kernel.GetCurrentThreadId()
+                            fg_thread = user.GetWindowThreadProcessId(
+                                user.GetForegroundWindow(), None)
+                            user.AttachThreadInput(own_thread, fg_thread, True)
+                            try:
+                                user.SetForegroundWindow(frame)
+                                user.SetFocus(view)
+                            finally:
+                                user.AttachThreadInput(own_thread, fg_thread, False)
 
                     lines = []
                     goto_line(2)
@@ -1362,7 +1363,10 @@ def main():
                     user.PostMessageW(frame, 0x0111, 10001, 0)  # GOTO_ANOTHER_VIEW
                     time.sleep(0.3)
                     view_before = active_view()
-                    focus_frame()
+                    # Do not force focus back to the primary Scintilla view:
+                    # F8 switches relative to the focused view, and after
+                    # GOTO_ANOTHER_VIEW the secondary view owns focus.
+                    focus_frame(select_editor=False)
                     press(0x77)  # F8 switch to other view
                     time.sleep(0.3)
                     view_after = active_view()
