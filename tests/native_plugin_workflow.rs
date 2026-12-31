@@ -138,6 +138,8 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("version=524376,525168"), "missing version result: {text}");
     assert!(text.contains("bookmark=20"), "missing bookmark id: {text}");
     assert!(text.contains("macro=0"), "missing macro status: {text}");
+    assert!(text.contains("nbopen=1,1,0,0"), "missing open-file counts: {text}");
+    assert!(text.contains("docindex=0,-1"), "missing current doc index: {text}");
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
     assert!(text.contains("modify=0"), "missing modify flag: {text}");
     assert!(text.contains("tabwidth=4"), "missing tab width: {text}");
