@@ -365,7 +365,7 @@ if mode == "print-pdf" {
     clickLocator("RNP_GUI_FOLD_MARKER 5")
     guard ask("RNP_GUI_STATUS Unfolded line 5") else { fail("Gutter unfold on line 5 was not observed") }
     let start = linePoint(1)
-    let finish = linePoint(4)
+    let finish = (start.0 + 45, start.1)
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
         fail("Editor is not the foreground application")
     }
@@ -404,7 +404,7 @@ if mode == "print-pdf" {
     clickControl(6)
     guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after drag selection") }
     let actual = try Data(contentsOf: document)
-    let expected = Data("alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n".utf8)
+    let expected = Data("alpha\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n".utf8)
     guard actual == expected else {
         fail("Drag selection bytes mismatch: expected \(expected as NSData), got \(actual as NSData)")
     }

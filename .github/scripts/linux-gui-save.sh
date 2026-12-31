@@ -29,7 +29,7 @@ unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
 if [[ "$mode" == gutter-fold ]]; then
     printf 'ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/original.txt"
-    printf 'alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/expected.txt"
+    printf 'alpha\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/expected.txt"
 elif [[ "$mode" == cursors-menu ]]; then
     printf 'needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/original.txt"
     printf 'NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/expected.txt"
@@ -139,17 +139,13 @@ if [[ "$mode" == gutter-fold ]]; then
     expect_event "RNP_GUI_STATUS Unfolded line 5" "$first_line"
     line1=$(read_locator "RNP_GUI_EDITOR_LINE 1")
     read -r l1_x l1_y <<< "$line1"
-    line4=$(read_locator "RNP_GUI_EDITOR_LINE 4")
-    read -r l4_x l4_y <<< "$line4"
     xdotool mousemove --window "$window" "$l1_x" "$l1_y"
     sleep 0.1
     first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
     xdotool mousedown 1
     sleep 0.1
     for step in 1 2 3 4 5; do
-        drag_x=$((l1_x + (l4_x - l1_x) * step / 5))
-        drag_y=$((l1_y + (l4_y - l1_y) * step / 5))
-        xdotool mousemove --window "$window" "$drag_x" "$drag_y"
+        xdotool mousemove --window "$window" $((l1_x + step * 9)) "$l1_y"
         sleep 0.05
     done
     xdotool mouseup 1

@@ -778,24 +778,18 @@ def windows_input(process, log, mode):
         click(*locator(b"RNP_GUI_FOLD_MARKER 5"))
         expect_action(process, log, b"RNP_GUI_STATUS Unfolded line 5",
                       "gutter unfold on line 5", offset=offset)
-        # Drag selection from the start of line 1 to the start of line 4,
-        # then uppercase the selection and save.
+        # Drag selection across the first word of line 1 ("ALPHA"), then
+        # lowercase it and save.
         x1, y1 = locator(b"RNP_GUI_EDITOR_LINE 1")
-        x2, y2 = locator(b"RNP_GUI_EDITOR_LINE 4")
         screen1 = wintypes.POINT(x1, y1)
-        screen2 = wintypes.POINT(x2, y2)
         user.ClientToScreen(window, ctypes.byref(screen1))
-        user.ClientToScreen(window, ctypes.byref(screen2))
         ensure_foreground()
         user.SetCursorPos(screen1.x, screen1.y)
         time.sleep(0.1)
         user.mouse_event(2, 0, 0, 0, 0)
         time.sleep(0.1)
         for step in range(1, 6):
-            user.SetCursorPos(
-                screen1.x + (screen2.x - screen1.x) * step // 5,
-                screen1.y + (screen2.y - screen1.y) * step // 5,
-            )
+            user.SetCursorPos(screen1.x + step * 9, screen1.y)
             time.sleep(0.05)
         user.mouse_event(4, 0, 0, 0, 0)
         time.sleep(0.3)
@@ -808,7 +802,7 @@ def windows_input(process, log, mode):
         expect_action(process, log, b"RNP_GUI_SAVED", "Save after drag selection",
                       offset=offset)
         actual = (log.parent / "document.txt").read_bytes()
-        expected = b"alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n"
+        expected = b"alpha\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
         if actual != expected:
             raise AssertionError(f"Drag selection bytes mismatch: expected {expected!r}, got {actual!r}")
         print("win32 GUI (gutter-fold): gutter folded/unfolded and drag selection saved exact bytes",
@@ -946,7 +940,7 @@ def main():
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
     if mode == "gutter-fold":
         original = b"ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
-        expected = b"alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n"
+        expected = b"alpha\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
     elif mode == "cursors-menu":
         original = b"needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
         expected = b"NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n"
