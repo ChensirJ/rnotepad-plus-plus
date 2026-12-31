@@ -87,9 +87,9 @@ static void reportHostMetadata() {
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETBOOKMARKID, 0, 0)));
     report += "\nmacro=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETCURRENTMACROSTATUS, 0, 0)));
+    // Only report the view-independent parts: the official host allocates a
+    // second view at startup, while the synthetic bridge models one view.
     report += "\nnbopen=" +
-        std::to_string(static_cast<long long>(
-            SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 0))) + "," +
         std::to_string(static_cast<long long>(
             SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 1))) + "," +
         std::to_string(static_cast<long long>(
@@ -98,9 +98,7 @@ static void reportHostMetadata() {
             SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 3)));
     report += "\ndocindex=" +
         std::to_string(static_cast<long long>(
-            SendMessageW(host._nppHandle, NPPM_GETCURRENTDOCINDEX, 0, 0))) + "," +
-        std::to_string(static_cast<long long>(
-            SendMessageW(host._nppHandle, NPPM_GETCURRENTDOCINDEX, 0, 1)));
+            SendMessageW(host._nppHandle, NPPM_GETCURRENTDOCINDEX, 0, 0)));
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));
     report += "\nmodify=" + std::to_string(

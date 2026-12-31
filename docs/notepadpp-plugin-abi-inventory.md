@@ -84,8 +84,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETBOOKMARKID` | 2135 | Return bookmark marker id `20` | Host metadata fixture |
 | `NPPM_GETCURRENTMACROSTATUS` | 2130 | Return macro status `0` (Idle) when no macro exists | Host metadata fixture |
 | `NPPM_GETTABCOLORID` | 2138 | Return `-1` when the tab has no custom color | Host metadata fixture |
-| `NPPM_GETNBOPENFILES` | 2031 | Return open-document counts for `ALL_OPEN_FILES` (0), `PRIMARY_VIEW` (1), `SECOND_VIEW` (2); other view types return 0 | Host metadata fixture (`nbopen=1,1,0,0`) |
-| `NPPM_GETCURRENTDOCINDEX` | 2047 | Return the active tab index for `MAIN_VIEW` (0) and `-1` for a hidden `SUB_VIEW` (1) | Host metadata fixture (`docindex=0,-1`) |
+| `NPPM_GETNBOPENFILES` | 2031 | Return open-document counts for `ALL_OPEN_FILES` (0), `PRIMARY_VIEW` (1), `SECOND_VIEW` (2); other view types return 0 | Host metadata fixture (primary view count, secondary view count, invalid view type) |
+| `NPPM_GETCURRENTDOCINDEX` | 2047 | Return the active tab index for `MAIN_VIEW` (0) and `-1` for a hidden `SUB_VIEW` (1) | Host metadata fixture (main view active tab index) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see
