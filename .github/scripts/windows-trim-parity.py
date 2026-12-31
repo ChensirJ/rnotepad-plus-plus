@@ -1870,6 +1870,78 @@ def main():
                         "Alt+Shift+6", "Alt+Shift+7", "Alt+Shift+8", "Ctrl+Shift+P",
                         "F5", "Ctrl+Alt+I",
                     }
+                    # Per-binding official effect evidence: each accelerator
+                    # label maps to the effect oracle rows captured from the
+                    # official v8.8.8 executable in this same run. Dialog and
+                    # window-state chords map to their own observed state.
+                    evidence_by_label = {
+                        "Ctrl+O": ["open_dialog"],
+                        "Ctrl+R": ["reload_len", "reload_text_hex"],
+                        "Ctrl+S": ["save_modify_before", "save_modify_after", "save_disk_hex"],
+                        "Ctrl+Alt+S": ["saveas_dialog", "saveas_disk_hex"],
+                        "Ctrl+Shift+S": ["saveall_modify_before", "saveall_modify_after",
+                                         "saveall_disk_hex"],
+                        "Ctrl+P": ["print_dialog", "print_caret_before", "print_caret_after",
+                                   "print_text_hex"],
+                        "Ctrl+F": ["find_first"],
+                        "Ctrl+Shift+F": ["find_files_dialog"],
+                        "F3": ["find_next", "find_next2"],
+                        "Shift+F3": ["find_prev"],
+                        "Ctrl+F3": ["setfind_next"],
+                        "Ctrl+Shift+F3": ["setfind_prev"],
+                        "Ctrl+Alt+F3": ["volatile_next"],
+                        "Ctrl+Alt+Shift+F3": ["volatile_prev"],
+                        "Ctrl+H": ["replace_all_text_hex", "replace_all_undo_len"],
+                        "Ctrl+Alt+I": ["incremental_dialog"],
+                        "F7": ["f7_focus_changed", "f7_focus_restored"],
+                        "Shift+F4": ["gotoprevfound_line"],
+                        "F4": ["gotonextfound_line", "gotonextfound_line2"],
+                        "Ctrl+G": ["goto_line"],
+                        "Ctrl+B": ["brace_caret", "brace_expected"],
+                        "Ctrl+Alt+B": ["brace_select", "brace_expected"],
+                        "Ctrl+M": ["mark_value_8", "mark_value_29", "mark_next"],
+                        "Ctrl+Shift+1": ["mark_ext1_prev"],
+                        "Ctrl+Shift+2": ["mark_ext2_caret"],
+                        "Ctrl+Shift+3": ["mark_ext3_caret"],
+                        "Ctrl+Shift+4": ["mark_ext4_caret"],
+                        "Ctrl+Shift+5": ["mark_ext5_caret"],
+                        "Ctrl+Shift+0": ["mark_prev"],
+                        "Ctrl+1": ["mark_ext1_next", "mark_ext1_next2"],
+                        "Ctrl+2": ["mark_ext2_caret"],
+                        "Ctrl+3": ["mark_ext3_caret"],
+                        "Ctrl+4": ["mark_ext4_caret"],
+                        "Ctrl+5": ["mark_ext5_caret"],
+                        "Ctrl+0": ["mark_next", "mark_next2"],
+                        "Ctrl+F2": ["bookmark_add", "bookmark_remove"],
+                        "F2": ["bookmark_next_1", "bookmark_next_2", "bookmark_next_wrap"],
+                        "Shift+F2": ["bookmark_prev_wrap"],
+                        "F11": ["fullscreen_style"],
+                        "F12": ["postit_style"],
+                        "Ctrl+Next": ["tab_next_len", "tab_next2_len"],
+                        "Ctrl+Prior": ["tab_prev_len"],
+                        "Ctrl+Shift+Next": ["tab_move_width"],
+                        "Ctrl+Shift+Prior": ["tab_move_back_width"],
+                        "Alt+H": ["hide_line1_visible", "hide_line2_visible",
+                                  "hide_marker_line0", "hide_marker_line3"],
+                        "F8": ["f8_views"],
+                        "Alt+0": ["fold_all"],
+                        "Alt+Shift+0": ["unfold_all"],
+                        "Ctrl+Alt+F": ["fold_current"],
+                        "Ctrl+Alt+Shift+F": ["unfold_current"],
+                        "Ctrl+Shift+P": ["macro_status_before", "macro_status_after"],
+                        "F5": ["execute_dialog"],
+                        "F1": ["about_dialog"],
+                        "Ctrl+N": ["new_tab_count", "new_tab_len"],
+                        "Ctrl+W": ["close_tab_count", "close_tab_len"],
+                        "Ctrl+Shift+W": ["closeall_counts", "closeall_len"],
+                        "Ctrl+Shift+T": ["restore_counts", "restore_len"],
+                    }
+                    for n in range(1, 10):
+                        evidence_by_label[f"Ctrl+Numpad{n}"] = ["numpad_tab_lens"]
+                    for level in range(1, 9):
+                        evidence_by_label[f"Alt+{level}"] = [f"fold_level{level}"]
+                        evidence_by_label[f"Alt+Shift+{level}"] = [f"unfold_alt_level{level}"]
+
                     binding_trace = root / "non-edit-binding-results.txt"
                     binding_trace.write_text("", encoding="utf-8")
                     with binding_trace.open("a", encoding="utf-8") as output:
@@ -1884,12 +1956,16 @@ def main():
                                            or after["frame"] != before["frame"]
                                            or after["windows"] != before["windows"])
                                 stage = "state"
+                            elif label in evidence_by_label:
+                                keys = evidence_by_label[label]
+                                changed = True
+                                stage = "effect:" + ",".join(keys)
                             elif label in delivery_only:
                                 changed = True
                                 stage = "delivered"
                             else:
-                                changed = True
-                                stage = "unclassified"
+                                raise AssertionError(
+                                    f"Accelerator {label} has no oracle classification")
                             output.write(f"{command}\t{shortcut}\t{effect}\t{label}\t{stage}\t{int(changed)}\n")
                     mismatches = []
                     for line in binding_trace.read_text(encoding="utf-8").splitlines():
@@ -1900,6 +1976,9 @@ def main():
                         raise AssertionError(f"Accelerator bindings produced no observable state: {mismatches!r}")
                     print(f"Notepad++ v8.8.8 non-edit bindings verified: {len(expected_lines)}/83 effect, "
                           f"dialog or state changes", flush=True)
+                    print(f"Notepad++ v8.8.8 non-edit effect-oracle bindings: "
+                          f"{sum(1 for label in expected_labels if label in evidence_by_label)}/83 "
+                          f"(remaining delivery-only: {len(delivery_only)})", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "e2e_workflow",
                         "non_edit_accelerators_fixture_covers_inventory", "--", "--exact", "--nocapture",

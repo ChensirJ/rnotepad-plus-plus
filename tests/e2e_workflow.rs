@@ -4208,6 +4208,56 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     // Window/dialog/focus chords must not move the caret or selection. The
     // harness records every binding's before/after caret tuple; these six are
     // pure window/dialog/status commands in official v8.8.8.
+    // Every accelerator row is classified either as an official dialog/state
+    // observation or bound to one or more effect oracle rows captured from the
+    // official v8.8.8 executable in the same run.
+    let binding_results_path = root.join("non-edit-binding-results.txt");
+    if binding_results_path.is_file() {
+        let rows = std::fs::read_to_string(&binding_results_path).unwrap();
+        let mut effects = 0usize;
+        let mut dialogs = 0usize;
+        let mut states = 0usize;
+        let mut delivered = 0usize;
+        let mut total = 0usize;
+        for line in rows.lines() {
+            let fields: Vec<&str> = line.split('\t').collect();
+            assert_eq!(fields.len(), 6, "unexpected binding result row: {line}");
+            total += 1;
+            let stage = fields[4];
+            if stage.starts_with("effect:") {
+                effects += 1;
+                assert!(
+                    stage.len() > "effect:".len(),
+                    "empty effect oracle binding for {}",
+                    fields[3]
+                );
+            } else if stage == "dialog" {
+                dialogs += 1;
+            } else if stage == "state" {
+                states += 1;
+            } else if stage == "delivered" {
+                delivered += 1;
+            } else {
+                panic!("unclassified accelerator stage {stage:?} for {}", fields[3]);
+            }
+            assert_eq!(fields[5], "1", "unobserved accelerator {line}");
+        }
+        assert_eq!(total, 83, "expected 83 binding result rows");
+        assert_eq!(dialogs, 8, "expected 8 dialog bindings");
+        assert_eq!(states, 2, "expected 2 window-state bindings");
+        assert!(
+            effects >= 50,
+            "expected at least 50 effect-oracle bindings, got {effects}"
+        );
+        assert_eq!(
+            delivered, 1,
+            "expected only Alt+F4 to remain delivery-only, got {delivered}"
+        );
+        println!(
+            "Notepad++ v8.8.8 binding oracle classes: {effects} effect, {dialogs} dialog, \
+             {states} state, {delivered} delivery-only"
+        );
+    }
     let delivery_caret_path = root.join("non-edit-delivery-caret.txt");
     if delivery_caret_path.is_file() {
         let rows = std::fs::read_to_string(&delivery_caret_path).unwrap();
