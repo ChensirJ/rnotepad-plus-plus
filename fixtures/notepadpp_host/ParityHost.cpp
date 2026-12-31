@@ -281,8 +281,14 @@ static void reportHostMetadata() {
         const auto dmmByName = SendMessageW(host._nppHandle, NPPM_DMMGETPLUGINHWNDBYNAME,
             reinterpret_cast<WPARAM>(L"Parity Panel"),
             reinterpret_cast<LPARAM>(L"ParityHost.dll"));
+        // Also probe using the module name derived from the running DLL so the
+        // lookup is independent of the fixture's hard-coded module string.
+        wchar_t modulePath[2048] = {};
+        GetModuleFileNameW(GetModuleHandleW(nullptr), modulePath, ARRAYSIZE(modulePath));
+        const wchar_t *moduleBase = wcsrchr(modulePath, L'\\');
+        moduleBase = moduleBase ? moduleBase + 1 : modulePath;
         const auto dmmByNameModuleOnly = SendMessageW(host._nppHandle,
-            NPPM_DMMGETPLUGINHWNDBYNAME, 0, reinterpret_cast<LPARAM>(L"ParityHost.dll"));
+            NPPM_DMMGETPLUGINHWNDBYNAME, 0, reinterpret_cast<LPARAM>(moduleBase));
         const auto dmmMissing = SendMessageW(host._nppHandle, NPPM_DMMGETPLUGINHWNDBYNAME,
             reinterpret_cast<WPARAM>(L"Other Panel"),
             reinterpret_cast<LPARAM>(L"ParityHost.dll"));

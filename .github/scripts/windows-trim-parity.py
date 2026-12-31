@@ -2437,7 +2437,8 @@ def main():
                         "notepadpp_host_metadata_parity", "--", "--exact", "--ignored", "--nocapture",
                     ], env={**os.environ, "RNP_HOST_METADATA_ORACLE": str(root),
                             "RNP_HOST_METADATA_DLL": str(plugins["host"]),
-                            "RNP_HOST_METADATA_DOCUMENT": str(document)},
+                            "RNP_HOST_METADATA_DOCUMENT": str(document),
+                            "RNP_HOST_METADATA_MODULE": plugins["host"].name},
                         check=True, timeout=120)
                     return
                 if args.dual_view:

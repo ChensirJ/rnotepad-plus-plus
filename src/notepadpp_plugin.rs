@@ -1278,16 +1278,16 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         if hwnd == 0 {
             return 0;
         }
-        // Win64 tTbData layout: hClient(0), pszName(8), dlgID(16)+pad,
-        // uMask(24), hIconTab(32), pszAddInfo(40), rcFloat(48..64),
-        // iPrevCont(64)+pad, pszModuleName(72).
+        // Win64 tTbData layout: hClient(0), pszName(8), dlgID(16),
+        // uMask(20), hIconTab(24), pszAddInfo(32), rcFloat(40..56),
+        // iPrevCont(56)+pad, pszModuleName(64).
         let name = unsafe {
             let ptr = *(lp as *const *const u16).add(1);
             if ptr.is_null() { String::new() } else { wide_string(ptr) }
         };
         let module = unsafe {
             let base = lp as *const u8;
-            let ptr = *(base.add(72) as *const *const u16);
+            let ptr = *(base.add(64) as *const *const u16);
             if ptr.is_null() { String::new() } else { wide_string(ptr) }
         };
         DOCK_PANELS.with(|slot| {
