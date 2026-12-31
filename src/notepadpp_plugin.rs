@@ -1166,7 +1166,8 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_SAVEALLFILES {
         return VIEWS.with(|slot| {
-            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
             let mut saved = false;
             for doc in views.documents.iter_mut().flatten() {
                 if doc.modified {
@@ -1183,8 +1184,10 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_SAVECURRENTFILE {
         return VIEWS.with(|slot| {
-            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
-            let Some(doc) = views.documents[views.active].as_mut() else { return 0 };
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let active = views.active;
+            let Some(doc) = views.documents[active].as_mut() else { return 0 };
             if !doc.modified {
                 return 0;
             }
@@ -1206,16 +1209,22 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         let path = wide_string(lp as *const u16);
         let normalized = path.replace('/', "\\").to_lowercase();
         return VIEWS.with(|slot| {
-            let Some(views) = slot.borrow_mut().as_mut() else { return 0 };
-            for (index, doc) in views.documents.iter().enumerate() {
-                if let Some(candidate) = doc.as_ref().and_then(|doc| doc.path.as_ref()) {
-                    if candidate.replace('/', "\\").to_lowercase() == normalized {
-                        views.active = index;
-                        return 1;
-                    }
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let target = views.documents.iter().position(|doc| {
+                doc.as_ref()
+                    .and_then(|doc| doc.path.as_ref())
+                    .is_some_and(|candidate| {
+                        candidate.replace('/', "\\").to_lowercase() == normalized
+                    })
+            });
+            match target {
+                Some(index) => {
+                    views.active = index;
+                    1
                 }
+                None => 0,
             }
-            0
         });
     }
     if msg == NPPM_RELOADFILE {
