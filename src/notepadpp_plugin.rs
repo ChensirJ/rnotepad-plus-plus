@@ -855,9 +855,9 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_GETNBUSERLANG {
         // No user-defined languages in the model; official returns 0 and
-        // writes IDM_LANG_USER (46032) when lParam is non-null.
+        // writes IDM_LANG_USER (46180) when lParam is non-null.
         if lp != 0 {
-            (lp as *mut i32).write(46032);
+            (lp as *mut i32).write(46180);
         }
         return 0;
     }
