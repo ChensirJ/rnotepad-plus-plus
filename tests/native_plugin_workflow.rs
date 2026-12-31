@@ -156,6 +156,9 @@ fn notepadpp_host_metadata_parity() {
         text.contains("langs=81,1,81,0,-1,2,46180,4,Rust,9,Rust file"),
         "missing language metadata: {text}"
     );
+    assert!(text.contains("colors=0,16777215"), "missing editor colors: {text}");
+    assert!(text.contains("shortcut=0,0"), "missing shortcut lookup: {text}");
+    assert!(text.contains("session=0,0"), "missing session file count: {text}");
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
     assert!(text.contains("modify=0"), "missing modify flag: {text}");
     assert!(text.contains("tabwidth=4"), "missing tab width: {text}");

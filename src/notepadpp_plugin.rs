@@ -52,6 +52,10 @@ const NPPM_SETBUFFERLANGTYPE: u32 = 2089;
 const NPPM_GETLANGUAGENAME: u32 = 2107;
 const NPPM_GETLANGUAGEDESC: u32 = 2108;
 const NPPM_GETWINDOWSVERSION: u32 = 2066;
+const NPPM_GETEDITORDEFAULTFOREGROUNDCOLOR: u32 = 2114;
+const NPPM_GETEDITORDEFAULTBACKGROUNDCOLOR: u32 = 2115;
+const NPPM_GETSHORTCUTBYCMDID: u32 = 2100;
+const NPPM_GETNBSESSIONFILES: u32 = 2037;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -852,6 +856,27 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                 _ => 0,
             })
         });
+    }
+    if msg == NPPM_GETEDITORDEFAULTFOREGROUNDCOLOR {
+        return 0x000000; // COLORREF 0x00bbggrr, Notepad++ default black
+    }
+    if msg == NPPM_GETEDITORDEFAULTBACKGROUNDCOLOR {
+        return 0x00FFFFFF; // Notepad++ default white
+    }
+    if msg == NPPM_GETSHORTCUTBYCMDID {
+        // The bridge exposes no configurable plugin shortcut table; unknown
+        // commands return false without touching the ShortcutKey output.
+        let _ = lp;
+        return 0;
+    }
+    if msg == NPPM_GETNBSESSIONFILES {
+        // wParam is a BOOL* valid-XML flag, lParam a UTF-16 session path. No
+        // session is loaded in the bridge model, so any file yields 0 files
+        // and a false validity flag.
+        if wp != 0 {
+            (wp as *mut i32).write(0);
+        }
+        return 0;
     }
     if msg == NPPM_GETNBUSERLANG {
         // Notepad++ v8.8.8 ships two built-in user-defined language slots in

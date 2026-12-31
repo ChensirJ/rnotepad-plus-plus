@@ -93,6 +93,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETLANGUAGENAME` | 2107 | Copy the short language name and return its UTF-16 length (e.g. `Rust`) | Host metadata fixture (`nameLen=4,Rust`) |
 | `NPPM_GETLANGUAGEDESC` | 2108 | Copy the long language description and return its UTF-16 length (e.g. `Rust file`) | Host metadata fixture (`descLen=9,Rust file`) |
 | `NPPM_GETWINDOWSVERSION` | 2066 | Return the Windows version enum (`15` = Windows 10/11 on the CI runner) | Host metadata fixture (`winver`) |
+| `NPPM_GETEDITORDEFAULTFOREGROUNDCOLOR` | 2114 | Return default editor text color as COLORREF `0x00bbggrr` (`0`) | Host metadata fixture (`colors=0,16777215`) |
+| `NPPM_GETEDITORDEFAULTBACKGROUNDCOLOR` | 2115 | Return default editor background color (`0x00FFFFFF`) | Host metadata fixture (`colors=0,16777215`) |
+| `NPPM_GETSHORTCUTBYCMDID` | 2100 | Return `FALSE` for unknown commands without writing the `ShortcutKey` output | Host metadata fixture (`shortcut=0,0`) |
+| `NPPM_GETNBSESSIONFILES` | 2037 | Return `0` for an unreadable session and write `FALSE` to the `BOOL*` valid-XML flag | Host metadata fixture (`session=0,0`) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see

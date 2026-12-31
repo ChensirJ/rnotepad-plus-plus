@@ -142,6 +142,24 @@ static void reportHostMetadata() {
                   toUtf8(descBuf);
         report += "\nwinver=" + std::to_string(
             static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETWINDOWSVERSION, 0, 0)));
+        const auto fg = SendMessageW(host._nppHandle,
+                                     NPPM_GETEDITORDEFAULTFOREGROUNDCOLOR, 0, 0);
+        const auto bg = SendMessageW(host._nppHandle,
+                                     NPPM_GETEDITORDEFAULTBACKGROUNDCOLOR, 0, 0);
+        unsigned char shortcut[16] = {};
+        const auto scInvalid = SendMessageW(host._nppHandle, NPPM_GETSHORTCUTBYCMDID, 0,
+                                            reinterpret_cast<LPARAM>(shortcut));
+        const auto scUnknown = SendMessageW(host._nppHandle, NPPM_GETSHORTCUTBYCMDID,
+                                            0x7fffffff, reinterpret_cast<LPARAM>(shortcut));
+        int sessionValid = -1;
+        const auto sessionFiles = SendMessageW(host._nppHandle, NPPM_GETNBSESSIONFILES,
+                                               reinterpret_cast<WPARAM>(&sessionValid),
+                                               reinterpret_cast<LPARAM>(L"Z:\\rnp-missing-session.xml"));
+        report += "\ncolors=" + std::to_string(static_cast<long long>(fg)) + "," +
+                  std::to_string(static_cast<long long>(bg));
+        report += "\nshortcut=" + std::to_string(scInvalid) + "," + std::to_string(scUnknown);
+        report += "\nsession=" + std::to_string(sessionFiles) + "," +
+                  std::to_string(sessionValid);
     }
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));
