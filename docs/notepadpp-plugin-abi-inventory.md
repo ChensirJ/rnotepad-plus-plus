@@ -207,3 +207,6 @@ box + list box) and a modeless dialog registered through
   [Windows job 163732102168](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52887777673/job/163732102168));
   deprecated open-filename messages remain uncovered.
 - The bridge is Windows x64 Unicode only; ANSI plugins and other platforms are not claimed.
+- Native GUI flows now exercise real OS input for typing, selection-case chords, Edit-menu trim
+  commands, Find/Replace Enter, Cursors-menu multi-selection, gutter folding and mouse drag
+  selection on Windows, Linux and macOS (`docs/acceptance-matrix.md` section 3).
