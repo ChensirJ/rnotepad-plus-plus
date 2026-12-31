@@ -462,6 +462,8 @@ extern "system" {
         param: *mut c_void,
     ) -> Window;
     fn DestroyWindow(window: Window) -> i32;
+    fn ShowWindow(window: Window, command: i32) -> i32;
+    fn IsWindowVisible(window: Window) -> i32;
     fn SetWindowLongPtrW(window: Window, index: i32, value: isize) -> isize;
     fn DefWindowProcW(window: Window, message: u32, wp: usize, lp: isize) -> isize;
     fn PeekMessageW(
@@ -1487,6 +1489,17 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             panels.retain(|(client, _, _)| *client != hwnd);
             panels.push((hwnd, name, module));
         });
+        DOCK_VISIBLE.with(|slot| {
+            let mut map = slot.borrow_mut();
+            if let Some(entry) = map.iter_mut().find(|(client, _)| *client == hwnd) {
+                entry.1 = true;
+            } else {
+                map.push((hwnd, true));
+            }
+        });
+        unsafe {
+            ShowWindow(hwnd as Window, 5); // SW_SHOW
+        }
         return 1;
     }
     if msg == NPPM_DMMGETPLUGINHWNDBYNAME {
@@ -1518,6 +1531,9 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                     map.push((lp, wanted));
                 }
             });
+            unsafe {
+                ShowWindow(lp as Window, if wanted { 5 } else { 0 }); // SW_SHOW / SW_HIDE
+            }
         }
         return 1;
     }
@@ -1538,6 +1554,9 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                         map.push((client, true));
                     }
                 });
+                unsafe {
+                    ShowWindow(client as Window, 5); // SW_SHOW
+                }
                 client
             }).map(|_| 1).unwrap_or(1)
         });

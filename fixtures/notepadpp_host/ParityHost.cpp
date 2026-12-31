@@ -279,8 +279,10 @@ static void reportHostMetadata() {
         data.dlgID = 9001;
         data.uMask = DWS_DF_CONT_LEFT;
         data.pszModuleName = L"ParityHost.dll";
+        const auto visBefore = IsWindowVisible(panel) ? 1 : 0;
         const auto dmmRegister = SendMessageW(host._nppHandle, NPPM_DMMREGASDCKDLG, 0,
                                               reinterpret_cast<LPARAM>(&data));
+        const auto visRegistered = IsWindowVisible(panel) ? 1 : 0;
         const auto dmmByName = SendMessageW(host._nppHandle, NPPM_DMMGETPLUGINHWNDBYNAME,
             reinterpret_cast<WPARAM>(L"Parity Panel"),
             reinterpret_cast<LPARAM>(L"ParityHost.dll"));
@@ -298,12 +300,17 @@ static void reportHostMetadata() {
             reinterpret_cast<LPARAM>(L"ParityHost.dll"));
         const auto dmmShow = SendMessageW(host._nppHandle, NPPM_DMMSHOW, 0,
                                           reinterpret_cast<LPARAM>(panel));
+        const auto visShown = IsWindowVisible(panel) ? 1 : 0;
         const auto dmmHide = SendMessageW(host._nppHandle, NPPM_DMMHIDE, 0,
                                           reinterpret_cast<LPARAM>(panel));
+        const auto visHidden = IsWindowVisible(panel) ? 1 : 0;
         const auto dmmUpdate = SendMessageW(host._nppHandle, NPPM_DMMUPDATEDISPINFO, 0,
                                             reinterpret_cast<LPARAM>(panel));
         const auto dmmViewOther = SendMessageW(host._nppHandle, NPPM_DMMVIEWOTHERTAB, 0,
                                                reinterpret_cast<LPARAM>(L"Parity Panel"));
+        const auto visViewOther = IsWindowVisible(panel) ? 1 : 0;
+        SendMessageW(host._nppHandle, NPPM_DMMHIDE, 0, reinterpret_cast<LPARAM>(panel));
+        const auto visFinalHide = IsWindowVisible(panel) ? 1 : 0;
         if (panel) DestroyWindow(panel);
         report += "\nfileops=" + std::to_string(switchSame) + "," +
                   std::to_string(switchMissing) + "," + std::to_string(reloadSame) + "," +
@@ -315,6 +322,10 @@ static void reportHostMetadata() {
                   std::to_string(dmmMissing != 0 ? 1 : 0) + "," + std::to_string(dmmShow) +
                   "," + std::to_string(dmmHide) + "," + std::to_string(dmmUpdate) + "," +
                   std::to_string(dmmViewOther);
+        report += "\ndockvis=" + std::to_string(visBefore) + "," +
+                  std::to_string(visRegistered) + "," + std::to_string(visShown) + "," +
+                  std::to_string(visHidden) + "," + std::to_string(visViewOther) + "," +
+                  std::to_string(visFinalHide);
         const auto darkOk = SendMessageW(host._nppHandle, NPPM_GETDARKMODECOLORS,
                                          sizeof(DarkColors),
                                          reinterpret_cast<LPARAM>(&darkColors));
