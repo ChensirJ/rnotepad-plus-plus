@@ -1163,7 +1163,11 @@ def main():
                         user.PostMessageW(goto_dialog, 0x0010, 0, 0)
                         time.sleep(0.1)
 
-                    # Ctrl+P opens the native Print dialog.
+                    # Ctrl+P opens the native Print dialog. Record the editor
+                    # selection and bytes before/after so Print is proven to
+                    # leave the document unchanged at the byte/caret level.
+                    lines.append(("print_caret_before", f"{send(view, 2008)},{send(view, 2143)},{send(view, 2145)}"))
+                    lines.append(("print_len_before", str(send(view, 2006))))
                     focus_frame()
                     press(0x50, ctrl=True)  # Ctrl+P
                     print_dialog = None
@@ -1180,6 +1184,9 @@ def main():
                     if print_dialog:
                         user.PostMessageW(print_dialog, 0x0010, 0, 0)
                         time.sleep(0.2)
+                    lines.append(("print_caret_after", f"{send(view, 2008)},{send(view, 2143)},{send(view, 2145)}"))
+                    lines.append(("print_len_after", str(send(view, 2006))))
+                    lines.append(("print_text_hex", contents().hex()))
 
                     # Ctrl+W closes the document, Ctrl+Shift+T restores it.
                     send(frame, 2052, 0, effects_index)
