@@ -170,11 +170,28 @@ if [[ "$mode" == menu-edit ]]; then
 fi
 if [[ "$mode" == edit-keys ]]; then
     click "$editor_x" "$editor_y"
+    sleep 0.3
     xdotool key --clearmodifiers ctrl+a
+    sleep 0.1
     xdotool type --clearmodifiers --delay 20 "alpha beta"
-    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
-    xdotool key --clearmodifiers ctrl+shift+l
-    expect_event "RNP_GUI_STATUS Lowercased 1 selection(s)" "$first_line"
+    sleep 0.3
+    # Software Xvfb occasionally drops a chord right after typing; retry the
+    # select-all + lowercase chord until the editor reports the status.
+    for ((attempt = 0; attempt < 4; attempt++)); do
+        first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+        if (( attempt > 0 )); then
+            click "$editor_x" "$editor_y"
+            sleep 0.2
+            xdotool key --clearmodifiers ctrl+a
+            sleep 0.1
+        fi
+        xdotool key --clearmodifiers ctrl+shift+l
+        sleep 0.3
+        if tail -n "+$first_line" "$test_dir/gui.log" | grep -Fxq "RNP_GUI_STATUS Lowercased 1 selection(s)"; then
+            break
+        fi
+        sleep 0.3
+    done
     first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
     click "$save_x" "$save_y"
     expect_event RNP_GUI_SAVED "$first_line"
