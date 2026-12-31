@@ -419,6 +419,35 @@ static void reportHostMetadata() {
                 report += "\nsessionshape=" + std::to_string(shape ? 1 : 0);
             }
         }
+        {
+            wchar_t currentSessionPath[2048] = {};
+            const DWORD currentSessionLen = GetEnvironmentVariableW(
+                L"RNP_HOST_CURRENT_SESSION_FILE", currentSessionPath,
+                ARRAYSIZE(currentSessionPath));
+            if (currentSessionLen) {
+                const auto savedCurrent = SendMessageW(host._nppHandle,
+                    NPPM_SAVECURRENTSESSION, 0, reinterpret_cast<LPARAM>(currentSessionPath));
+                BOOL validCurrent = FALSE;
+                const auto countCurrent = SendMessageW(host._nppHandle,
+                    NPPM_GETNBSESSIONFILES, reinterpret_cast<WPARAM>(&validCurrent),
+                    reinterpret_cast<LPARAM>(currentSessionPath));
+                std::wstring firstOut(2048, L'\0'), secondOut(2048, L'\0');
+                wchar_t *currentOut[4] = { &firstOut[0], &secondOut[0], &firstOut[0], &secondOut[0] };
+                const auto gotCurrent = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES,
+                    reinterpret_cast<WPARAM>(currentOut),
+                    reinterpret_cast<LPARAM>(currentSessionPath));
+                firstOut.resize(wcslen(firstOut.c_str()));
+                secondOut.resize(wcslen(secondOut.c_str()));
+                const bool hasDoc =
+                    toUtf8(firstOut.c_str()).find("mixed-eol.txt") != std::string::npos ||
+                    toUtf8(secondOut.c_str()).find("mixed-eol.txt") != std::string::npos;
+                report += "\ncurrentsession=" + std::to_string(savedCurrent != 0 ? 1 : 0) +
+                          "," + std::to_string(countCurrent) + "," +
+                          std::to_string(validCurrent ? 1 : 0) + "," +
+                          std::to_string(gotCurrent != 0 ? 1 : 0) + "," +
+                          std::to_string(hasDoc ? 1 : 0);
+            }
+        }
         report += "\nconf2=" + std::to_string(qualityBefore) + "," + std::to_string(smoothSet) +
                   "," + std::to_string(qualityAfter) + "," + std::to_string(qualityReset) + "," +
                   std::to_string(borderSet) + "," + std::to_string(autoUpdate) + "," +

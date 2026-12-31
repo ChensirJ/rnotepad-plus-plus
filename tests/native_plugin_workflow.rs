@@ -131,6 +131,11 @@ fn notepadpp_host_metadata_parity() {
     let _ = std::fs::remove_file(&session_file);
     std::env::set_var("RNP_HOST_METADATA_DOCUMENT", &document);
     std::env::set_var("RNP_HOST_SESSION_FILE", &session_file);
+    let current_session_file = std::path::PathBuf::from(
+        std::env::var_os("RNP_HOST_CURRENT_SESSION_FILE").expect("missing RNP_HOST_CURRENT_SESSION_FILE"),
+    );
+    let _ = std::fs::remove_file(&current_session_file);
+    std::env::set_var("RNP_HOST_CURRENT_SESSION_FILE", &current_session_file);
     unsafe {
         run_command_with_documents(
             &dll,
@@ -209,6 +214,14 @@ fn notepadpp_host_metadata_parity() {
         "missing deterministic session XML shape: {text}"
     );
     assert!(
+        text.contains("currentsession=1,1,1,1,1"),
+        "missing current-session write/readback: {text}"
+    );
+    assert!(
+        current_session_file.is_file(),
+        "current session file was not written"
+    );
+    assert!(
         text.contains("docking=1,1,1,0,1,1,1,1"),
         "missing docking host state: {text}"
     );
@@ -223,7 +236,9 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("modify=0"), "pre-edit modify must be clean: {text}");
         std::env::remove_var("RNP_HOST_METADATA_DOCUMENT");
     std::env::remove_var("RNP_HOST_SESSION_FILE");
+    std::env::remove_var("RNP_HOST_CURRENT_SESSION_FILE");
     let _ = std::fs::remove_file(&session_file);
+    let _ = std::fs::remove_file(&current_session_file);
 println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts; buffer IDs, modeless dialog registration, status bar setter and active secondary view reported");
 
     let mut documents = [fixture.to_string(), "secondary".to_string()];

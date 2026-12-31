@@ -513,7 +513,8 @@ def main():
         if args.host_metadata:
             env = {**os.environ,
                    "RNP_HOST_METADATA_DOCUMENT": str(document),
-                   "RNP_HOST_SESSION_FILE": str(document_dir / "host-session.xml")}
+                   "RNP_HOST_SESSION_FILE": str(document_dir / "host-session.xml"),
+                   "RNP_HOST_CURRENT_SESSION_FILE": str(document_dir / "host-current-session.xml")}
         if args.dual_view:
             primary = document_dir / "primary.txt"
             primary.write_bytes("Primary α\r\nA".encode())
@@ -2443,6 +2444,7 @@ def main():
                             "RNP_HOST_METADATA_DLL": str(plugins["host"]),
                             "RNP_HOST_METADATA_DOCUMENT": str(document),
                             "RNP_HOST_SESSION_FILE": str(document_dir / "host-session.xml"),
+                            "RNP_HOST_CURRENT_SESSION_FILE": str(document_dir / "host-current-session.xml"),
                             "RNP_HOST_METADATA_MODULE": plugins["host"].name},
                         check=True, timeout=120)
                     return
