@@ -45,6 +45,7 @@ const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
 const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
 const NPPM_GETNBOPENFILES: u32 = 2031;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
+const NPPM_GETCURRENTCMDLINE: u32 = 2133;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -818,6 +819,18 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                 _ => 0,
             })
         });
+    }
+    if msg == NPPM_GETCURRENTCMDLINE {
+        // The bridge models the editor without a process command line; match
+        // Notepad++'s length/copy contract for the empty string.
+        if lp != 0 {
+            let capacity = wp;
+            if capacity == 0 {
+                return 0;
+            }
+            (lp as *mut u16).write(0);
+        }
+        return 0;
     }
     if msg == NPPM_GETCURRENTDOCINDEX {
         return VIEWS.with(|slot| {

@@ -151,6 +151,7 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("macro=0"), "missing macro status: {text}");
     assert!(text.contains("nbopen=1,"), "missing open-file counts: {text}");
     assert!(text.contains("docindex=0"), "missing current doc index: {text}");
+    assert!(text.contains("cmdline=1"), "missing command line contract: {text}");
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
     assert!(text.contains("modify=0"), "missing modify flag: {text}");
     assert!(text.contains("tabwidth=4"), "missing tab width: {text}");

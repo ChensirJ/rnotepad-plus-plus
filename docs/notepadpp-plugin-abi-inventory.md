@@ -86,6 +86,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETTABCOLORID` | 2138 | Return `-1` when the tab has no custom color | Host metadata fixture |
 | `NPPM_GETNBOPENFILES` | 2031 | Return open-document counts for `ALL_OPEN_FILES` (0), `PRIMARY_VIEW` (1), `SECOND_VIEW` (2); other view types return 0 | Host metadata fixture (primary view count, secondary view count, invalid view type) |
 | `NPPM_GETCURRENTDOCINDEX` | 2047 | Return the active tab index for `MAIN_VIEW` (0) and `-1` for a hidden `SUB_VIEW` (1) | Host metadata fixture (main view active tab index) |
+| `NPPM_GETCURRENTCMDLINE` | 2133 | Return the command-line length; copy UTF-16 text only when the caller buffer fits, returning 0 when it does not | Host metadata fixture (`cmdline=1`, contract checked for both hosts) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see

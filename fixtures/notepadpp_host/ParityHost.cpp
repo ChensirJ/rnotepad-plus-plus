@@ -99,6 +99,22 @@ static void reportHostMetadata() {
     report += "\ndocindex=" +
         std::to_string(static_cast<long long>(
             SendMessageW(host._nppHandle, NPPM_GETCURRENTDOCINDEX, 0, 0)));
+    {
+        const auto cmdLineLength = static_cast<size_t>(
+            SendMessageW(host._nppHandle, NPPM_GETCURRENTCMDLINE, 0, 0));
+        wchar_t cmdLineBuffer[2048] = {};
+        const auto copied = static_cast<size_t>(
+            SendMessageW(host._nppHandle, NPPM_GETCURRENTCMDLINE,
+                         ARRAYSIZE(cmdLineBuffer),
+                         reinterpret_cast<LPARAM>(cmdLineBuffer)));
+        const auto shortCopy =
+            SendMessageW(host._nppHandle, NPPM_GETCURRENTCMDLINE, 0,
+                         reinterpret_cast<LPARAM>(cmdLineBuffer));
+        const bool contract = copied == cmdLineLength &&
+                              wcslen(cmdLineBuffer) == cmdLineLength &&
+                              shortCopy == 0;
+        report += "\ncmdline=" + std::to_string(contract ? 1 : 0);
+    }
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));
     report += "\nmodify=" + std::to_string(
