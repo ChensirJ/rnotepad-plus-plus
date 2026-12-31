@@ -28,8 +28,8 @@ export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
 if [[ "$mode" == menu-edit ]]; then
-    printf 'one\ntwo\nthree\nfour\n' > "$test_dir/original.txt"
-    printf 'three\none\n' > "$test_dir/expected.txt"
+    printf 'one \ntwo \nthree \nfour \n' > "$test_dir/original.txt"
+    printf 'two\nfour\n' > "$test_dir/expected.txt"
 elif [[ "$mode" == edit-keys ]]; then
     printf 'seed text\n' > "$test_dir/original.txt"
     printf 'alpha beta' > "$test_dir/expected.txt"
@@ -122,16 +122,16 @@ fi
 if [[ "$mode" == menu-edit ]]; then
     edit_menu=$(read_locator RNP_GUI_EDIT_MENU)
     read -r edit_menu_x edit_menu_y <<< "$edit_menu"
-    reverse=$(read_locator RNP_GUI_EDIT_REVERSE)
-    read -r reverse_x reverse_y <<< "$reverse"
+    trim=$(read_locator RNP_GUI_EDIT_TRIM)
+    read -r trim_x trim_y <<< "$trim"
     click "$edit_menu_x" "$edit_menu_y"
-    click "$reverse_x" "$reverse_y"
-    expect_event "RNP_GUI_STATUS Reversed 4 line-order item(s)"
+    click "$trim_x" "$trim_y"
+    expect_event "RNP_GUI_STATUS Trimmed whitespace on 4 line(s)"
     first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
     click "$save_x" "$save_y"
     expect_event RNP_GUI_SAVED "$first_line"
-    printf 'four\nthree\ntwo\none\n' > "$test_dir/reversed.expected"
-    cmp "$test_dir/reversed.expected" "$test_dir/document.txt"
+    printf 'one\ntwo\nthree\nfour\n' > "$test_dir/trimmed.expected"
+    cmp "$test_dir/trimmed.expected" "$test_dir/document.txt"
     line1=$(read_locator "RNP_GUI_EDITOR_LINE 1")
     read -r l1_x l1_y <<< "$line1"
     line3=$(read_locator "RNP_GUI_EDITOR_LINE 3")
@@ -148,7 +148,7 @@ if [[ "$mode" == menu-edit ]]; then
     click "$save_x" "$save_y"
     expect_event RNP_GUI_SAVED "$first_line"
     cmp "$test_dir/expected.txt" "$test_dir/document.txt"
-    echo "Linux GUI (menu-edit): Edit menu reverse and multi-cursor delete saved exact bytes"
+    echo "Linux GUI (menu-edit): Edit menu trim and multi-cursor delete saved exact bytes"
     exit 0
 fi
 if [[ "$mode" == edit-keys ]]; then

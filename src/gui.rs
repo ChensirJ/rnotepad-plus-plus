@@ -2304,7 +2304,18 @@ impl eframe::App for RNotepadApp {
                             .max_height(420.0)
                             .show(ui, |ui| {
                                 let trim_leading = ui.button("Trim Leading Space").clicked();
-                                let trim_trailing = ui.button("Trim Trailing Space").clicked();
+                                let trim_trailing_button = ui.button("Trim Trailing Space");
+                                if report_gui_test {
+                                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                        let point =
+                                            (trim_trailing_button.rect.center() + offset) * scale;
+                                        eprintln!(
+                                            "RNP_GUI_EDIT_TRIM {:.0} {:.0}",
+                                            point.x, point.y
+                                        );
+                                    }
+                                }
+                                let trim_trailing = trim_trailing_button.clicked();
                                 let trim_both = ui.button("Trim Both Edges").clicked();
                                 let trim_all = ui.button("Trim All").clicked();
                                 let begin_end_select = ui.button("Begin/End Select").clicked();
@@ -2338,17 +2349,7 @@ impl eframe::App for RNotepadApp {
                                     ui.button("Spaces to Tabs (4 columns)").clicked();
                                 let leading_spaces_to_tabs =
                                     ui.button("Leading Spaces to Tabs (4 columns)").clicked();
-                                let reverse_button = ui.button("Reverse Line Order");
-                                if report_gui_test {
-                                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
-                                        let point = (reverse_button.rect.center() + offset) * scale;
-                                        eprintln!(
-                                            "RNP_GUI_EDIT_REVERSE {:.0} {:.0}",
-                                            point.x, point.y
-                                        );
-                                    }
-                                }
-                                let reverse = reverse_button.clicked();
+                                let reverse = ui.button("Reverse Line Order").clicked();
                                 let sort_ignore_case =
                                     ui.button("Sort Ascending (Ignore Case)").clicked();
                                 let sort_randomly = ui.button("Sort Lines Randomly").clicked();

@@ -362,14 +362,16 @@ if mode == "print-pdf" {
     }
     clickLocator("RNP_GUI_EDIT_MENU")
     Thread.sleep(forTimeInterval: 0.2)
-    clickLocator("RNP_GUI_EDIT_REVERSE")
-    guard waitStatus("RNP_GUI_STATUS Reversed") else { fail("Reverse Line Order status not observed") }
+    clickLocator("RNP_GUI_EDIT_TRIM")
+    guard waitStatus("RNP_GUI_STATUS Trimmed whitespace on 4 line(s)") else {
+        fail("Trim Trailing Space status not observed")
+    }
     var saveOffset = logSize()
     clickControl(6)
-    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after reverse") }
+    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after trim") }
     var actual = try Data(contentsOf: document)
-    guard actual == Data("four\nthree\ntwo\none\n".utf8) else {
-        fail("Menu reverse bytes mismatch: got \(actual as NSData)")
+    guard actual == Data("one\ntwo\nthree\nfour\n".utf8) else {
+        fail("Menu trim bytes mismatch: got \(actual as NSData)")
     }
     let first = linePoint(1)
     click(first.0, first.1)
@@ -399,11 +401,11 @@ if mode == "print-pdf" {
     clickControl(6)
     guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after line delete") }
     actual = try Data(contentsOf: document)
-    let expected = Data("three\none\n".utf8)
+    let expected = Data("two\nfour\n".utf8)
     guard actual == expected else {
         fail("Multi-cursor bytes mismatch: expected \(expected as NSData), got \(actual as NSData)")
     }
-    print("darwin GUI (menu-edit): Edit menu reverse and multi-cursor delete saved exact bytes")
+    print("darwin GUI (menu-edit): Edit menu trim and multi-cursor delete saved exact bytes")
 } else if mode == "edit-keys" {
     guard points.count == 8 else { fail("Expected locators for edit-keys") }
     let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")
