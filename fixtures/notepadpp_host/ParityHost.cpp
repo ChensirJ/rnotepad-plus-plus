@@ -341,6 +341,63 @@ static void reportHostMetadata() {
         report += "\nsessionfiles=" + std::to_string(sessionFromFile) + "," +
                   std::to_string(sessionEmpty);
 
+        // Session save/readback: write a session for the active document
+        // through NPPM_SAVESESSION, then read it back with NPPM_GETNBSESSIONFILES
+        // and NPPM_GETSESSIONFILES and report the file bytes as hex.
+        {
+            wchar_t sessionPath[2048] = {};
+            const DWORD sessionPathLen = GetEnvironmentVariableW(L"RNP_HOST_SESSION_FILE",
+                sessionPath, ARRAYSIZE(sessionPath));
+            wchar_t docPath[2048] = {};
+            DWORD docPathLen2 = GetEnvironmentVariableW(L"RNP_HOST_METADATA_DOCUMENT",
+                docPath, ARRAYSIZE(docPath));
+            if (!docPathLen2) {
+                SendMessageW(host._nppHandle, NPPM_GETFULLCURRENTPATH,
+                             ARRAYSIZE(docPath), reinterpret_cast<LPARAM>(docPath));
+                docPathLen2 = wcslen(docPath);
+            }
+            if (sessionPathLen && docPathLen2) {
+                wchar_t *files[1] = { docPath };
+                sessionInfo si{};
+                si.sessionFilePathName = sessionPath;
+                si.nbFile = 1;
+                si.files = files;
+                const auto saved = SendMessageW(host._nppHandle, NPPM_SAVESESSION, 0,
+                                                reinterpret_cast<LPARAM>(&si));
+                BOOL valid = FALSE;
+                const auto sessionCount = SendMessageW(host._nppHandle,
+                    NPPM_GETNBSESSIONFILES, reinterpret_cast<WPARAM>(&valid),
+                    reinterpret_cast<LPARAM>(sessionPath));
+                std::wstring out0(2048, L'\0'), out1(2048, L'\0');
+                wchar_t *outFiles[2] = { &out0[0], &out1[0] };
+                const auto gotFiles = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES,
+                    reinterpret_cast<WPARAM>(outFiles), reinterpret_cast<LPARAM>(sessionPath));
+                out0.resize(wcslen(out0.c_str()));
+                out1.resize(wcslen(out1.c_str()));
+                std::string hex;
+                {
+                    const HANDLE handle = CreateFileW(sessionPath, GENERIC_READ,
+                        FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                    if (handle != INVALID_HANDLE_VALUE) {
+                        char buffer[4096];
+                        DWORD got = 0;
+                        while (ReadFile(handle, buffer, sizeof(buffer), &got, nullptr) && got) {
+                            static const char *digits = "0123456789abcdef";
+                            for (DWORD k = 0; k < got; ++k) {
+                                hex.push_back(digits[(buffer[k] >> 4) & 15]);
+                                hex.push_back(digits[buffer[k] & 15]);
+                            }
+                        }
+                        CloseHandle(handle);
+                    }
+                }
+                report += "\nsessionwrite=" + std::to_string(saved != 0 ? 1 : 0) + "," +
+                          std::to_string(sessionCount) + "," + std::to_string(valid ? 1 : 0) +
+                          "," + std::to_string(gotFiles != 0 ? 1 : 0) + "," +
+                          toUtf8(out0.c_str()) + "," + toUtf8(out1.c_str());
+                report += "\nsessionhex=" + hex;
+            }
+        }
         report += "\nconf2=" + std::to_string(qualityBefore) + "," + std::to_string(smoothSet) +
                   "," + std::to_string(qualityAfter) + "," + std::to_string(qualityReset) + "," +
                   std::to_string(borderSet) + "," + std::to_string(autoUpdate) + "," +

@@ -510,6 +510,10 @@ def main():
             peer_a.write_bytes(b"peer A\n")
             peer_b.write_bytes(b"peer B longer\n")
             startup_files = [str(peer_a), str(document), str(peer_b)]
+        if args.host_metadata:
+            env = {**os.environ,
+                   "RNP_HOST_METADATA_DOCUMENT": str(document),
+                   "RNP_HOST_SESSION_FILE": str(document_dir / "host-session.xml")}
         if args.dual_view:
             primary = document_dir / "primary.txt"
             primary.write_bytes("Primary α\r\nA".encode())
@@ -2438,6 +2442,7 @@ def main():
                     ], env={**os.environ, "RNP_HOST_METADATA_ORACLE": str(root),
                             "RNP_HOST_METADATA_DLL": str(plugins["host"]),
                             "RNP_HOST_METADATA_DOCUMENT": str(document),
+                            "RNP_HOST_SESSION_FILE": str(document_dir / "host-session.xml"),
                             "RNP_HOST_METADATA_MODULE": plugins["host"].name},
                         check=True, timeout=120)
                     return

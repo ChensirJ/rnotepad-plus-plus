@@ -86,6 +86,7 @@ const NPPM_DOCLISTDISABLEEXTCOLUMN: u32 = 2113;
 const NPPM_GETDARKMODECOLORS: u32 = 2132;
 const NPPM_GETSESSIONFILES: u32 = 2038;
 const NPPM_SAVESESSION: u32 = 2039;
+const NPPM_SAVECURRENTSESSION: u32 = 2040;
 const NPPM_LOADSESSION: u32 = 2058;
 const NPPM_DMMSHOW: u32 = 2054;
 const NPPM_DMMHIDE: u32 = 2055;
@@ -472,6 +473,153 @@ extern "system" {
     ) -> i32;
     fn TranslateMessage(message: *const WinMessage) -> i32;
     fn DispatchMessageW(message: *const WinMessage) -> isize;
+}
+
+#[repr(C)]
+struct SessionInfo {
+    path: *const u16,
+    nb_file: i32,
+    files: *const *const u16,
+}
+
+fn xml_attr_escape(text: &str) -> String {
+    let mut out = String::new();
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            c if (c as u32) < 32 || (c as u32) > 126 => {
+                out.push_str(&format!("&#x{:04X};", (c as u32) & 0xffff));
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn xml_attr_unescape(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(pos) = rest.find('&') {
+        out.push_str(&rest[..pos]);
+        rest = &rest[pos..];
+        let Some(end) = rest.find(';') else {
+            out.push_str(rest);
+            return out;
+        };
+        let entity = &rest[..=end];
+        match entity {
+            "&amp;" => out.push('&'),
+            "&lt;" => out.push('<'),
+            "&gt;" => out.push('>'),
+            "&quot;" => out.push('"'),
+            "&apos;" => out.push('\''),
+            other if other.starts_with("&#x") || other.starts_with("&#X") => {
+                if let Ok(value) = u32::from_str_radix(&other[3..other.len() - 1], 16) {
+                    if let Some(ch) = char::from_u32(value) {
+                        out.push(ch);
+                    }
+                }
+            }
+            other if other.starts_with("&#") => {
+                if let Ok(value) = other[2..other.len() - 1].parse::<u32>() {
+                    if let Some(ch) = char::from_u32(value) {
+                        out.push(ch);
+                    }
+                }
+            }
+            other => out.push_str(other),
+        }
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Write the Notepad++ v8.8.8 `Session` XML using TinyXML's exact element
+/// indentation, attribute order and entity escaping.
+fn session_xml(files: &[String]) -> String {
+    let mut out = String::new();
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\r\n");
+    out.push_str("<NotepadPlus>\r\n");
+    out.push_str("    <Session activeView=\"0\">\r\n");
+    if files.is_empty() {
+        out.push_str("        <mainView activeIndex=\"0\" />\r\n");
+    } else {
+        out.push_str("        <mainView activeIndex=\"0\">\r\n");
+        for file in files {
+            out.push_str(
+                "            <File firstVisibleLine=\"0\" xOffset=\"0\" scrollWidth=\"1\" \
+                 startPos=\"0\" endPos=\"0\" selMode=\"0\" offset=\"0\" wrapCount=\"0\" \
+                 lang=\"\" encoding=\"-1\" userReadOnly=\"no\" filename=\"",
+            );
+            out.push_str(&xml_attr_escape(file));
+            out.push_str(
+                "\" backupFilePath=\"\" originalFileLastModifTimestamp=\"0\" \
+                 originalFileLastModifTimestampHigh=\"0\" tabColourId=\"-1\" RTL=\"no\" \
+                 tabPinned=\"no\" mapFirstVisibleDisplayLine=\"-1\" \
+                 mapFirstVisibleDocLine=\"-1\" mapLastVisibleDocLine=\"-1\" mapNbLine=\"-1\" \
+                 mapHigherPos=\"-1\" mapWidth=\"-1\" mapHeight=\"-1\" mapKByteInDoc=\"512\" \
+                 mapWrapIndentMode=\"-1\" mapIsWrap=\"no\" />\r\n",
+            );
+        }
+        out.push_str("        </mainView>\r\n");
+    }
+    out.push_str("        <subView activeIndex=\"0\" />\r\n");
+    out.push_str("    </Session>\r\n");
+    out.push_str("</NotepadPlus>\r\n");
+    out
+}
+
+fn parse_session_files(path: &str) -> Option<Vec<String>> {
+    let bytes = std::fs::read(path).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    if !text.contains("<NotepadPlus") || !text.contains("<Session") {
+        return None;
+    }
+    let mut files = Vec::new();
+    let mut rest = text.as_ref();
+    while let Some(start) = rest.find("<File ") {
+        rest = &rest[start..];
+        let end = rest.find('>')?;
+        let tag = &rest[..=end];
+        let key = "filename=\"";
+        if let Some(pos) = tag.find(key) {
+            let after = &tag[pos + key.len()..];
+            if let Some(close) = after.find('"') {
+                files.push(xml_attr_unescape(&after[..close]));
+            }
+        }
+        rest = &rest[end + 1..];
+    }
+    Some(files)
+}
+
+fn current_session_files() -> Vec<String> {
+    VIEWS.with(|slot| {
+        let borrow = slot.borrow();
+        let Some(views) = borrow.as_ref() else { return Vec::new() };
+        let mut files = Vec::new();
+        for index in [0usize, 1] {
+            if let Some(path) = views.documents[index].as_ref().and_then(|doc| doc.path.as_ref()) {
+                if Path::new(path).is_file() && !files.contains(path) {
+                    files.push(path.clone());
+                }
+            }
+        }
+        files
+    })
+}
+
+fn write_session_file(path: &str, files: &[String]) -> bool {
+    if path.is_empty() {
+        return false;
+    }
+    let _ = std::fs::write(path, session_xml(files).as_bytes());
+    true
 }
 
 fn wide_string(ptr: *const u16) -> String {
@@ -943,13 +1091,20 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return 0;
     }
     if msg == NPPM_GETNBSESSIONFILES {
-        // wParam is a BOOL* valid-XML flag, lParam a UTF-16 session path. No
-        // session is loaded in the bridge model, so any file yields 0 files
-        // and a false validity flag.
-        if wp != 0 {
-            (wp as *mut i32).write(0);
+        // wParam is a BOOL* valid-XML flag, lParam a UTF-16 session path.
+        let mut valid = 0i32;
+        let mut count = 0usize;
+        if lp != 0 {
+            let path = wide_string(lp as *const u16);
+            if let Some(files) = parse_session_files(&path) {
+                valid = 1;
+                count = files.len();
+            }
         }
-        return 0;
+        if wp != 0 {
+            (wp as *mut i32).write(valid);
+        }
+        return count as isize;
     }
     if msg == NPPM_GETAPPDATAPLUGINSALLOWED {
         // The official portable harness (doLocalConf.xml) answers FALSE;
@@ -1137,32 +1292,69 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return 1;
     }
     if msg == NPPM_GETSESSIONFILES {
-        // wParam is a wchar_t** output array, lParam the session path. There
-        // is no readable session in the bridge model; report FALSE.
-        let _ = (wp, lp);
-        return 0;
+        if wp == 0 || lp == 0 {
+            return 0;
+        }
+        let path = wide_string(lp as *const u16);
+        if path.is_empty() {
+            return 0;
+        }
+        let Some(files) = parse_session_files(&path) else { return 0 };
+        let array = wp as *const *mut u16;
+        for (index, file) in files.iter().enumerate() {
+            let target = unsafe { *array.add(index) };
+            if target.is_null() {
+                return 0;
+            }
+            let wide: Vec<u16> = file.encode_utf16().collect();
+            unsafe {
+                ptr::copy_nonoverlapping(wide.as_ptr(), target, wide.len());
+                target.add(wide.len()).write(0);
+            }
+        }
+        return 1;
     }
     if msg == NPPM_SAVESESSION {
-        // lParam is a sessionInfo* with {wchar_t* path; int nbFile; wchar_t** files}.
-        // A null sessionInfo or null/empty path returns NULL.
+        // lParam is a sessionInfo* {wchar_t* path; int nbFile; wchar_t** files}.
         if lp == 0 {
             return 0;
         }
-        let path = *(lp as *const *const u16);
-        if path.is_null() {
+        let info = unsafe { &*(lp as *const SessionInfo) };
+        let path = wide_string(info.path);
+        if path.is_empty() {
             return 0;
         }
-        let mut len = 0usize;
-        unsafe {
-            while *path.add(len) != 0 {
-                len += 1;
+        let mut files = Vec::new();
+        if info.nb_file > 0 && !info.files.is_null() {
+            for index in 0..info.nb_file as usize {
+                let name = unsafe { wide_string(*info.files.add(index)) };
+                if Path::new(&name).is_file() {
+                    files.push(name);
+                }
             }
+        } else {
+            files = current_session_files();
         }
-        if len == 0 {
+        if write_session_file(&path, &files) {
+            info.path as isize
+        } else {
+            0
+        }
+    }
+    if msg == NPPM_SAVECURRENTSESSION {
+        if lp == 0 {
             return 0;
         }
-        // Not supported: signal failure for now.
-        return 0;
+        let path = wide_string(lp as *const u16);
+        if path.is_empty() {
+            return 0;
+        }
+        let files = current_session_files();
+        if write_session_file(&path, &files) {
+            lp as isize
+        } else {
+            0
+        }
     }
     if msg == NPPM_SAVEALLFILES {
         return VIEWS.with(|slot| {

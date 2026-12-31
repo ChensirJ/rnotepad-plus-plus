@@ -125,6 +125,12 @@ fn notepadpp_host_metadata_parity() {
     editor.active_document_mut().text = fixture.into();
     editor.set_language(Language::Rust);
     let mut documents = [fixture.to_string(), String::new()];
+    let session_file = std::path::PathBuf::from(
+        std::env::var_os("RNP_HOST_SESSION_FILE").expect("missing RNP_HOST_SESSION_FILE"),
+    );
+    let _ = std::fs::remove_file(&session_file);
+    std::env::set_var("RNP_HOST_METADATA_DOCUMENT", &document);
+    std::env::set_var("RNP_HOST_SESSION_FILE", &session_file);
     unsafe {
         run_command_with_documents(
             &dll,
@@ -191,6 +197,37 @@ fn notepadpp_host_metadata_parity() {
         "missing file operation host state: {text}"
     );
     assert!(
+        text.contains("sessionwrite=1,1,1,1,"),
+        "missing session write/readback result: {text}"
+    );
+    assert!(
+        text.contains(&format!(",{},", document)),
+        "session readback did not return the document path: {text}"
+    );
+    let hex_line = text
+        .lines()
+        .find_map(|line| line.strip_prefix("sessionhex="))
+        .expect("missing session hex");
+    let session_xml = String::from_utf8(
+        hex_line
+            .as_bytes()
+            .chunks(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect(),
+    )
+    .unwrap();
+    assert!(
+        session_xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\r\n<NotepadPlus>\r\n"),
+        "unexpected session XML header: {session_xml}"
+    );
+    assert!(
+        session_xml.contains(&format!(
+            "filename=\"{}\"",
+            document.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        )),
+        "session XML does not contain the document path: {session_xml}"
+    );
+    assert!(
         text.contains("docking=1,1,1,0,1,1,1,1"),
         "missing docking host state: {text}"
     );
@@ -203,7 +240,10 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("wrapmode=0"), "missing wrap mode: {text}");
     assert!(text.contains("firstline=0"), "missing first visible line: {text}");
     assert!(text.contains("modify=0"), "pre-edit modify must be clean: {text}");
-    println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts; buffer IDs, modeless dialog registration, status bar setter and active secondary view reported");
+        std::env::remove_var("RNP_HOST_METADATA_DOCUMENT");
+    std::env::remove_var("RNP_HOST_SESSION_FILE");
+    let _ = std::fs::remove_file(&session_file);
+println!("Notepad++ v8.8.8 host metadata and language messages match in both hosts; buffer IDs, modeless dialog registration, status bar setter and active secondary view reported");
 
     let mut documents = [fixture.to_string(), "secondary".to_string()];
     let mut primary = documents.clone();

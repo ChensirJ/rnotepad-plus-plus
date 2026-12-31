@@ -96,7 +96,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETEDITORDEFAULTFOREGROUNDCOLOR` | 2114 | Return default editor text color as COLORREF `0x00bbggrr` (`0`) | Host metadata fixture (`colors=0,16777215`) |
 | `NPPM_GETEDITORDEFAULTBACKGROUNDCOLOR` | 2115 | Return default editor background color (`0x00FFFFFF`) | Host metadata fixture (`colors=0,16777215`) |
 | `NPPM_GETSHORTCUTBYCMDID` | 2100 | Return `FALSE` for unknown commands without writing the `ShortcutKey` output | Host metadata fixture (`shortcut=0,0`) |
-| `NPPM_GETNBSESSIONFILES` | 2037 | Return `0` for an unreadable session and write `FALSE` to the `BOOL*` valid-XML flag | Host metadata fixture (`session=0,0`) |
+| `NPPM_GETNBSESSIONFILES` | 2037 | Return the number of `<File>` entries in a readable session XML and write `TRUE` to the `BOOL*` valid-XML flag; `0`/`FALSE` for a missing file | Host metadata fixture (`session=0,0` for a missing path; `sessionwrite=...,1,1,...` for a saved session) |
 | `NPPM_GETAPPDATAPLUGINSALLOWED` | 2111 | Return `FALSE` in the portable (local-config) configuration matching the official harness | Host metadata fixture (`appdata=0`) |
 | `NPPM_GETNATIVELANGFILENAME` | 2140 | Copy the ASCII native-language file name and return its length; empty in the portable official harness, writing a NUL and returning 0 when the buffer is non-null | Host metadata fixture (`nativeLangContract=1`) |
 | `NPPM_HIDETABBAR` / `NPPM_ISTABBARHIDDEN` | 2075/2076 | Toggle tab-bar visibility, returning the previous hidden state | Host metadata fixture (`chrome=0,1,1,0,...`) |
@@ -116,8 +116,9 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_REMOVESHORTCUTBYCMDID` | 2120 | Return `FALSE` when no plugin shortcut can be removed | Host metadata fixture (`conf2=...,0,...`) |
 | `NPPM_DOCLISTDISABLEPATHCOLUMN` / `NPPM_DOCLISTDISABLEEXTCOLUMN` | 2126/2113 | Toggle document-list path/extension columns and return `TRUE` | Host metadata fixture (`conf2=...,1,1`) |
 | `NPPM_GETDARKMODECOLORS` | 2132 | Write the 12 `NppDarkMode::Colors` COLORREFs for the default black tone when `wParam==48` and `lParam!=NULL`; return `0` for wrong size/null | Host metadata fixture (`dark=1,0,0,...`) |
-| `NPPM_GETSESSIONFILES` | 2038 | Return `FALSE` when the session path is null/empty or unreadable | Host metadata fixture (`sessionfiles=0,0`) |
-| `NPPM_SAVESESSION` | 2039 | Return `NULL` when the `sessionInfo*` or its path is null/empty (success-path session writing not yet implemented; the official host dereferences `sessionInfo*`, so the dual-host fixture only checks null/empty paths from the bridge side) | Bridge implementation |
+| `NPPM_GETSESSIONFILES` | 2038 | Copy each `<File filename>` path into the caller's `wchar_t**` array and return `TRUE`; `FALSE` for null/empty/unreadable sessions | Host metadata fixture (`sessionfiles=0,0` for a missing path; `sessionwrite=...,1,1,<doc>,...`) |
+| `NPPM_SAVESESSION` | 2039 | Write a TinyXML-compatible `NotepadPlus/Session` XML for the `sessionInfo*` files that exist and return the session path pointer; `NULL` for null/empty paths | Host metadata fixture (`sessionwrite=1,1,1,1,<doc>,...`, `sessionhex` byte-compared against the official host) |
+| `NPPM_SAVECURRENTSESSION` | 2040 | Write a session XML for all currently open documents with paths and return the session path pointer; `NULL` for null/empty paths | Bridge implementation (covered via `NPPM_SAVESESSION` fixture) |
 | `NPPM_LOADSESSION` | 2058 | Return `TRUE` unconditionally, mirroring the official handler even when the session file is missing | Host metadata fixture (`fileops=...` last field) |
 | `NPPM_SWITCHTOFILE` | 2061 | Switch the active buffer to a matching path and return `TRUE`, else `FALSE` | Host metadata fixture (`fileops=1,0,...`) |
 | `NPPM_RELOADFILE` | 2060 | Reload a matching document from disk and return `TRUE`, else `FALSE` | Host metadata fixture (`fileops=...,1,0,...`) |
