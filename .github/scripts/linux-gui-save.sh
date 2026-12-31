@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys|menu-edit|find-keys) ;;
+    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys|menu-edit|find-keys|cursors-menu) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -27,7 +27,10 @@ export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
-if [[ "$mode" == find-keys ]]; then
+if [[ "$mode" == cursors-menu ]]; then
+    printf 'needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/original.txt"
+    printf 'NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/expected.txt"
+elif [[ "$mode" == find-keys ]]; then
     printf 'alpha needle\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/original.txt"
     printf 'alpha patch\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/expected.txt"
 elif [[ "$mode" == menu-edit ]]; then
@@ -120,6 +123,27 @@ if [[ "$mode" == undo-redo ]]; then
         cmp "$test_dir/$expected" "$test_dir/document.txt"
         echo "Linux GUI (undo-redo): $stage saved bytes match"
     done
+    exit 0
+fi
+if [[ "$mode" == cursors-menu ]]; then
+    click "$editor_x" "$editor_y"
+    sleep 0.2
+    menu=$(read_locator RNP_GUI_CURSORS_MENU)
+    read -r menu_x menu_y <<< "$menu"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$menu_x" "$menu_y"
+    item=$(read_locator RNP_GUI_CURSORS_ALL)
+    read -r item_x item_y <<< "$item"
+    click "$item_x" "$item_y"
+    expect_event "RNP_GUI_STATUS Selected 3 occurrence(s)" "$first_line"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    xdotool key --clearmodifiers ctrl+shift+u
+    expect_event "RNP_GUI_STATUS Uppercased 3 selection(s)" "$first_line"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$save_x" "$save_y"
+    expect_event RNP_GUI_SAVED "$first_line"
+    cmp "$test_dir/expected.txt" "$test_dir/document.txt"
+    echo "Linux GUI (cursors-menu): Cursors menu selected 3 occurrences and uppercased them"
     exit 0
 fi
 if [[ "$mode" == find-keys ]]; then

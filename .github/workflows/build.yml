@@ -335,6 +335,15 @@ jobs:
             "$PWD/target/${TARGET}/release/rnotepad-plus-plus" find-keys
         env:
           TARGET: ${{ matrix.target }}
+      - name: Linux GUI Cursors menu multi-selection
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s '-screen 0 1280x800x24 -dpi 96' bash .github/scripts/linux-gui-save.sh \
+            "$PWD/target/${TARGET}/release/rnotepad-plus-plus" cursors-menu
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Windows and macOS GUI mouse edit and menu save
         if: ${{ !cancelled() && steps.release_gui.outcome == 'success' && (runner.os == 'macOS' || steps.windows_gui_opengl.outcome == 'success') }}
         shell: bash
@@ -448,6 +457,18 @@ jobs:
         timeout-minutes: 6
         shell: bash
         run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" find-keys
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Windows native Cursors menu multi-selection
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.release_gui.outcome == 'success' && steps.windows_gui_opengl.outcome == 'success' }}
+        timeout-minutes: 6
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py "$RNP_WINDOWS_GUI_TEST_BINARY" cursors-menu
+      - name: macOS native Cursors menu multi-selection
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.release_gui.outcome == 'success' }}
+        timeout-minutes: 6
+        shell: bash
+        run: python3 .github/scripts/desktop-gui-save.py "target/${TARGET}/release/rnotepad-plus-plus" cursors-menu
         env:
           TARGET: ${{ matrix.target }}
       - name: Windows and macOS native Print to PDF

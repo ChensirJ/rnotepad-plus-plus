@@ -769,6 +769,30 @@ def windows_input(process, log, mode):
         print("win32 GUI (edit-keys): native typing and lowercase chord saved alpha beta",
               flush=True)
         return
+    if mode == "cursors-menu":
+        # Cursors > Select All Occurrences via the rendered menu.
+        click(*locator(b"RNP_GUI_EDITOR"))
+        time.sleep(0.3)
+        click(*locator(b"RNP_GUI_CURSORS_MENU"))
+        time.sleep(0.2)
+        click(*locator(b"RNP_GUI_CURSORS_ALL"))
+        expect_action(process, log, b"RNP_GUI_STATUS Selected 3 occurrence(s)",
+                      "Cursors Select All Occurrences")
+        offset = log.stat().st_size
+        press(ord("U"), 0x11, shift=True)
+        expect_action(process, log, b"RNP_GUI_STATUS Uppercased 3 selection(s)",
+                      "uppercase all three occurrences", offset=offset)
+        offset = log.stat().st_size
+        click(*save)
+        expect_action(process, log, b"RNP_GUI_SAVED", "Save after multi-cursor uppercase",
+                      offset=offset)
+        actual = (log.parent / "document.txt").read_bytes()
+        expected = b"NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n"
+        if actual != expected:
+            raise AssertionError(f"Multi-cursor bytes mismatch: expected {expected!r}, got {actual!r}")
+        print("win32 GUI (cursors-menu): Cursors menu selected 3 occurrences and uppercased them",
+              flush=True)
+        return
     if mode == "find-keys":
         def click_editor():
             click(*locator(b"RNP_GUI_EDITOR"))
@@ -863,7 +887,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys", "cursors-menu"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -875,7 +899,10 @@ def main():
     elif mode in ("replace-save", "miss-replace", "miss-save"):
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
-    if mode == "find-keys":
+    if mode == "cursors-menu":
+        original = b"needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
+        expected = b"NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n"
+    elif mode == "find-keys":
         original = b"alpha needle\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
         expected = b"alpha patch\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
     elif mode == "edit-keys":
@@ -906,7 +933,7 @@ def main():
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
-                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys"):
+                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys", "cursors-menu"):
                         return 0
                     if mode == "print-pdf" and os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
                         deadline = time.monotonic() + 10
@@ -927,9 +954,11 @@ def main():
                         coordinates = [*coordinates[:6], *coordinates[-2:]]
                     elif mode == "find-keys":
                         coordinates = [*coordinates[:6], *coordinates[-2:]]
+                    elif mode == "cursors-menu":
+                        coordinates = [*coordinates[:6], *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
                                     str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=150)
-                    if mode in ("open-tabs", "undo-redo", "close-tab", "edit-keys", "menu-edit", "find-keys"):
+                    if mode in ("open-tabs", "undo-redo", "close-tab", "edit-keys", "menu-edit", "find-keys", "cursors-menu"):
                         return 0
                     if mode == "save":
                         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")

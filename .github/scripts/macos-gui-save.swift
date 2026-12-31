@@ -337,6 +337,44 @@ if mode == "print-pdf" {
         previous = expected
         print("darwin GUI (undo-redo): \(stage) saved bytes match")
     }
+} else if mode == "cursors-menu" {
+    guard points.count == 8 else { fail("Expected locators for cursors-menu") }
+    let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")
+    clickLocator("RNP_GUI_EDITOR")
+    Thread.sleep(forTimeInterval: 0.2)
+    clickLocator("RNP_GUI_CURSORS_MENU")
+    Thread.sleep(forTimeInterval: 0.2)
+    clickLocator("RNP_GUI_CURSORS_ALL")
+    var selected = false
+    for _ in 0..<100 {
+        if let text = try? String(contentsOf: log, encoding: .utf8),
+           text.split(whereSeparator: \.isNewline).contains("RNP_GUI_STATUS Selected 3 occurrence(s)") {
+            selected = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard selected else { fail("Cursors Select All Occurrences was not observed") }
+    key(32, flags: [.maskCommand, .maskShift]) // Cmd+Shift+U
+    var uppercased = false
+    for _ in 0..<100 {
+        if let text = try? String(contentsOf: log, encoding: .utf8),
+           text.split(whereSeparator: \.isNewline).contains("RNP_GUI_STATUS Uppercased 3 selection(s)") {
+            uppercased = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard uppercased else { fail("Multi-cursor uppercase was not observed") }
+    let saveOffset = logSize()
+    clickControl(6)
+    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after multi-cursor uppercase") }
+    let actual = try Data(contentsOf: document)
+    let expected = Data("NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\u{e9}\r\n".utf8)
+    guard actual == expected else {
+        fail("Multi-cursor bytes mismatch: expected \(expected as NSData), got \(actual as NSData)")
+    }
+    print("darwin GUI (cursors-menu): Cursors menu selected 3 occurrences and uppercased them")
 } else if mode == "find-keys" {
     guard points.count == 8 else { fail("Expected locators for find-keys") }
     let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")

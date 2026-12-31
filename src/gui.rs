@@ -3015,7 +3015,7 @@ impl eframe::App for RNotepadApp {
                             }
                         });
                     });
-                    ui.menu_button("Cursors", |ui| {
+                    let cursors_menu = ui.menu_button("Cursors", |ui| {
                         if ui
                             .add_enabled(
                                 self.cursor_set.ranges().len() > 1,
@@ -3045,7 +3045,17 @@ impl eframe::App for RNotepadApp {
                             ("Select All Whole Words", false, true),
                             ("Select All Whole Words (Match Case)", true, true),
                         ] {
-                            if ui.button(label).clicked() {
+                            let button = ui.button(label);
+                            if report_gui_test && label == "Select All Occurrences" {
+                                if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                    let point = (button.rect.center() + offset) * scale;
+                                    eprintln!(
+                                        "RNP_GUI_CURSORS_ALL {:.0} {:.0}",
+                                        point.x, point.y
+                                    );
+                                }
+                            }
+                            if button.clicked() {
                                 let count = self.state.select_all_matching_occurrences(
                                     &mut self.cursor_set,
                                     match_case,
@@ -3126,6 +3136,12 @@ impl eframe::App for RNotepadApp {
                                 .insert_at_cursors(&mut positions, &self.cursor_insert);
                         }
                     });
+                    if report_gui_test {
+                        if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                            let point = (cursors_menu.response.rect.center() + offset) * scale;
+                            eprintln!("RNP_GUI_CURSORS_MENU {:.0} {:.0}", point.x, point.y);
+                        }
+                    }
                 });
                 ui.add_space(6.0);
                 egui::Frame::none()
