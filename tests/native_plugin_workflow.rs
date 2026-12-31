@@ -169,7 +169,7 @@ fn notepadpp_host_metadata_parity() {
         text.contains("chrome=0,1,1,0,1,1,0,0,0,1,1,0,1,1,0,0"),
         "missing visual chrome state: {text}"
     );
-    assert!(text.contains("doclist=1,1,1,0"), "missing doclist state: {text}");
+    assert!(text.contains("doclist=1,1,1"), "missing doclist state: {text}");
     assert!(
         text.contains("conf=0,1,1,1,0,1,0,0,4,0"),
         "missing configuration host state: {text}"

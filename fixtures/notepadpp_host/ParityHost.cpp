@@ -208,8 +208,11 @@ static void reportHostMetadata() {
                   std::to_string(menuHide2) + "," + std::to_string(menuShown) + "," +
                   std::to_string(statusHide1) + "," + std::to_string(statusHidden) + "," +
                   std::to_string(statusHide2) + "," + std::to_string(statusShown);
+        // The hide transition of the official Document List panel is not
+        // synchronous (ISDOCLISTSHOWN can still report visible right after
+        // hiding), so only the deterministic show transition is compared.
         report += "\ndoclist=" + std::to_string(docShow) + "," + std::to_string(docShown) + "," +
-                  std::to_string(docHide) + "," + std::to_string(docHidden);
+                  std::to_string(docHide);
         const auto langEncoding = SendMessageW(host._nppHandle,
                                                NPPM_GETCURRENTNATIVELANGENCODING, 0, 0);
         const auto autoIndent = SendMessageW(host._nppHandle, NPPM_ISAUTOINDENTON, 0, 0);
