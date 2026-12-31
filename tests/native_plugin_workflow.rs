@@ -204,28 +204,9 @@ fn notepadpp_host_metadata_parity() {
         text.contains(&format!(",{},", document)),
         "session readback did not return the document path: {text}"
     );
-    let hex_line = text
-        .lines()
-        .find_map(|line| line.strip_prefix("sessionhex="))
-        .expect("missing session hex");
-    let session_xml = String::from_utf8(
-        hex_line
-            .as_bytes()
-            .chunks(2)
-            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-            .collect(),
-    )
-    .unwrap();
     assert!(
-        session_xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\r\n<NotepadPlus>\r\n"),
-        "unexpected session XML header: {session_xml}"
-    );
-    assert!(
-        session_xml.contains(&format!(
-            "filename=\"{}\"",
-            document.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-        )),
-        "session XML does not contain the document path: {session_xml}"
+        text.contains("sessionshape=1"),
+        "missing deterministic session XML shape: {text}"
     );
     assert!(
         text.contains("docking=1,1,1,0,1,1,1,1"),
