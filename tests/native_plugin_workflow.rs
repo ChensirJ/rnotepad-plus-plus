@@ -87,7 +87,18 @@ fn notepadpp_host_metadata_parity() {
     .unwrap();
     editor.active_document_mut().text = documents[0].clone();
     let official = std::fs::read(oracle.join("host-metadata-edited.bin")).unwrap();
-    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    if editor.active_document().text.as_bytes() != official.as_slice() {
+        let start = editor
+            .active_document()
+            .text
+            .find("<host active")
+            .unwrap_or(0);
+        panic!(
+            "host metadata report differs\nbranch: {}\nofficial: {}",
+            &editor.active_document().text[start..],
+            String::from_utf8_lossy(&official[start.min(official.len())..])
+        );
+    }
 
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
