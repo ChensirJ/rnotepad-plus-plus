@@ -4,7 +4,7 @@ set -euo pipefail
 binary=$1
 mode=${2:-save}
 case "$mode" in
-    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys|menu-edit|find-keys|cursors-menu) ;;
+    save|miss-save|replace-save|miss-replace|miss-replace-save|open-tabs|undo-redo|edit-keys|menu-edit|find-keys|cursors-menu|gutter-fold) ;;
     *) echo "Unknown GUI test mode: $mode" >&2; exit 2 ;;
 esac
 test_dir=$(mktemp -d)
@@ -27,7 +27,10 @@ export XDG_DATA_HOME="$test_dir/data"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 export RNP_GUI_TEST_LOCATORS=1
-if [[ "$mode" == cursors-menu ]]; then
+if [[ "$mode" == gutter-fold ]]; then
+    printf 'alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/original.txt"
+    printf 'ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n' > "$test_dir/expected.txt"
+elif [[ "$mode" == cursors-menu ]]; then
     printf 'needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/original.txt"
     printf 'NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n' > "$test_dir/expected.txt"
 elif [[ "$mode" == find-keys ]]; then
@@ -123,6 +126,41 @@ if [[ "$mode" == undo-redo ]]; then
         cmp "$test_dir/$expected" "$test_dir/document.txt"
         echo "Linux GUI (undo-redo): $stage saved bytes match"
     done
+    exit 0
+fi
+if [[ "$mode" == gutter-fold ]]; then
+    fold=$(read_locator "RNP_GUI_FOLD_MARKER 5")
+    read -r fold_x fold_y <<< "$fold"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$fold_x" "$fold_y"
+    expect_event "RNP_GUI_STATUS Folded line 5" "$first_line"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$fold_x" "$fold_y"
+    expect_event "RNP_GUI_STATUS Unfolded line 5" "$first_line"
+    line1=$(read_locator "RNP_GUI_EDITOR_LINE 1")
+    read -r l1_x l1_y <<< "$line1"
+    line4=$(read_locator "RNP_GUI_EDITOR_LINE 4")
+    read -r l4_x l4_y <<< "$line4"
+    xdotool mousemove --window "$window" "$l1_x" "$l1_y"
+    sleep 0.1
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    xdotool mousedown 1
+    sleep 0.1
+    for step in 1 2 3 4 5; do
+        drag_x=$((l1_x + (l4_x - l1_x) * step / 5))
+        drag_y=$((l1_y + (l4_y - l1_y) * step / 5))
+        xdotool mousemove --window "$window" "$drag_x" "$drag_y"
+        sleep 0.05
+    done
+    xdotool mouseup 1
+    sleep 0.3
+    xdotool key --clearmodifiers ctrl+shift+u
+    expect_event "RNP_GUI_STATUS Uppercased 1 selection(s)" "$first_line"
+    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+    click "$save_x" "$save_y"
+    expect_event RNP_GUI_SAVED "$first_line"
+    cmp "$test_dir/expected.txt" "$test_dir/document.txt"
+    echo "Linux GUI (gutter-fold): gutter folded/unfolded and drag selection saved exact bytes"
     exit 0
 fi
 if [[ "$mode" == cursors-menu ]]; then

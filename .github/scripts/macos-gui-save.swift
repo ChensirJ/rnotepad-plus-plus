@@ -337,6 +337,78 @@ if mode == "print-pdf" {
         previous = expected
         print("darwin GUI (undo-redo): \(stage) saved bytes match")
     }
+} else if mode == "gutter-fold" {
+    guard points.count == 8 else { fail("Expected locators for gutter-fold") }
+    let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")
+    func ask(_ prefix: String) -> Bool {
+        for _ in 0..<100 {
+            if let text = try? String(contentsOf: log, encoding: .utf8),
+               text.split(whereSeparator: \.isNewline).contains(where: { $0.hasPrefix(prefix) }) {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return false
+    }
+    func linePoint(_ number: Int) -> (CGFloat, CGFloat) {
+        guard let match: (Int, Int) = waitForLog(match: { line in
+            let prefix = "RNP_GUI_EDITOR_LINE \(number) "
+            guard line.hasPrefix(prefix) else { return nil }
+            let fields = line.dropFirst(prefix.count).split(separator: " ")
+            guard fields.count == 2, let x = Int(fields[0]), let y = Int(fields[1]) else { return nil }
+            return (x, y)
+        }) else { fail("Missing editor line locator \(number)") }
+        return (CGFloat(match.0), CGFloat(match.1))
+    }
+    clickLocator("RNP_GUI_FOLD_MARKER 5")
+    guard ask("RNP_GUI_STATUS Folded line 5") else { fail("Gutter fold on line 5 was not observed") }
+    clickLocator("RNP_GUI_FOLD_MARKER 5")
+    guard ask("RNP_GUI_STATUS Unfolded line 5") else { fail("Gutter unfold on line 5 was not observed") }
+    let start = linePoint(1)
+    let finish = linePoint(4)
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+        fail("Editor is not the foreground application")
+    }
+    func dragpoint(_ t: CGFloat) -> CGPoint {
+        CGPoint(
+            x: bounds.minX + start.0 + (finish.0 - start.0) * t,
+            y: bounds.minY + start.1 + (finish.1 - start.1) * t)
+    }
+    let from = dragpoint(0)
+    guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown,
+                             mouseCursorPosition: from, mouseButton: .left) else {
+        fail("Could not create drag event")
+    }
+    down.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.1)
+    for step in 1...5 {
+        let point = dragpoint(CGFloat(step) / 5.0)
+        guard let move = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged,
+                                 mouseCursorPosition: point, mouseButton: .left) else {
+            fail("Could not create drag move event")
+        }
+        move.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    guard let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
+                           mouseCursorPosition: dragpoint(1), mouseButton: .left) else {
+        fail("Could not create mouse up event")
+    }
+    up.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.3)
+    key(32, flags: [.maskCommand, .maskShift]) // Cmd+Shift+U
+    guard ask("RNP_GUI_STATUS Uppercased 1 selection(s)") else {
+        fail("Uppercase drag selection was not observed")
+    }
+    let saveOffset = logSize()
+    clickControl(6)
+    guard observed("RNP_GUI_SAVED", after: saveOffset) else { fail("Save not observed after drag selection") }
+    let actual = try Data(contentsOf: document)
+    let expected = Data("ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n".utf8)
+    guard actual == expected else {
+        fail("Drag selection bytes mismatch: expected \(expected as NSData), got \(actual as NSData)")
+    }
+    print("darwin GUI (gutter-fold): gutter folded/unfolded and drag selection saved exact bytes")
 } else if mode == "cursors-menu" {
     guard points.count == 8 else { fail("Expected locators for cursors-menu") }
     let document = log.deletingLastPathComponent().appendingPathComponent("document.txt")

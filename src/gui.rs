@@ -3854,6 +3854,13 @@ impl eframe::App for RNotepadApp {
                     }
                 }
                 let doc_read_only = self.state.active_document().is_read_only();
+                let fold_headers: Vec<usize> = self
+                    .state
+                    .foldable_line_ranges()
+                    .into_iter()
+                    .map(|(start, _)| start)
+                    .collect();
+                let mut fold_toggle: Option<usize> = None;
                 let doc = self.state.active_document_mut();
                 let word_wrap = self.config.word_wrap;
                 let mut layouter = move |ui: &egui::Ui, text: &str, wrap_width: f32| {
@@ -3913,8 +3920,66 @@ impl eframe::App for RNotepadApp {
                                         editor_id.with(("line", line)),
                                         egui::Sense::click(),
                                     );
-                                    if hit.clicked() {
+                                    let mut marker_clicked = false;
+                                    if fold_headers.contains(&(line.saturating_sub(1))) {
+                                        let marker = egui::Rect::from_min_max(
+                                            egui::pos2(gutter.left(), rect.top()),
+                                            egui::pos2(gutter.left() + 12.0, rect.bottom()),
+                                        );
+                                        let marker_hit = ui.interact(
+                                            marker,
+                                            editor_id.with(("fold", line)),
+                                            egui::Sense::click(),
+                                        );
+                                        if marker_hit.hovered() {
+                                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                        }
+                                        if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                            if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
+                                                let point =
+                                                    (marker.center() + offset) * scale;
+                                                eprintln!(
+                                                    "RNP_GUI_FOLD_MARKER {} {:.0} {:.0}",
+                                                    line, point.x, point.y
+                                                );
+                                            }
+                                        }
+                                        if marker_hit.clicked() {
+                                            marker_clicked = true;
+                                            fold_toggle = Some(line.saturating_sub(1));
+                                        }
+                                        let symbol = if folded
+                                            .contains(&(line.saturating_sub(1)))
+                                        {
+                                            "▸"
+                                        } else {
+                                            "▾"
+                                        };
+                                        ui.painter().text(
+                                            marker.center(),
+                                            egui::Align2::CENTER_CENTER,
+                                            symbol,
+                                            egui::FontId::monospace(font_size * 0.8),
+                                            gutter_color,
+                                        );
+                                    }
+                                    if hit.clicked() && !marker_clicked {
                                         clicked_line = Some(line);
+                                    }
+                                    if let Some((offset, scale)) = gui_test_coordinates(ctx) {
+                                        if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
+                                            && line <= 8
+                                        {
+                                            let point = (egui::pos2(
+                                                rect.left() + 2.0,
+                                                rect.center().y,
+                                            ) + offset)
+                                                * scale;
+                                            eprintln!(
+                                                "RNP_GUI_EDITOR_LINE {} {:.0} {:.0}",
+                                                line, point.x, point.y
+                                            );
+                                        }
                                     }
                                     ui.painter().text(
                                         egui::pos2(gutter.right() - 6.0, rect.center().y),
@@ -3927,6 +3992,7 @@ impl eframe::App for RNotepadApp {
                                 starts_line = row.ends_with_newline;
                                 logical_line += usize::from(starts_line);
                             }
+
                             if std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some() {
                                 if let Some((offset, scale)) = gui_test_coordinates(ctx) {
                                     let point =
@@ -3954,6 +4020,11 @@ impl eframe::App for RNotepadApp {
                                     self.cursor_set = CursorSet::default();
                                     self.cursor_set.add_selection(anchor, caret);
                                 }
+                                if anchor != caret
+                                    && std::env::var_os("RNP_GUI_TEST_LOCATORS").is_some()
+                                {
+                                    eprintln!("RNP_GUI_SELECTION {} {}", anchor, caret);
+                                }
                             }
                         })
                     });
@@ -3969,6 +4040,17 @@ impl eframe::App for RNotepadApp {
                     {
                         eprintln!("RNP_GUI_EDITED_BYTES {}", doc.text.len());
                     }
+                }
+                if let Some(header) = fold_toggle.take() {
+                    if !doc.folded_headers.remove(&header) {
+                        doc.folded_headers.insert(header);
+                    }
+                    let folded_now = doc.folded_headers.contains(&header);
+                    self.status = if folded_now {
+                        format!("Folded line {}", header + 1)
+                    } else {
+                        format!("Unfolded line {}", header + 1)
+                    };
                 }
                 if let Some(line) = clicked_line {
                     let offset = doc

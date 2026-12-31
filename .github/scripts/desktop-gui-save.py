@@ -769,6 +769,51 @@ def windows_input(process, log, mode):
         print("win32 GUI (edit-keys): native typing and lowercase chord saved alpha beta",
               flush=True)
         return
+    if mode == "gutter-fold":
+        # Gutter fold marker for line 5 (the brace block header), fold then unfold.
+        click(*locator(b"RNP_GUI_FOLD_MARKER 5"))
+        expect_action(process, log, b"RNP_GUI_STATUS Folded line 5",
+                      "gutter fold on line 5")
+        offset = log.stat().st_size
+        click(*locator(b"RNP_GUI_FOLD_MARKER 5"))
+        expect_action(process, log, b"RNP_GUI_STATUS Unfolded line 5",
+                      "gutter unfold on line 5", offset=offset)
+        # Drag selection from the start of line 1 to the start of line 4,
+        # then uppercase the selection and save.
+        x1, y1 = locator(b"RNP_GUI_EDITOR_LINE 1")
+        x2, y2 = locator(b"RNP_GUI_EDITOR_LINE 4")
+        screen1 = wintypes.POINT(x1, y1)
+        screen2 = wintypes.POINT(x2, y2)
+        user.ClientToScreen(window, ctypes.byref(screen1))
+        user.ClientToScreen(window, ctypes.byref(screen2))
+        ensure_foreground()
+        user.SetCursorPos(screen1.x, screen1.y)
+        time.sleep(0.1)
+        user.mouse_event(2, 0, 0, 0, 0)
+        time.sleep(0.1)
+        for step in range(1, 6):
+            user.SetCursorPos(
+                screen1.x + (screen2.x - screen1.x) * step // 5,
+                screen1.y + (screen2.y - screen1.y) * step // 5,
+            )
+            time.sleep(0.05)
+        user.mouse_event(4, 0, 0, 0, 0)
+        time.sleep(0.3)
+        offset = log.stat().st_size
+        press(ord("U"), 0x11, shift=True)
+        expect_action(process, log, b"RNP_GUI_STATUS Uppercased 1 selection(s)",
+                      "uppercase drag selection", offset=offset)
+        offset = log.stat().st_size
+        click(*save)
+        expect_action(process, log, b"RNP_GUI_SAVED", "Save after drag selection",
+                      offset=offset)
+        actual = (log.parent / "document.txt").read_bytes()
+        expected = b"ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
+        if actual != expected:
+            raise AssertionError(f"Drag selection bytes mismatch: expected {expected!r}, got {actual!r}")
+        print("win32 GUI (gutter-fold): gutter folded/unfolded and drag selection saved exact bytes",
+              flush=True)
+        return
     if mode == "cursors-menu":
         # Cursors > Select All Occurrences via the rendered menu.
         click(*locator(b"RNP_GUI_EDITOR"))
@@ -887,7 +932,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("mode", nargs="?", default="save",
-                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys", "cursors-menu"))
+                        choices=("save", "replace-save", "miss-replace", "miss-save", "open-tabs", "close-tab", "undo-redo", "print-pdf", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys", "cursors-menu", "gutter-fold"))
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     mode = args.mode
@@ -899,7 +944,10 @@ def main():
     elif mode in ("replace-save", "miss-replace", "miss-save"):
         original = "alpha needle\r\nneedle beta needle\r\nkeep café\r\n".encode()
         expected = "alpha patch\r\npatch beta patch\r\nkeep café\r\n".encode()
-    if mode == "cursors-menu":
+    if mode == "gutter-fold":
+        original = b"alpha\nbeta\ngamma\nlast\nif (x) {\n  y();\n}\n"
+        expected = b"ALPHA\nBETA\nGAMMA\nlast\nif (x) {\n  y();\n}\n"
+    elif mode == "cursors-menu":
         original = b"needle alpha\r\nneedle beta needle\r\nkeep caf\xc3\xa9\r\n"
         expected = b"NEEDLE alpha\r\nNEEDLE beta NEEDLE\r\nkeep caf\xc3\xa9\r\n"
     elif mode == "find-keys":
@@ -933,7 +981,7 @@ def main():
             try:
                 if sys.platform == "win32":
                     windows_input(process, log, mode)
-                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys", "cursors-menu"):
+                    if mode in ("open-tabs", "undo-redo", "native-plugin", "split-view", "edit-keys", "menu-edit", "find-keys", "cursors-menu", "gutter-fold"):
                         return 0
                     if mode == "print-pdf" and os.environ.get("RNP_PRINT_TARGET_TEST_SKIP_SAVE"):
                         deadline = time.monotonic() + 10
@@ -956,9 +1004,11 @@ def main():
                         coordinates = [*coordinates[:6], *coordinates[-2:]]
                     elif mode == "cursors-menu":
                         coordinates = [*coordinates[:6], *coordinates[-2:]]
+                    elif mode == "gutter-fold":
+                        coordinates = [*coordinates[:6], *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
                                     str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=150)
-                    if mode in ("open-tabs", "undo-redo", "close-tab", "edit-keys", "menu-edit", "find-keys", "cursors-menu"):
+                    if mode in ("open-tabs", "undo-redo", "close-tab", "edit-keys", "menu-edit", "find-keys", "cursors-menu", "gutter-fold"):
                         return 0
                     if mode == "save":
                         expect_action(process, log, b"RNP_GUI_SAVED", "successful Save action")
