@@ -1768,6 +1768,12 @@ def main():
                                 raise AssertionError(
                                     f"{label} did not open an owned dialog: foreground={after['foreground']!r} owned={after['foreground_owned']} "
                                     f"{before['windows']!r} -> {after['windows']!r}")
+                            # Opening a dialog chord must leave the editor bytes
+                            # untouched (byte-level invariance oracle).
+                            lines.append((
+                                "dialog_invariant_" + label.replace("+", "_"),
+                                "1" if after["bytes"] == before["bytes"] else "0",
+                            ))
                         elif label in state_keys:
                             # Window title/geometry changes are checked via the
                             # trace for F11/Ctrl+N; Ctrl+W on a single untitled

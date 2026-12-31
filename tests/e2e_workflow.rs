@@ -4187,6 +4187,20 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(styles[0], styles[2], "second F11 must restore style");
     assert_eq!(map["execute_dialog"], "1");
     assert_eq!(map["about_dialog"], "1");
+    // Every dialog-opening chord must preserve the editor bytes exactly.
+    let dialog_invariants: Vec<(&str, &str)> = map
+        .iter()
+        .filter(|(key, _)| key.starts_with("dialog_invariant_"))
+        .map(|(key, value)| (*key, *value))
+        .collect();
+    assert!(
+        dialog_invariants.len() >= 8,
+        "expected byte-invariance rows for all dialog chords, got {}",
+        dialog_invariants.len()
+    );
+    for (key, value) in dialog_invariants {
+        assert_eq!(value, "1", "{key} changed the document bytes");
+    }
     let postit: Vec<i64> = map["postit_style"]
         .split(',')
         .map(|value| value.parse().unwrap())
