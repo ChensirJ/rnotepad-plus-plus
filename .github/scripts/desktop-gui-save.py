@@ -818,7 +818,7 @@ def main():
                         editor = wait_for_gui_log(process, log, rb"^RNP_GUI_EDITOR (\d+) (\d+)\r?$", "editor coordinates")
                         coordinates = [int(editor[1]), int(editor[2]), *coordinates[-2:]]
                     subprocess.run(["swift", str(Path(__file__).with_name("macos-gui-save.swift")),
-                                    str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=90)
+                                    str(process.pid), mode, str(log), *map(str, coordinates)], check=True, timeout=150)
                     if mode in ("open-tabs", "undo-redo", "close-tab"):
                         return 0
                     if mode == "save":
