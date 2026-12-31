@@ -4157,7 +4157,9 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     // Ctrl+P must leave the editor caret, selection and bytes unchanged.
     assert_eq!(map["print_caret_before"], map["print_caret_after"]);
     assert_eq!(map["print_len_before"], map["print_len_after"]);
-    assert_eq!(decode_hex(map["print_text_hex"]), replaced.as_bytes());
+    // Replace All was undone before Print, so the buffer at Print time is the
+    // saved YX + updated fixture, byte for byte.
+    assert_eq!(decode_hex(map["print_text_hex"]), format!("YX{updated}").as_bytes());
     assert_eq!(map["restore_counts"], "4,3,4");
     assert_eq!(map["restore_len"], (updated.len() + 2).to_string());
     let mut restore = EditorState::new();
