@@ -107,8 +107,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETCURRENTNATIVELANGENCODING` | 2103 | Return the native-language file encoding (`CP_ACP` = `0` in the portable harness) | Host metadata fixture (`conf=0,...`) |
 | `NPPM_ISAUTOINDENTON` | 2129 | Return `TRUE` for the default advanced auto-indent (`1`) | Host metadata fixture (`conf=...,1,...`) |
 | `NPPM_SETLINENUMBERWIDTHMODE` / `NPPM_GETLINENUMBERWIDTHMODE` | 2123/2124 | Get/set `LINENUMWIDTH_DYNAMIC` (0) / `LINENUMWIDTH_CONSTANT` (1), rejecting other values | Host metadata fixture (`conf=...,1,1,0,1,0,...`) |
-| `NPPM_GETSETTINGSONCLOUDPATH` | 2122 | Return the cloud settings path length (0) and copy only when the buffer fits | Host metadata fixture (`conf=...,9,...`) |
-| `NPPM_GETTOOLBARICONSETCHOICE` | 2142 | Return the toolbar icon-set state (`9` default on the official CI host) | Host metadata fixture (`conf=...,9,...`) |
+| `NPPM_GETSETTINGSONCLOUDPATH` | 2122 | Return the cloud settings path length (0) and copy only when the buffer fits | Host metadata fixture (`conf=...,4,...`) |
+| `NPPM_GETTOOLBARICONSETCHOICE` | 2142 | Return the toolbar icon-set state (`4` default on the official CI host) | Host metadata fixture (`conf=...,4,...`) |
 | `NPPM_ISDARKMODEENABLED` | 2131 | Return whether dark mode is enabled (`FALSE` in the default portable configuration) | Host metadata fixture (`conf=...,0`) |
 | `NPPM_SETSMOOTHFONT` | 2116 | Set `SCI_SETFONTQUALITY` to `SC_EFF_QUALITY_DEFAULT` (0) or `SC_EFF_QUALITY_LCD_OPTIMIZED` (3) for both views | Host metadata fixture (`conf2=3,1,3,0,...`) |
 | `NPPM_SETEDITORBORDEREDGE` | 2117 | Toggle the editor border edge and return `TRUE` | Host metadata fixture (`conf2=...,1,...`) |

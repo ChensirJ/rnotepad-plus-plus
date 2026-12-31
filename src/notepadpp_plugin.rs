@@ -1047,7 +1047,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return wide.len() as isize;
     }
     if msg == NPPM_GETTOOLBARICONSETCHOICE {
-        return 9; // official default toolbar icon-set state on the CI host
+        return 4; // official default toolbar icon-set state on the CI host
     }
     if msg == NPPM_ISDARKMODEENABLED {
         return 0; // light mode default
