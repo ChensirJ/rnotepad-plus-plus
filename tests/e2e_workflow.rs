@@ -4187,6 +4187,24 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(styles[0], styles[2], "second F11 must restore style");
     assert_eq!(map["execute_dialog"], "1");
     assert_eq!(map["about_dialog"], "1");
+    // Every accelerator delivery must preserve the active document bytes
+    // exactly, except tab-changing chords (Ctrl+N/W/Shift+W/Shift+T) and
+    // Alt+F4 which exits the process.
+    let delivery_invariance_path = root.join("non-edit-delivery-invariance.txt");
+    if delivery_invariance_path.is_file() {
+        let rows = std::fs::read_to_string(&delivery_invariance_path).unwrap();
+        let pairs: Vec<(&str, &str)> = rows
+            .lines()
+            .filter_map(|line| line.split_once('\t'))
+            .collect();
+        assert_eq!(pairs.len(), 83, "expected one byte-invariance row per binding");
+        for (label, value) in pairs {
+            if matches!(label, "Ctrl+N" | "Ctrl+W" | "Ctrl+Shift+W" | "Ctrl+Shift+T" | "Alt+F4") {
+                continue;
+            }
+            assert_eq!(value, "1", "{label} unexpectedly changed the document bytes");
+        }
+    }
     // Every dialog-opening chord must preserve the editor bytes exactly.
     let invariance_path = root.join("non-edit-dialog-invariance.txt");
     if invariance_path.is_file() {

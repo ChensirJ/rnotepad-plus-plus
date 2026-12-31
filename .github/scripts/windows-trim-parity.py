@@ -1796,6 +1796,14 @@ def main():
                             close_dialogs()
                     if process.poll() is None:
                         close_dialogs()
+                    delivery_invariance = {
+                        label: ("1" if before["bytes"] == after["bytes"] else "0")
+                        for label, before, after in rows
+                    }
+                    (root / "non-edit-delivery-invariance.txt").write_text(
+                        "\n".join(f"{label}\t{value}"
+                                   for label, value in sorted(delivery_invariance.items())) + "\n",
+                        encoding="utf-8", newline="\n")
                     invariance_path = root / "non-edit-dialog-invariance.txt"
                     invariance_path.write_text(
                         "\n".join(f"{label}\t{value}" for label, value in dialog_invariance) + "\n",
