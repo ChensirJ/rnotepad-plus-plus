@@ -4212,12 +4212,15 @@ fn non_edit_accelerator_effects_match_notepadpp() {
     assert_eq!(map["find_files_dialog"], "1");
     assert_eq!(map["incremental_dialog"], "1");
     assert_eq!(map["f8_view"], "switched");
-    // F8 switches the active view index between 0 and 1; the oracle probe
-    // returns -1 when the host has no active Scintilla view for the queried
-    // call, so require either a real switch or the consistent -1 sentinel.
-    let (f8_before, f8_after) = map["f8_views"].split_once(',').unwrap();
-    assert_ne!(f8_before, f8_after, "F8 must change active view");
-    assert!(matches!(f8_before, "0" | "1") && matches!(f8_after, "0" | "1"));
+    // F8 switches the active view index: observed values are the initial view
+    // (0), the view after GOTO_ANOTHER_VIEW (1) and the view after F8, which
+    // must return to the other editor view.
+    let f8: Vec<&str> = map["f8_views"].split(',').collect();
+    assert_eq!(f8.len(), 3);
+    assert!(matches!(f8[0], "0" | "1"));
+    assert_ne!(f8[1], f8[0], "GOTO_ANOTHER_VIEW must switch the active view");
+    assert_ne!(f8[2], f8[1], "F8 must switch back to the other view");
+    assert_eq!(f8[2], f8[0]);
     // Ctrl+Numpad1..9 select 1-based tabs and clamp past the last tab.
     let numpad_lens: Vec<usize> = map["numpad_tab_lens"]
         .split(',')

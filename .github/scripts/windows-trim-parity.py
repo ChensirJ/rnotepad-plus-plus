@@ -1349,15 +1349,17 @@ def main():
                         # SendMessage (the host writes into its own address
                         # space and would fault).
                         return send(frame, 2112)  # NPPM_GETCURRENTVIEW
+                    view_initial = active_view()
                     press(0x77)  # F8 with only one view
                     lines.append(("f8_view", "single"))
                     user.PostMessageW(frame, 0x0111, 10001, 0)  # GOTO_ANOTHER_VIEW
                     time.sleep(0.3)
                     view_before = active_view()
+                    focus_frame()
                     press(0x77)  # F8 switch to other view
-                    time.sleep(0.2)
+                    time.sleep(0.3)
                     view_after = active_view()
-                    lines.append(("f8_views", f"{view_before},{view_after}"))
+                    lines.append(("f8_views", f"{view_initial},{view_before},{view_after}"))
                     lines.append(("f8_view", "switched"))
 
                     # F5 opens the Run dialog; F1 opens About.
