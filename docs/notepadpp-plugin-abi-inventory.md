@@ -146,7 +146,9 @@ edit + checkbox; both official and bridge outputs matched.
 - The Windows GUI native-plugin scan, command invocation and Save-to-disk path now passes in
   [Windows job 162519672781](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52529694915/job/162519672781)
   (log: `win32 GUI (native-plugin): scanned DLL command and saved appended bytes`).
-  Plugin-native dialogs/windows rendered by a DLL remain uncovered.
+  Plugin-native dialogs/windows rendered by a DLL are exercised by the single-control and
+  multi-control (edit + checkbox + Apply/Cancel) dialog fixtures; larger control sets and
+  modeless plugin windows remain uncovered.
 - `NPPM_GETNPPDIRECTORY`, `NPPM_GETNPPFULLFILEPATH`, `NPPM_GETPLUGINHOMEPATH`,
   `NPPM_ALLOCATECMDID`, `NPPM_ALLOCATEMARKER`, `NPPM_ALLOCATEINDICATOR`,
   `NPPM_SETMENUITEMCHECK`, `NPPM_GETMENUHANDLE` and the unknown-module failure of
@@ -156,8 +158,8 @@ edit + checkbox; both official and bridge outputs matched.
   [Windows job 162591776851](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52550636189/job/162591776851).
 - The host metadata fixture compares one mixed-EOL document with selection on Windows x64;
   primary and active-secondary view checks use synthetic document state in the bridge because
-  the official probe always appends through the primary handle. `NPPM_GETNBOPENFILES`,
-  `NPPM_GETCURRENTDOCINDEX` and deprecated open-filename messages remain uncovered (the
-  open-file count/index commands are implemented but not compared because official startup
-  creates a different number of tabs than the bridge fixture).
+  the official probe always appends through the primary handle. `NPPM_GETNBOPENFILES` and
+  `NPPM_GETCURRENTDOCINDEX` are compared on their view-independent fields (see
+  [Windows job 163732102168](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52887777673/job/163732102168));
+  deprecated open-filename messages remain uncovered.
 - The bridge is Windows x64 Unicode only; ANSI plugins and other platforms are not claimed.
