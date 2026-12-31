@@ -87,6 +87,12 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETNBOPENFILES` | 2031 | Return open-document counts for `ALL_OPEN_FILES` (0), `PRIMARY_VIEW` (1), `SECOND_VIEW` (2); other view types return 0 | Host metadata fixture (primary view count, secondary view count, invalid view type) |
 | `NPPM_GETCURRENTDOCINDEX` | 2047 | Return the active tab index for `MAIN_VIEW` (0) and `-1` for a hidden `SUB_VIEW` (1) | Host metadata fixture (main view active tab index) |
 | `NPPM_GETCURRENTCMDLINE` | 2133 | Return the command-line length; copy UTF-16 text only when the caller buffer fits, returning 0 when it does not | Host metadata fixture (`cmdline=1`, contract checked for both hosts) |
+| `NPPM_GETNBUSERLANG` | 2046 | Return the user-language count (0) and write `IDM_LANG_USER` (46032) when `lParam` is non-null | Host metadata fixture (`langs=...,0,46032,...`) |
+| `NPPM_GETBUFFERLANGTYPE` | 2088 | Return a buffer's `LangType`, `-1` for invalid buffer IDs | Host metadata fixture (`langs=0,1,81,...`) |
+| `NPPM_SETBUFFERLANGTYPE` | 2089 | Set a buffer's `LangType`, rejecting `L_USER` and invalid IDs/types | Host metadata fixture (`setInvalid=0`) |
+| `NPPM_GETLANGUAGENAME` | 2107 | Copy the short language name and return its UTF-16 length (e.g. `Rust`) | Host metadata fixture (`nameLen=4,Rust`) |
+| `NPPM_GETLANGUAGEDESC` | 2108 | Copy the long language description and return its UTF-16 length (e.g. `Rust file`) | Host metadata fixture (`descLen=9,Rust file`) |
+| `NPPM_GETWINDOWSVERSION` | 2066 | Return the Windows version enum (`15` = Windows 10/11 on the CI runner) | Host metadata fixture (`winver`) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see

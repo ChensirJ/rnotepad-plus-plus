@@ -152,6 +152,10 @@ fn notepadpp_host_metadata_parity() {
     assert!(text.contains("nbopen=1,"), "missing open-file counts: {text}");
     assert!(text.contains("docindex=0"), "missing current doc index: {text}");
     assert!(text.contains("cmdline=1"), "missing command line contract: {text}");
+    assert!(
+        text.contains("langs=0,1,81,0,-1,0,46032,4,Rust,9,Rust file"),
+        "missing language metadata: {text}"
+    );
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
     assert!(text.contains("modify=0"), "missing modify flag: {text}");
     assert!(text.contains("tabwidth=4"), "missing tab width: {text}");

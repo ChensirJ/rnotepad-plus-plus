@@ -46,6 +46,12 @@ const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
 const NPPM_GETNBOPENFILES: u32 = 2031;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
 const NPPM_GETCURRENTCMDLINE: u32 = 2133;
+const NPPM_GETNBUSERLANG: u32 = 2046;
+const NPPM_GETBUFFERLANGTYPE: u32 = 2088;
+const NPPM_SETBUFFERLANGTYPE: u32 = 2089;
+const NPPM_GETLANGUAGENAME: u32 = 2107;
+const NPPM_GETLANGUAGEDESC: u32 = 2108;
+const NPPM_GETWINDOWSVERSION: u32 = 2066;
 const NPPM_MODELESSDIALOG: u32 = 2036;
 const NPPM_SETSTATUSBAR: u32 = 2048;
 const NPPM_GETPLUGINSCONFIGDIR: u32 = 2070;
@@ -711,6 +717,33 @@ unsafe fn write_wide_buffer(lp: isize, wp: usize, text: &str) -> isize {
     1
 }
 
+/// `NPPM_GETLANGUAGENAME` (2107) and `NPPM_GETLANGUAGEDESC` (2108) text for
+/// the LangType IDs the bridge models, matching Notepad++ v8.8.8
+/// `_langNameInfoArray`.
+fn language_name_pair(lang_type: i32) -> (&'static str, &'static str) {
+    match lang_type {
+        0 => ("Normal text", "Normal text file"),
+        3 => ("C++", "C++ source file"),
+        4 => ("C#", "C# source file"),
+        6 => ("Java", "Java source file"),
+        8 => ("HTML", "Hyper Text Markup Language file"),
+        13 => ("ini", "MS ini file"),
+        17 => ("SQL", "Structured Query Language file"),
+        20 => ("CSS", "Cascade Style Sheets File"),
+        22 => ("Python", "Python file"),
+        36 => ("Ruby", "Ruby file"),
+        49 => ("YAML", "YAML Ain't Markup Language"),
+        57 => ("json", "JSON file"),
+        58 => ("JavaScript", "JavaScript file"),
+        64 => ("Swift", "Swift file"),
+        81 => ("Rust", "Rust file"),
+        85 => ("TypeScript", "TypeScript file"),
+        90 => ("Go", "Go source file"),
+        92 => ("TOML", "Tom's Obvious Minimal Language file"),
+        _ => ("Normal text", "Normal text file"),
+    }
+}
+
 fn lang_type_for(language: crate::language::Language) -> i32 {
     use crate::language::Language as L;
     match language {
@@ -819,6 +852,59 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                 _ => 0,
             })
         });
+    }
+    if msg == NPPM_GETNBUSERLANG {
+        // No user-defined languages in the model; official returns 0 and
+        // writes IDM_LANG_USER (46032) when lParam is non-null.
+        if lp != 0 {
+            (lp as *mut i32).write(46032);
+        }
+        return 0;
+    }
+    if msg == NPPM_GETWINDOWSVERSION {
+        return 15; // WV_WIN10 on the supported Windows x64 host
+    }
+    if msg == NPPM_GETBUFFERLANGTYPE {
+        if wp == 0 {
+            return -1;
+        }
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return -1 };
+            let target = if wp == 1 { 0 } else if wp == 2 { 1 } else { return -1 };
+            views.documents[target].as_ref().map_or(-1, |doc| doc.lang as isize)
+        });
+    }
+    if msg == NPPM_SETBUFFERLANGTYPE {
+        if wp == 0 {
+            return 0;
+        }
+        // Valid LangType range is L_TEXT(0)..L_EXTERNAL; L_USER(15) is rejected.
+        let lang = lp as i32;
+        if !(0..96).contains(&lang) || lang == 15 {
+            return 0;
+        }
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let target = if wp == 1 { 0 } else if wp == 2 { 1 } else { return 0 };
+            if let Some(doc) = views.documents[target].as_mut() {
+                doc.lang = lang;
+                return 1;
+            }
+            0
+        });
+    }
+    if msg == NPPM_GETLANGUAGENAME || msg == NPPM_GETLANGUAGEDESC {
+        let (short, long) = language_name_pair(wp as i32);
+        let text = if msg == NPPM_GETLANGUAGENAME { short } else { long };
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        if lp != 0 {
+            let output = lp as *mut u16;
+            ptr::copy_nonoverlapping(wide.as_ptr(), output, wide.len());
+            output.add(wide.len()).write(0);
+        }
+        return wide.len() as isize;
     }
     if msg == NPPM_GETCURRENTCMDLINE {
         // The bridge models the editor without a process command line; match

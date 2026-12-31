@@ -115,6 +115,34 @@ static void reportHostMetadata() {
                               shortCopy == 0;
         report += "\ncmdline=" + std::to_string(contract ? 1 : 0);
     }
+    {
+        // Language metadata: buffer lang type get/set, user-language count,
+        // language name/description copy and Windows version.
+        const auto buffer = SendMessageW(host._nppHandle, NPPM_GETCURRENTBUFFERID, 0, 0);
+        const auto langBefore = SendMessageW(host._nppHandle, NPPM_GETBUFFERLANGTYPE, buffer, 0);
+        const auto setOk = SendMessageW(host._nppHandle, NPPM_SETBUFFERLANGTYPE, buffer, 81);
+        const auto langAfter = SendMessageW(host._nppHandle, NPPM_GETBUFFERLANGTYPE, buffer, 0);
+        const auto setInvalid = SendMessageW(host._nppHandle, NPPM_SETBUFFERLANGTYPE, buffer, 15);
+        const auto setZero = SendMessageW(host._nppHandle, NPPM_GETBUFFERLANGTYPE, 0, 0);
+        SendMessageW(host._nppHandle, NPPM_SETBUFFERLANGTYPE, buffer, langBefore);
+        int userLangBase = -1;
+        const auto userLangCount = SendMessageW(host._nppHandle, NPPM_GETNBUSERLANG, 0,
+                                                reinterpret_cast<LPARAM>(&userLangBase));
+        wchar_t nameBuf[128] = {};
+        const auto nameLen = SendMessageW(host._nppHandle, NPPM_GETLANGUAGENAME, 81,
+                                          reinterpret_cast<LPARAM>(nameBuf));
+        wchar_t descBuf[256] = {};
+        const auto descLen = SendMessageW(host._nppHandle, NPPM_GETLANGUAGEDESC, 81,
+                                          reinterpret_cast<LPARAM>(descBuf));
+        report += "\nlangs=" + std::to_string(langBefore) + "," + std::to_string(setOk) +
+                  "," + std::to_string(langAfter) + "," + std::to_string(setInvalid) +
+                  "," + std::to_string(setZero) + "," + std::to_string(userLangCount) +
+                  "," + std::to_string(userLangBase) + "," + std::to_string(nameLen) +
+                  "," + toUtf8(nameBuf) + "," + std::to_string(descLen) + "," +
+                  toUtf8(descBuf);
+        report += "\nwinver=" + std::to_string(
+            static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETWINDOWSVERSION, 0, 0)));
+    }
     report += "\ntabcolor=" + std::to_string(
         static_cast<long long>(SendMessageW(host._nppHandle, NPPM_GETTABCOLORID, 0, 0)));
     report += "\nmodify=" + std::to_string(
