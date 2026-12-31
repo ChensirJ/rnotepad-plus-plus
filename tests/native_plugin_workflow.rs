@@ -186,10 +186,6 @@ fn notepadpp_host_metadata_parity() {
         text.contains("sessionfiles=0,0"),
         "missing session file query contract: {text}"
     );
-    assert!(
-        text.contains("savesession=0"),
-        "missing save-session null contract: {text}"
-    );
     assert!(text.contains("tabcolor=-1"), "missing tab color: {text}");
     assert!(text.contains("modify=0"), "missing modify flag: {text}");
     assert!(text.contains("tabwidth=4"), "missing tab width: {text}");

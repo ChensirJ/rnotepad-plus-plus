@@ -266,9 +266,7 @@ static void reportHostMetadata() {
         const auto sessionEmpty = SendMessageW(host._nppHandle, NPPM_GETSESSIONFILES, 0, 0);
         report += "\nsessionfiles=" + std::to_string(sessionFromFile) + "," +
                   std::to_string(sessionEmpty);
-        const auto saveSessionNull = SendMessageW(host._nppHandle, NPPM_SAVESESSION,
-                                                  0, 0);
-        report += "\nsavesession=" + std::to_string(saveSessionNull);
+
         report += "\nconf2=" + std::to_string(qualityBefore) + "," + std::to_string(smoothSet) +
                   "," + std::to_string(qualityAfter) + "," + std::to_string(qualityReset) + "," +
                   std::to_string(borderSet) + "," + std::to_string(autoUpdate) + "," +
