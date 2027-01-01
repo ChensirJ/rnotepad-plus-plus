@@ -4668,7 +4668,7 @@ thread_local! {
     static DOCK_PANELS: RefCell<Vec<(isize, String, String)>> = const { RefCell::new(Vec::new()) };
     static DOCK_VISIBLE: RefCell<Vec<(isize, bool)>> = const { RefCell::new(Vec::new()) };
     static HOST_WINDOW: RefCell<Option<Window>> = const { RefCell::new(None) };
-    static SCRATCH_DOCS: RefCell<Vec<(isize, PluginDocument)>> = const { RefCell::new(Vec::new()) };
+    static SCRATCH_DOCS: RefCell<Vec<(isize, PluginDocument, EditorWindow)>> = const { RefCell::new(Vec::new()) };
     // Default Notepad++ v8.8.8 SCN_MODIFIED mask:
     // INSERTTEXT | DELETETEXT | PERFORMED_UNDO | PERFORMED_REDO | CHANGEINDICATOR.
     static SCN_MODIFIED_FLAGS: RefCell<u32> = const { RefCell::new(0x4063) };
@@ -4695,10 +4695,7 @@ impl Drop for ViewContextGuard {
         DOCK_VISIBLE.with(|slot| slot.borrow_mut().clear());
         HOST_WINDOW.with(|slot| slot.borrow_mut().take());
         SCRATCH_DOCS.with(|slot| {
-            let mut docs = slot.borrow_mut();
-            for (handle, _) in docs.drain(..) {
-                unsafe { DestroyWindow(handle as Window) };
-            }
+            slot.borrow_mut().clear();
         });
     }
 }
@@ -4886,8 +4883,8 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
         drop(slot);
         SCRATCH_DOCS.with(|slot| {
             let mut docs = slot.borrow_mut();
-            match docs.iter_mut().find(|(handle, _)| *handle as Window == window) {
-                Some((_, doc)) => handle_editor_message(doc, msg, wp, lp),
+            match docs.iter_mut().find(|(handle, _, _)| *handle as Window == window) {
+                Some((_, doc, _)) => handle_editor_message(doc, msg, wp, lp),
                 None => 0,
             }
         })
@@ -7191,8 +7188,11 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         };
         let handle = window.0 as isize;
         SCRATCH_DOCS.with(|slot| {
-            slot.borrow_mut()
-                .push((handle, PluginDocument::new(Vec::new(), 0, None, 4, 2, 2)));
+            slot.borrow_mut().push((
+                handle,
+                PluginDocument::new(Vec::new(), 0, None, 4, 2, 2),
+                window,
+            ));
         });
         return handle;
     }
