@@ -1108,16 +1108,16 @@ static std::string untitledReport() {
         reinterpret_cast<LPARAM>(path));
     const auto closeResult = SendMessageW(frame, NPPM_MENUCOMMAND, 0, IDM_FILE_CLOSE);
     const auto afterClose = primaryCount();
-    out += "\n<untitled before=" + std::to_string(before) +
+    out += "\n<untitled before=" + before +
         " newResult=" + std::to_string(newResult) +
-        " afterNew=" + std::to_string(afterNew) +
+        " afterNew=" + afterNew +
         " indexNew=" + std::to_string(indexNew) +
         " emptyRename=" + std::to_string(emptyRename) +
         " nullRename=" + std::to_string(nullRename) +
         " rename=" + std::to_string(rename) +
         " name=" + utf8(path) +
         " closeResult=" + std::to_string(closeResult) +
-        " afterClose=" + std::to_string(afterClose) + ">";
+        " afterClose=" + afterClose + ">";
     return out;
 }
 
