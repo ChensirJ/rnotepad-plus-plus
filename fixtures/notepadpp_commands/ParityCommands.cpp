@@ -1246,6 +1246,21 @@ static std::string dialogCommandsReport() {
     row("shortcutMacro", IDM_SETTING_SHORTCUT_MAPPER_MACRO);
     row("shortcutRun", IDM_SETTING_SHORTCUT_MAPPER_RUN);
     row("execute", IDM_EXECUTE);
+    wchar_t searchDir[] = L"rnp-missing-folder";
+    wchar_t searchFilter[] = L"*.txt";
+    const auto lengthBefore = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto modifyBefore = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+    const auto findResult = SendMessageW(frame, NPPM_LAUNCHFINDINFILESDLG,
+        reinterpret_cast<WPARAM>(searchDir), reinterpret_cast<LPARAM>(searchFilter));
+    Sleep(400);
+    const auto findNull = SendMessageW(frame, NPPM_LAUNCHFINDINFILESDLG, 0, 0);
+    Sleep(400);
+    const auto lengthAfter = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto modifyAfter = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+    out += "\n<findinfiles result=" + std::to_string(findResult) +
+        " nullResult=" + std::to_string(findNull) +
+        " lenSame=" + std::to_string(lengthBefore == lengthAfter ? 1 : 0) +
+        " modifySame=" + std::to_string(modifyBefore == modifyAfter ? 1 : 0) + ">";
     return out;
 }
 

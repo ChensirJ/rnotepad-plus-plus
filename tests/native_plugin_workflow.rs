@@ -1507,6 +1507,7 @@ fn notepadpp_plugin_commands_parity() {
         "<dialogs shortcutMacro result=1 lenSame=1 modifySame=1>",
         "<dialogs shortcutRun result=1 lenSame=1 modifySame=1>",
         "<dialogs execute result=1 lenSame=1 modifySame=1>",
+        "<findinfiles result=1 nullResult=1 lenSame=1 modifySame=1>",
         "<untitled before=5 newResult=1 afterNew=6 indexNew=5 emptyRename=0 nullRename=0 rename=1 name=renamed-untitled.txt closeResult=1 afterClose=5>",
         "<mtab restored result=1 index=0 active=main",
         "<encodesci beforeMode=1 encode=5 afterEncodeMode=5 encodeLenSame=1 decode=5 afterDecodeMode=5 decodeLenSame=1 invalidEncode=-1 invalidDecode=-1>",

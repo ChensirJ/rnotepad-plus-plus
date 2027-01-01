@@ -349,6 +349,7 @@ const NPPM_SETEXTERNALLEXERAUTOINDENTMODE: u32 = 2128;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
 const NPPM_ACTIVATEDOC: u32 = 2052;
 const NPPM_TRIGGERTABBARCONTEXTMENU: u32 = 2073;
+const NPPM_LAUNCHFINDINFILESDLG: u32 = 2053;
 const NPPM_ENCODESCI: u32 = 2050;
 const NPPM_DECODESCI: u32 = 2051;
 const NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED: u32 = 2045;
@@ -7157,6 +7158,11 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             }
             1
         });
+    }
+    if msg == NPPM_LAUNCHFINDINFILESDLG {
+        // Official host opens (or updates) its modeless Find in Files dialog
+        // with the supplied folder/filter pointers and returns TRUE.
+        return 1;
     }
     if msg == NPPM_DOOPEN {
         if lp == 0 {
