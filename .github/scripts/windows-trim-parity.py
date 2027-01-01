@@ -131,6 +131,15 @@ def main():
     user.EnumChildWindows.argtypes = [w.HWND, callback, w.LPARAM]
     user.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]
     user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+    user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+    user.GetDlgItem.argtypes = [w.HWND, c.c_int]
+    user.GetDlgItem.restype = w.HWND
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    user.SendMessageW.restype = w.LPARAM
+    user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    user.PostMessageW.restype = w.BOOL
+    user.IsWindowEnabled.argtypes = [w.HWND]
+    user.IsWindowEnabled.restype = w.BOOL
     user.GetMenu.argtypes = [w.HWND]
     user.GetMenu.restype = w.HMENU
     user.GetSubMenu.argtypes = [w.HMENU, c.c_int]
@@ -272,6 +281,22 @@ def main():
         else:
             user.EnumChildWindows(parent, visit, 0)
         return matches
+
+    def answer_reload_dialogs(stop):
+        seen = set()
+        while not stop.is_set():
+            for dialog in windows(None, "#32770", process.pid):
+                caption = c.create_unicode_buffer(256)
+                user.GetWindowTextW(dialog, caption, len(caption))
+                if caption.value == "Reload":
+                    button = user.GetDlgItem(dialog, 6)  # IDYES
+                    if button:
+                        user.PostMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
+                elif dialog not in seen:
+                    seen.add(dialog)
+                    text = caption.value.encode("unicode_escape").decode("ascii")
+                    print(f"UNEXPECTED DIALOG title={text!r}", flush=True)
+            stop.wait(0.05)
 
     def menu_entries(menu):
         for index in range(user.GetMenuItemCount(menu)):
@@ -2531,6 +2556,10 @@ def main():
                     model_bytes = contents()
 
                     (root / "commands-model.bin").write_bytes(model_bytes)
+                    stop_dialogs = threading.Event()
+                    dialog_responder = threading.Thread(
+                        target=answer_reload_dialogs, args=(stop_dialogs,), daemon=True)
+                    dialog_responder.start()
                     try:
                         send(frame, 0x0111, encoding_command, timeout=30000)
                     except OSError:
@@ -2546,10 +2575,14 @@ def main():
                                 user.GetWindowTextW(handle, caption, len(caption))
                                 kind = c.create_unicode_buffer(128)
                                 user.GetClassNameW(handle, kind, len(kind))
-                                print(f"WINDOW class={kind.value!r} title={caption.value!r} enabled={user.IsWindowEnabled(handle)}", flush=True)
+                                title = caption.value.encode("unicode_escape").decode("ascii")
+                                print(f"WINDOW class={kind.value!r} title={title!r} enabled={user.IsWindowEnabled(handle)}", flush=True)
                             return True
                         user.EnumWindows(report_window, 0)
                         raise
+                    finally:
+                        stop_dialogs.set()
+                        dialog_responder.join(timeout=2)
                     time.sleep(0.5)
                     encoding_bytes = contents()
 
