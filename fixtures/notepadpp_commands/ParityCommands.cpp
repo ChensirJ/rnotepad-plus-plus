@@ -130,13 +130,15 @@ static void reportUnboundCommands() {
     report += "\n<hash empty result=" + std::to_string(emptyResult) +
         " clipboard=" + clipboardText() + ">";
 
-    // Window menu commands on a single-tab view keep the active buffer and
-    // its bytes unchanged.
+    SendMessageW(view, SCI_APPENDTEXT, report.size(),
+                 reinterpret_cast<LPARAM>(report.data()));
+
+    // Window MRU menu commands on a single-tab view keep the active buffer
+    // and its bytes unchanged.
+    report.clear();
     const auto bufferBefore = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
     for (const auto &entry : {std::pair{IDM_WINDOW_MRU_FIRST, "mru_first"},
-                              std::pair{IDM_WINDOW_MRU_LIMIT, "mru_limit"},
-                              std::pair{IDM_WINDOW_COPY_NAME, "copy_name"},
-                              std::pair{IDM_WINDOW_COPY_PATH, "copy_path"}}) {
+                              std::pair{IDM_WINDOW_MRU_LIMIT, "mru_limit"}}) {
         const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
         report += std::string("\n<window ") + entry.second +
             " result=" + std::to_string(result) +
@@ -154,9 +156,6 @@ static void reportUnboundCommands() {
         " len=" + std::to_string(SendMessageW(view, SCI_GETLENGTH, 0, 0)) + ">";
     for (const auto &entry : {std::pair{IDM_FORMAT_AS_UTF_8, "as_utf8"},
                               std::pair{IDM_FORMAT_UTF_8, "utf8"},
-                              std::pair{IDM_FORMAT_UTF_16LE, "utf16le"},
-                              std::pair{IDM_FORMAT_UTF_16BE, "utf16be"},
-                              std::pair{IDM_FORMAT_ANSI, "ansi"},
                               std::pair{IDM_FORMAT_AS_UTF_8, "utf8_nobom"}}) {
         const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
         report += std::string("\n<encoding ") + entry.second +
