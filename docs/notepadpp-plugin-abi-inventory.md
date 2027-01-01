@@ -83,6 +83,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_MAKECURRENTBUFFERDIRTY` | 2068 | Mark the active buffer dirty and return `TRUE` | Multi-tab fixture (`makeDirty=1`) |
 | `NPPM_SAVECURRENTFILEAS` / `NPPM_SAVEFILE` | 2102/2118 | Save the active buffer to a new path (or copy without changing current path) / save an open buffer by path; null and missing-path inputs return `FALSE` | Multi-tab fixture (`saveAsNull=0`, `saveMissing=0`, `savepath` copy/save rows with real destination paths; run [53202786572](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53202786572)) |
 | `NPPM_CREATELEXER` | 2134 | Create a Lexilla lexer by name; unknown lexer returns `NULL` | Multi-tab fixture (`lexerNull=1`) |
+| `NPPM_CREATESCINTILLAHANDLE` | 2044 | Create a detached Scintilla control parented to the supplied window (or main frame) and return its HWND | Multi-tab fixture (`scratch=1`, initial length `0`, `SCI_SETTEXT`→length `7`→`scratch` in run [53214279570](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53214279570)); bridge emulates Scintilla messages over a detached document |
+| `NPPM_LAUNCHFINDINFILESDLG` | 2053 | Open/update the modeless Find in Files dialog with folder/filter pointers and return `TRUE` | Multi-tab fixture (`findinfiles result=1 nullResult=1 lenSame=1 modifySame=1`; run [53214279570](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53214279570)); official dialog is auto-closed by the harness, bridge models the return contract |
 | `NPPM_ENCODESCI` / `NPPM_DECODESCI` | 2050/2051 | Legacy text conversion by view: `ENCODESCI` detects/strips UTF-16/UTF-8 BOM or classifies ASCII/UTF-8 bytes and updates mode; `DECODESCI` writes bytes per current mode; both clear undo/caret and return mode, `-1` for invalid view | Multi-tab fixture (`beforeMode=1`, `encode=5`, `afterEncodeMode=5`, `decode=5`; run [53200911379](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53200911379); UTF-16LE BOM `encode=3`, `encoded=680d0a:3` in run [53209996530](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53209996530)). UTF-16 `DECODESCI` is not oracle-compared because official v8.8.8 `Utf8_16_Write::convert` reads past its input end (heap corruption). |
 | `NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED` | 2069 | Return a non-null `EnableThemeDialogTexture`-compatible callback pointer | Multi-tab fixture (`themeFunc=1`) |
 | `NPPM_DARKMODESUBCLASSANDTHEME` | 2136 | Apply generic dark-mode subclass/theme to a plugin dialog; returns successful flag combination; null HWND or invalid flags return `0` | Multi-tab fixture (`darkNull=0`; real captioned/plain HWND flags `1,6,4,8,16,31` and no-caption `0` in run [53209996530](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53209996530); actual plugin-dialog subclassing side effects remain outside the bridge model) |
@@ -228,9 +230,12 @@ box + list box) and a modeless dialog registered through
   start/end/goto, all ten natural numeric Window sorts (filename, path, language, size,
   timestamp, ascending/descending), Window copy/MRU no-ops and unbound Settings no-ops.
   Modal Settings/Run dialog commands (`IDM_SETTING_PREFERENCE`, shortcut mappers,
-  `IDM_EXECUTE`) are oracle-compared through auto-closed dialogs; plugin-admin/import
-  file-copy dialogs and `NPPM_LAUNCHFINDINFILESDLG` remain untested. `NPPM_CREATESCINTILLAHANDLE`
-  (2044) is not implemented as a real detached Scintilla control. Successful
+  `IDM_EXECUTE`) and `NPPM_LAUNCHFINDINFILESDLG` are oracle-compared through auto-closed
+  dialogs; plugin-admin/import file-copy dialogs (`IDM_SETTING_IMPORTPLUGIN`,
+  `IDM_SETTING_IMPORTSTYLETHEMES`) and `IDM_SETTING_OPENPLUGINSDIR` remain untested, and the
+  actual dialog contents/state opened by `NPPM_LAUNCHFINDINFILESDLG` are not compared.
+  `NPPM_CREATESCINTILLAHANDLE` exposes a detached control over the bridge's Scintilla message
+  subset (not a real Lexilla-configured Scintilla lexer control). Successful
   `NPPM_SAVECURRENTFILEAS` copy and `NPPM_SAVEFILE` writes are oracle-compared;
   `NPPM_DARKMODESUBCLASSANDTHEME` flag returns on real captioned/plain HWNDs are compared while
   actual subclass/theme side effects on plugin dialog controls are not;
