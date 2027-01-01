@@ -154,10 +154,14 @@ static void reportUnboundCommands() {
     // Window MRU menu commands on a single-tab view keep the active buffer
     // and its bytes unchanged.
     report.clear();
+    trace("buffer_before");
     const auto bufferBefore = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
+    trace("buffer_after");
     for (const auto &entry : {std::pair{IDM_WINDOW_MRU_FIRST, "mru_first"},
                               std::pair{IDM_WINDOW_MRU_LIMIT, "mru_limit"}}) {
+        trace(entry.second);
         const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
+        trace("window_done");
         report += std::string("\n<window ") + entry.second +
             " result=" + std::to_string(result) +
             " bufferSame=" +
