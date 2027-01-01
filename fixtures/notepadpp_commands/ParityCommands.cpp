@@ -229,6 +229,11 @@ static void reportScintillaOptions() {
     const auto view = host._scintillaMainHandle;
     SendMessageW(view, SCI_SETREADONLY, 0, 0);
     std::string report;
+    // Known baseline independent of the preceding unbound-command probe:
+    // empty selection at 0 and the default indicator 0 (Notepad++ may leave
+    // URL_INDIC as current after updating clickable links).
+    SendMessageW(view, SCI_SETSEL, 0, 0);
+    SendMessageW(view, SCI_SETINDICATORCURRENT, 0, 0);
     report += "\n" + state("defaults");
 
     // Anchor/caret and selection-setter matrix.

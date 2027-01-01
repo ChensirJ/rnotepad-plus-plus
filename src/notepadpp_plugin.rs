@@ -1433,19 +1433,9 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_GETCARETLINEFRAME => return doc.caret_line_frame as isize,
                 SCI_SETCARETLINEFRAME => doc.caret_line_frame = wp as i32,
                 SCI_GETSELECTIONLAYER => return doc.selection_layer as isize,
-                SCI_SETSELECTIONLAYER => {
-                    let layer = wp as i32;
-                    if (0..=2).contains(&layer) {
-                        doc.selection_layer = layer;
-                    }
-                }
+                SCI_SETSELECTIONLAYER => doc.selection_layer = wp as i32,
                 SCI_GETCARETLINELAYER => return doc.caret_line_layer as isize,
-                SCI_SETCARETLINELAYER => {
-                    let layer = wp as i32;
-                    if (0..=2).contains(&layer) {
-                        doc.caret_line_layer = layer;
-                    }
-                }
+                SCI_SETCARETLINELAYER => doc.caret_line_layer = wp as i32,
                 SCI_GETCARETSTICKY => return doc.caret_sticky as isize,
                 SCI_SETCARETSTICKY => {
                     let sticky = wp as i32;
