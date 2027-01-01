@@ -73,6 +73,9 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETFULLPATHFROMBUFFERID` | 2082 | Copy full path for a buffer ID and return UTF-16 length | Host metadata fixture; multi-tab fixture |
 | `NPPM_GETBUFFERIDFROMPOS` | 2083 | Return buffer ID for index/view, `0` for invalid/out-of-range positions | Host metadata fixture; multi-tab fixture |
 | `NPPM_ACTIVATEDOC` | 2052 | Switch to the requested view (or the current view for invalid views) and activate a valid tab index; out-of-range indexes leave the tab unchanged; returns `TRUE` | Multi-tab fixture |
+| `NPPM_GETOPENFILENAMES_DEPRECATED` / `NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED` / `NPPM_GETOPENFILENAMESSECOND_DEPRECATED` | 2032/2041/2042 | Copy open document full paths into caller `wchar_t*[]` buffers up to the supplied count (main view then secondary view), returning the number copied; `0` for a null list | Multi-tab fixture (all/primary counts, ordering, truncation, null list, oracle run [53189288074](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53189288074)) |
+| `NPPM_ALLOCATESUPPORTED_DEPRECATED` | 2104 | Return `TRUE` | Multi-tab fixture (`allocateSupported=1`) |
+| `NPPM_GETEXTERNALLEXERAUTOINDENTMODE` / `NPPM_SETEXTERNALLEXERAUTOINDENTMODE` | 2127/2128 | Return/accept external-lexer auto-indent mode by lexer name; unknown lexer returns `FALSE` | Multi-tab fixture (`getMode=0 setMode=0`) |
 | `NPPM_DOOPEN` | 2101 | Open a file into the active view with extension-derived language and file timestamp, reusing and activating an existing case-insensitive path without duplicating tabs; returns `TRUE`/`FALSE` | Multi-tab fixture |
 | `NPPM_GETCURRENTBUFFERID` | 2084 | Return active buffer ID | Host metadata fixture |
 | `NPPM_GETPLUGINSCONFIGDIR` | 2070 | Write UTF-16 configuration directory into caller buffer | Bridge configuration tests |
@@ -248,8 +251,10 @@ box + list box) and a modeless dialog registered through
   primary and active-secondary view checks use synthetic document state in the bridge because
   the official probe always appends through the primary handle. `NPPM_GETNBOPENFILES` and
   `NPPM_GETCURRENTDOCINDEX` are compared on their view-independent fields (see
-  [Windows job 163732102168](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52887777673/job/163732102168));
-  deprecated open-filename messages remain uncovered.
+  [Windows job 163732102168](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52887777673/job/163732102168)).
+- Deprecated open-filename host messages are covered for main-view ordering, truncation and the
+  null-list contract; full `ALL`/secondary-view enumeration is not compared because the synthetic
+  bridge startup has no hidden secondary document while the official harness allocates one.
 - The bridge is Windows x64 Unicode only; ANSI plugins and other platforms are not claimed.
 - Native GUI flows now exercise real OS input for typing, selection-case chords, Edit-menu trim
   commands, Find/Replace Enter, Cursors-menu multi-selection, gutter folding and mouse drag
