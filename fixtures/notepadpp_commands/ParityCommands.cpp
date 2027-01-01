@@ -121,6 +121,8 @@
 #endif
 #ifndef IDM_SETTING_SHORTCUT_MAPPER
 #define IDM_SETTING (IDM + 8000)
+#define IDM_SETTING_IMPORTPLUGIN (IDM_SETTING + 5)
+#define IDM_SETTING_IMPORTSTYLETHEMES (IDM_SETTING + 6)
 #define IDM_SETTING_SHORTCUT_MAPPER (IDM_SETTING + 9)
 #define IDM_SETTING_PREFERENCE (IDM_SETTING + 11)
 #define IDM_SETTING_SHORTCUT_MAPPER_MACRO (IDM_SETTING + 16)
@@ -1273,6 +1275,20 @@ static std::string dialogCommandsReport() {
         " nullResult=" + std::to_string(findNull) +
         " lenSame=" + std::to_string(findLengthBefore == findLengthAfter ? 1 : 0) +
         " modifySame=" + std::to_string(findModifyBefore == findModifyAfter ? 1 : 0) + ">";
+    auto fileDialogRow = [&](const char *label, int command) {
+        const auto lenBefore = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+        const auto modBefore = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+        const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, command);
+        Sleep(800);
+        const auto lenAfter = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+        const auto modAfter = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+        out += std::string("\n<dialogs ") + label +
+            " result=" + std::to_string(result) +
+            " lenSame=" + std::to_string(lenBefore == lenAfter ? 1 : 0) +
+            " modifySame=" + std::to_string(modBefore == modAfter ? 1 : 0) + ">";
+    };
+    fileDialogRow("importPlugin", IDM_SETTING_IMPORTPLUGIN);
+    fileDialogRow("importThemes", IDM_SETTING_IMPORTSTYLETHEMES);
     return out;
 }
 
