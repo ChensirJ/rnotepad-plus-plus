@@ -69,12 +69,13 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETCURRENTSCINTILLA` | 2028 | Return active view index `0` or `1` | Dual-view fixture |
 | `NPPM_MODELESSDIALOG` | 2036 | Add/remove modeless dialog handles with Notepad++ duplicate/removal semantics | Host metadata fixture |
 | `NPPM_SETSTATUSBAR` | 2048 | Accept non-empty UTF-16 status text for status parts 0-5 | Host metadata fixture |
-| `NPPM_GETPOSFROMBUFFERID` | 2081 | Return `(view << 30) | index` for a buffer ID with priority-view search and `-1` for unknown IDs | Host metadata fixture |
+| `NPPM_GETPOSFROMBUFFERID` | 2081 | Return `(view << 30) | index` for a buffer ID with priority-view search and `-1` for unknown IDs | Host metadata fixture; multi-tab fixture (`commands-multitab.bin`, run [53190945712](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53190945712)) |
 | `NPPM_GETFULLPATHFROMBUFFERID` | 2082 | Copy full path for a buffer ID and return UTF-16 length | Host metadata fixture; multi-tab fixture |
-| `NPPM_GETBUFFERIDFROMPOS` | 2083 | Return buffer ID for index/view, `0` for invalid/out-of-range positions | Host metadata fixture; multi-tab fixture |
+| `NPPM_GETBUFFERIDFROMPOS` | 2083 | Return buffer ID for index/view, `0` for invalid/out-of-range positions | Host metadata fixture; multi-tab fixture (out-of-range position and invalid view) |
 | `NPPM_ACTIVATEDOC` | 2052 | Switch to the requested view (or the current view for invalid views) and activate a valid tab index; out-of-range indexes leave the tab unchanged; returns `TRUE` | Multi-tab fixture |
 | `NPPM_GETOPENFILENAMES_DEPRECATED` / `NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED` / `NPPM_GETOPENFILENAMESSECOND_DEPRECATED` | 2032/2041/2042 | Copy open document full paths into caller `wchar_t*[]` buffers up to the supplied count (main view then secondary view), returning the number copied; `0` for a null list | Multi-tab fixture (all/primary counts, ordering, truncation, null list, oracle run [53189288074](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53189288074)) |
 | `NPPM_ALLOCATESUPPORTED_DEPRECATED` | 2104 | Return `TRUE` | Multi-tab fixture (`allocateSupported=1`) |
+| `NPPM_ADDSCNMODIFIEDFLAGS` | 2141 | OR the supplied mask into the Stored `SCN_MODIFIED` event mask and return `TRUE`; queryable via `SCI_GETMODEVENTMASK` | Multi-tab fixture (`initial=16483`, after `0x800` `=18531`, idempotent repeat; run [53190945712](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53190945712)) |
 | `NPPM_GETEXTERNALLEXERAUTOINDENTMODE` / `NPPM_SETEXTERNALLEXERAUTOINDENTMODE` | 2127/2128 | Return/accept external-lexer auto-indent mode by lexer name; unknown lexer returns `FALSE` | Multi-tab fixture (`getMode=0 setMode=0`) |
 | `NPPM_DOOPEN` | 2101 | Open a file into the active view with extension-derived language and file timestamp, reusing and activating an existing case-insensitive path without duplicating tabs; returns `TRUE`/`FALSE` | Multi-tab fixture |
 | `NPPM_GETCURRENTBUFFERID` | 2084 | Return active buffer ID | Host metadata fixture |
@@ -203,6 +204,11 @@ box + list box) and a modeless dialog registered through
   (2135), `NPPM_GETCURRENTMACROSTATUS` (2130) and `NPPM_GETTABCOLORID` (2138);
   [Windows job 163344810263](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52773702689/job/163344810263)
   logged `Notepad++ v8.8.8 host metadata and language messages match in both hosts`.
+- Buffer position metadata, invalid-ID behavior and the SCN_MODIFIED event mask were compared in
+  [Windows job 164715927801](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53190945712/job/164715927801)
+  (`1422f67`): per-tab positions, invalid/view/ID returns, unknown-path sentinel preservation,
+  default mask `16483`, `NPPM_ADDSCNMODIFIEDFLAGS` OR semantics and `SCI_GETMODEVENTMASK` matched
+  official v8.8.8 byte-for-byte; Linux/macOS of the same run also passed.
 - Multi-tab state and Window/Settings menu commands were compared against official v8.8.8 in
   [Windows job 164695395346](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53184443957/job/164695395346)
   (`678bdbc`, `commands-multitab.bin` byte-for-byte in `notepadpp_plugin_commands_parity`), with
