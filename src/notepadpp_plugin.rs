@@ -4716,7 +4716,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
     if !HANDLED.contains(&msg) {
         return DefWindowProcW(window, msg, wp, lp);
     }
-    VIEWS.with(|slot| {
+    return VIEWS.with(|slot| {
         let mut slot = slot.borrow_mut();
         let Some(views) = slot.as_mut() else { return 0 };
         let Some(index) = views
@@ -6240,7 +6240,6 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             _ => 0,
         }
     });
-    DefWindowProcW(window, msg, wp, lp)
 }
 
 struct EditorWindow(Window);

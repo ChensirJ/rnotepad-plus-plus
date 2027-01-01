@@ -6,6 +6,9 @@
 #include "PluginInterface.h"
 #include "Notepad_plus_msgs.h"
 #include "Scintilla.h"
+#ifndef SCI_GETSTYLEBITSNEEDED
+#define SCI_GETSTYLEBITSNEEDED 4011
+#endif
 
 #ifndef IDM
 #define IDM 40000
@@ -443,7 +446,7 @@ static void reportScintillaModel() {
     report += "\n" + styleRow("set40", 40);
     SendMessageW(view, SCI_STYLESETWEIGHT, 40, 600);
     SendMessageW(view, SCI_STYLESETINVISIBLEREPRESENTATION, 40,
-        reinterpret_cast<LPARAM>("\xFFbad"));
+        reinterpret_cast<LPARAM>("\xFF" "bad"));
     SendMessageW(view, SCI_STYLESETSIZEFRACTIONAL, 40, 1550);
     report += "\n" + styleRow("set40b", 40);
     // EnsureStyle growth beyond 256.
