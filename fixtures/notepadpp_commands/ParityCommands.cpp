@@ -1228,6 +1228,27 @@ static std::string dialogCommandsReport() {
     return out;
 }
 
+static std::string encodingSciUtf16Report(const std::wstring &originalPath) {
+    const auto frame = host._nppHandle;
+    const auto view = host._scintillaMainHandle;
+    const auto newResult = SendMessageW(frame, NPPM_MENUCOMMAND, 0, IDM_FILE_NEW);
+    const char rawUtf16[] = "\xFF\xFE\x68\x01";
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(rawUtf16));
+    const auto encodeResult = SendMessageW(frame, NPPM_ENCODESCI, 0, 0);
+    const std::string encodedText = getText();
+    const auto decodeResult = SendMessageW(frame, NPPM_DECODESCI, 0, 0);
+    const std::string decodedRaw = getText();
+    const auto restoreResult = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
+        reinterpret_cast<LPARAM>(originalPath.c_str()));
+    std::string out = "\n<encodesci16 newResult=" + std::to_string(newResult) +
+        " encode=" + std::to_string(encodeResult) +
+        " encoded=" + hexBytes(encodedText) + ":" + std::to_string(encodedText.size()) +
+        " decode=" + std::to_string(decodeResult) +
+        " raw=" + hexBytes(decodedRaw) + ":" + std::to_string(decodedRaw.size()) +
+        " restore=" + std::to_string(restoreResult) + ">";
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1350,6 +1371,7 @@ static void reportMultiTab() {
         " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
         " order=" + tabOrderPrimary(originalPath) + ">";
     report += encodingSciReport();
+    report += encodingSciUtf16Report(originalPath);
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
