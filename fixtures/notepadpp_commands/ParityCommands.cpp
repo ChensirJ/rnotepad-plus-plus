@@ -1165,6 +1165,35 @@ static std::string encodingSciReport() {
     return out;
 }
 
+static std::string savePathReport(const std::wstring &originalPath) {
+    const auto frame = host._nppHandle;
+    const auto view = host._scintillaMainHandle;
+    const std::wstring copyPath = originalPath + L".copy";
+    DeleteFileW(copyPath.c_str());
+    const auto docLen = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto copyResult = SendMessageW(frame, NPPM_SAVECURRENTFILEAS, 1,
+        reinterpret_cast<LPARAM>(copyPath.c_str()));
+    const std::string copied = readBytes(copyPath);
+    wchar_t currentPath[2048] = {};
+    SendMessageW(frame, NPPM_GETFULLCURRENTPATH, ARRAYSIZE(currentPath),
+        reinterpret_cast<LPARAM>(currentPath));
+    const bool pathSame = lstrcmpiW(currentPath, originalPath.c_str()) == 0;
+    DeleteFileW(copyPath.c_str());
+    const auto saveResult = SendMessageW(frame, NPPM_SAVEFILE, 0,
+        reinterpret_cast<LPARAM>(originalPath.c_str()));
+    const auto modifyAfterSave = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+    const std::string saved = readBytes(originalPath);
+    std::string out = "\n<savepath copyResult=" + std::to_string(copyResult) +
+        " copyDelta=" + std::to_string(static_cast<long long>(copied.size()) - docLen) +
+        " copyPrefix=" + hexBytes(copied.substr(0, 3)) +
+        " pathSame=" + std::to_string(pathSame ? 1 : 0) +
+        " saveResult=" + std::to_string(saveResult) +
+        " savedDelta=" + std::to_string(static_cast<long long>(saved.size()) - docLen) +
+        " savedPrefix=" + hexBytes(saved.substr(0, 3)) +
+        " modifyAfterSave=" + std::to_string(modifyAfterSave) + ">";
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1278,6 +1307,7 @@ static void reportMultiTab() {
     report += openFileNamesReport(originalPath);
     report += bufferInfoReport();
     report += miscHostReport();
+    report += savePathReport(originalPath);
     report += untitledReport();
     const auto restored = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));

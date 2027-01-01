@@ -7266,9 +7266,33 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             1
         });
     }
-    if msg == NPPM_SAVECURRENTFILEAS || msg == NPPM_SAVEFILE {
-        // Null/empty target contracts; full save-as handling requires a
-        // caller-supplied destination path and is exercised elsewhere.
+    if msg == NPPM_SAVECURRENTFILEAS {
+        if lp == 0 {
+            return 0;
+        }
+        let path = wide_string(lp as *const u16);
+        if path.is_empty() {
+            return 0;
+        }
+        let as_copy = wp != 0;
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let Some(doc) = views.views[views.active].current_mut() else { return 0 };
+            if as_copy {
+                let encoded = encode_saved_bytes(&doc.bytes, doc.encoding, doc.legacy_encoding);
+                return isize::from(std::fs::write(&path, encoded).is_ok());
+            }
+            if doc.save_to_path(&path) {
+                doc.path = Some(path.clone());
+                doc.modified_time = file_modified_time(&path);
+                1
+            } else {
+                0
+            }
+        });
+    }
+    if msg == NPPM_SAVEFILE {
         if lp == 0 {
             return 0;
         }
@@ -7282,15 +7306,12 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             let Some(views) = borrow.as_mut() else { return 0 };
             let Some((view, index)) = views.locate_path(&normalized) else { return 0 };
             let Some(doc) = views.views[view].tabs.get_mut(index) else { return 0 };
-            if msg == NPPM_SAVECURRENTFILEAS && view != views.active {
-                return 0;
+            if doc.is_buffer_dirty() {
+                let stored = doc.path.clone().unwrap_or_else(|| path.clone());
+                let _ = doc.save_to_path(&stored);
+                doc.modified_time = file_modified_time(&stored);
             }
-            if let Some(stored) = doc.path.clone() {
-                if doc.save_to_path(&stored) {
-                    return 1;
-                }
-            }
-            0
+            1
         });
     }
     if msg == NPPM_CREATELEXER {
