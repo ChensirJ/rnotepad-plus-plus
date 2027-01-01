@@ -1334,6 +1334,24 @@ static std::string encodingSciUtf16Report(const std::wstring &originalPath) {
     return out;
 }
 
+static std::string encodingSciSequenceReport(const std::wstring &originalPath,
+        const char *label, const char *raw, size_t rawLen) {
+    const auto frame = host._nppHandle;
+    const auto view = host._scintillaMainHandle;
+    const auto newResult = SendMessageW(frame, NPPM_MENUCOMMAND, 0, IDM_FILE_NEW);
+    SendMessageW(view, SCI_CLEARALL, 0, 0);
+    SendMessageW(view, SCI_ADDTEXT, rawLen, reinterpret_cast<LPARAM>(raw));
+    const auto encodeResult = SendMessageW(frame, NPPM_ENCODESCI, 0, 0);
+    const std::string encodedText = getText();
+    const auto restoreResult = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
+        reinterpret_cast<LPARAM>(originalPath.c_str()));
+    return std::string("\n<") + label +
+        " newResult=" + std::to_string(newResult) +
+        " encode=" + std::to_string(encodeResult) +
+        " encoded=" + hexBytes(encodedText) + ":" + std::to_string(encodedText.size()) +
+        " restore=" + std::to_string(restoreResult) + ">";
+}
+
 static std::string tabContextMenuReport(const std::wstring &originalPath) {
     const auto frame = host._nppHandle;
     const auto result = SendMessageW(frame, NPPM_TRIGGERTABBARCONTEXTMENU, 0, 2);
@@ -1470,6 +1488,12 @@ static void reportMultiTab() {
         " order=" + tabOrderPrimary(originalPath) + ">";
     report += encodingSciReport();
     report += encodingSciUtf16Report(originalPath);
+    const char rawUtf16Be[] = "\xFE\xFF\x00\x68\x00\x0D\x00\x0A";
+    report += encodingSciSequenceReport(originalPath, "encodesci16be", rawUtf16Be,
+        sizeof(rawUtf16Be) - 1);
+    const char rawUtf8NonAscii[] = "\xC3\xA9";
+    report += encodingSciSequenceReport(originalPath, "encodesci8", rawUtf8NonAscii,
+        sizeof(rawUtf8NonAscii) - 1);
     report += tabContextMenuReport(originalPath);
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
