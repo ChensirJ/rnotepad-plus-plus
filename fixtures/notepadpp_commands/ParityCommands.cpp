@@ -1061,7 +1061,6 @@ static std::string miscHostReport() {
         0, reinterpret_cast<LPARAM>(&iconsDark));
     const auto makeDirty = SendMessageW(frame, NPPM_MAKECURRENTBUFFERDIRTY, 0, 0);
     const auto saveAsNull = SendMessageW(frame, NPPM_SAVECURRENTFILEAS, 0, 0);
-    const auto saveNull = SendMessageW(frame, NPPM_SAVEFILE, 0, 0);
     wchar_t missingPath[] = L"rnp-missing-save.txt";
     const auto saveMissing = SendMessageW(frame, NPPM_SAVEFILE, 0,
         reinterpret_cast<LPARAM>(missingPath));
@@ -1077,7 +1076,6 @@ static std::string miscHostReport() {
         " addIconDark=" + std::to_string(addIconDark) +
         " makeDirty=" + std::to_string(makeDirty) +
         " saveAsNull=" + std::to_string(saveAsNull) +
-        " saveNull=" + std::to_string(saveNull) +
         " saveMissing=" + std::to_string(saveMissing) +
         " lexerNull=" + std::to_string(lexer == 0 ? 1 : 0) +
         " setUntitled=" + std::to_string(setUntitled) + ">";
