@@ -338,6 +338,9 @@ const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
 const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
 const NPPM_GETNBOPENFILES: u32 = 2031;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
+const NPPM_ACTIVATEDOC: u32 = 2052;
+const NPPM_DOOPEN: u32 = 2101;
+const NPPM_RELOADBUFFERID: u32 = 2085;
 const NPPM_GETCURRENTCMDLINE: u32 = 2133;
 const NPPM_GETNBUSERLANG: u32 = 2046;
 const NPPM_GETBUFFERLANGTYPE: u32 = 2088;
@@ -1668,6 +1671,8 @@ fn classify_first_utf8(bytes: &[u8]) -> String {
 }
 
 struct PluginDocument {
+    buffer_id: isize,
+    modified_time: u128,
     bytes: Vec<u8>,
     // Ordered selection bounds; `caret_at_end` records whether the caret is
     // at the upper (true) or lower (false) bound, matching Scintilla anchor
@@ -3207,6 +3212,8 @@ impl PluginDocument {
         eol_mode: i32,
     ) -> Self {
         let mut doc = Self {
+            buffer_id: 0,
+            modified_time: 0,
             bytes: Vec::new(),
             selection: 0..0,
             caret_at_end: true,
@@ -4455,10 +4462,12 @@ fn current_session_files() -> Vec<String> {
         let borrow = slot.borrow();
         let Some(views) = borrow.as_ref() else { return Vec::new() };
         let mut files = Vec::new();
-        for index in [0usize, 1] {
-            if let Some(path) = views.documents[index].as_ref().and_then(|doc| doc.path.as_ref()) {
-                if Path::new(path).is_file() && !files.contains(path) {
-                    files.push(path.clone());
+        for view in &views.views {
+            for doc in &view.tabs {
+                if let Some(path) = doc.path.as_ref() {
+                    if Path::new(path).is_file() && !files.contains(path) {
+                        files.push(path.clone());
+                    }
                 }
             }
         }
@@ -4487,10 +4496,84 @@ fn wide_string(ptr: *const u16) -> String {
     }
 }
 
+struct ViewTabs {
+    tabs: Vec<PluginDocument>,
+    active: usize,
+}
+
+impl ViewTabs {
+    fn new() -> Self {
+        Self { tabs: Vec::new(), active: 0 }
+    }
+    fn current(&self) -> Option<&PluginDocument> {
+        self.tabs.get(self.active)
+    }
+    fn current_mut(&mut self) -> Option<&mut PluginDocument> {
+        self.tabs.get_mut(self.active)
+    }
+    fn index_of_path(&self, normalized: &str) -> Option<usize> {
+        self.tabs.iter().position(|doc| {
+            doc.path.as_ref().is_some_and(|candidate| {
+                candidate.replace('/', "\\").to_lowercase() == normalized
+            })
+        })
+    }
+    fn index_of_id(&self, id: isize) -> Option<usize> {
+        if id == 0 {
+            return None;
+        }
+        self.tabs.iter().position(|doc| doc.buffer_id == id)
+    }
+}
+
 struct ViewContext {
     windows: [Window; 2],
-    documents: [Option<PluginDocument>; 2],
+    views: [ViewTabs; 2],
     active: usize,
+    next_buffer_id: isize,
+}
+
+impl ViewContext {
+    fn active_doc(&self) -> Option<&PluginDocument> {
+        self.views[self.active].current()
+    }
+    fn active_doc_mut(&mut self) -> Option<&mut PluginDocument> {
+        self.views[self.active].current_mut()
+    }
+    fn document_by_id(&self, id: isize) -> Option<&PluginDocument> {
+        self.views.iter().find_map(|view| view.tabs.iter().find(|doc| doc.buffer_id == id))
+    }
+    fn document_by_id_mut(&mut self, id: isize) -> Option<&mut PluginDocument> {
+        self.views
+            .iter_mut()
+            .find_map(|view| view.tabs.iter_mut().find(|doc| doc.buffer_id == id))
+    }
+    fn locate_path(&self, normalized: &str) -> Option<(usize, usize)> {
+        for (view_index, view) in self.views.iter().enumerate() {
+            if let Some(tab) = view.index_of_path(normalized) {
+                return Some((view_index, tab));
+            }
+        }
+        None
+    }
+    fn locate_id(&self, id: isize) -> Option<(usize, usize)> {
+        for (view_index, view) in self.views.iter().enumerate() {
+            if let Some(tab) = view.index_of_id(id) {
+                return Some((view_index, tab));
+            }
+        }
+        None
+    }
+    fn add_document(&mut self, view: usize, mut document: PluginDocument) -> isize {
+        let id = self.next_buffer_id;
+        self.next_buffer_id += 1;
+        document.buffer_id = id;
+        let tabs = &mut self.views[view].tabs;
+        tabs.push(document);
+        self.views[view].active = tabs.len() - 1;
+        self.active = view;
+        id
+    }
 }
 
 struct IdAllocator {
@@ -4740,7 +4823,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
         else {
             return 0;
         };
-        let Some(doc) = views.documents[index].as_mut() else {
+        let Some(doc) = views.views[index].current_mut() else {
             return 0;
         };
         let bytes_result = |lp: isize, data: &[u8]| -> isize {
@@ -6273,9 +6356,35 @@ unsafe fn write_wide_buffer(lp: isize, wp: usize, text: &str) -> isize {
 /// `NPPM_GETLANGUAGENAME` (2107) and `NPPM_GETLANGUAGEDESC` (2108) text for
 /// the LangType IDs the bridge models, matching Notepad++ v8.8.8
 /// `_langNameInfoArray`.
+fn sort_language_name(lang_type: i32) -> &'static str {
+    match lang_type {
+        0 => "normal",
+        2 => "c",
+        3 => "cpp",
+        4 => "cs",
+        6 => "java",
+        8 => "html",
+        13 => "ini",
+        17 => "sql",
+        20 => "css",
+        22 => "python",
+        36 => "ruby",
+        49 => "yaml",
+        57 => "json",
+        58 => "javascript",
+        64 => "swift",
+        81 => "rust",
+        85 => "typescript",
+        90 => "go",
+        92 => "toml",
+        _ => "",
+    }
+}
+
 fn language_name_pair(lang_type: i32) -> (&'static str, &'static str) {
     match lang_type {
         0 => ("Normal text", "Normal text file"),
+        2 => ("C", "C source file"),
         3 => ("C++", "C++ source file"),
         4 => ("C#", "C# source file"),
         6 => ("Java", "Java source file"),
@@ -6324,6 +6433,45 @@ fn lang_type_for(language: crate::language::Language) -> i32 {
 
 fn path_file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
+fn file_modified_time(path: &str) -> u128 {
+    let metadata = std::fs::metadata(path).or_else(|_| std::fs::metadata(path.replace('\\', "/")));
+    let Ok(metadata) = metadata else { return 0 };
+    let Ok(modified) = metadata.modified() else { return 0 };
+    match modified.duration_since(std::time::UNIX_EPOCH) {
+        Ok(duration) => {
+            ((duration.as_secs() as u128 + 11_644_473_600) * 10_000_000)
+                + (duration.subsec_nanos() as u128 / 100)
+        }
+        Err(_) => 0,
+    }
+}
+
+fn language_for_path(path: &str) -> i32 {
+    let name = path_file_name(path);
+    let extension = name.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase());
+    match extension.as_deref() {
+        Some("c") | Some("h") => 2,
+        Some("cpp") | Some("cc") | Some("cxx") | Some("hpp") | Some("hh") => 3,
+        Some("cs") => 4,
+        Some("java") => 6,
+        Some("html") | Some("htm") => 8,
+        Some("ini") | Some("inf") | Some("reg") => 13,
+        Some("sql") => 17,
+        Some("css") => 20,
+        Some("py") | Some("pyw") => 22,
+        Some("rb") => 36,
+        Some("yaml") | Some("yml") => 49,
+        Some("json") => 57,
+        Some("js") | Some("mjs") | Some("cjs") => 58,
+        Some("swift") => 64,
+        Some("rs") => 81,
+        Some("ts") | Some("tsx") => 85,
+        Some("go") => 90,
+        Some("toml") => 92,
+        _ => 0,
+    }
 }
 
 fn path_directory(path: &str) -> &str {
@@ -6386,6 +6534,121 @@ fn line_bytes_around(bytes: &[u8], caret: usize) -> Vec<u8> {
     bytes[start..end].to_vec()
 }
 
+fn numeric_path_compare(left: &str, right: &str) -> std::cmp::Ordering {
+    let left: Vec<char> = left.chars().collect();
+    let right: Vec<char> = right.chars().collect();
+    let mut i = 0usize;
+    let mut j = 0usize;
+    loop {
+        if i >= left.len() || j >= right.len() {
+            return left.len().cmp(&right.len());
+        }
+        if left[i].is_ascii_digit() && right[j].is_ascii_digit() {
+            let start_i = i;
+            let start_j = j;
+            while i < left.len() && left[i].is_ascii_digit() {
+                i += 1;
+            }
+            while j < right.len() && right[j].is_ascii_digit() {
+                j += 1;
+            }
+            let left_value: u128 = left[start_i..i]
+                .iter()
+                .collect::<String>()
+                .parse()
+                .unwrap_or(u128::MAX);
+            let right_value: u128 = right[start_j..j]
+                .iter()
+                .collect::<String>()
+                .parse()
+                .unwrap_or(u128::MAX);
+            match left_value.cmp(&right_value) {
+                std::cmp::Ordering::Equal => {
+                    match (i - start_i).cmp(&(j - start_j)) {
+                        std::cmp::Ordering::Equal => {}
+                        other => return other,
+                    }
+                }
+                other => return other,
+            }
+        } else {
+            let left_char = if left[i].is_ascii_uppercase() {
+                left[i].to_ascii_lowercase()
+            } else {
+                left[i]
+            };
+            let right_char = if right[j].is_ascii_uppercase() {
+                right[j].to_ascii_lowercase()
+            } else {
+                right[j]
+            };
+            match left_char.cmp(&right_char) {
+                std::cmp::Ordering::Equal => {
+                    i += 1;
+                    j += 1;
+                }
+                other => return other,
+            }
+        }
+    }
+}
+
+fn window_tab_compare(
+    left: &PluginDocument,
+    right: &PluginDocument,
+    column: i32,
+    reverse: bool,
+) -> std::cmp::Ordering {
+    let (left, right) = if reverse { (right, left) } else { (left, right) };
+    let left_path = left.path.as_deref().unwrap_or("");
+    let right_path = right.path.as_deref().unwrap_or("");
+    let left_name = path_file_name(left_path);
+    let right_name = path_file_name(right_path);
+    let primary = match column {
+        0 => numeric_path_compare(left_name, right_name),
+        1 => numeric_path_compare(left_path, right_path),
+        2 => numeric_path_compare(
+            sort_language_name(left.lang),
+            sort_language_name(right.lang),
+        ),
+        3 => left.bytes.len().cmp(&right.bytes.len()),
+        4 => left.modified_time.cmp(&right.modified_time),
+        _ => std::cmp::Ordering::Equal,
+    };
+    if primary == std::cmp::Ordering::Equal {
+        numeric_path_compare(left_path, right_path)
+    } else {
+        primary
+    }
+}
+
+fn apply_window_sort(views: &mut ViewContext, command: i32) -> bool {
+    let (column, reverse) = match command {
+        11002 => (0, false),
+        11003 => (0, true),
+        11004 => (1, false),
+        11005 => (1, true),
+        11006 => (2, false),
+        11007 => (2, true),
+        11008 => (3, false),
+        11009 => (3, true),
+        11010 => (4, false),
+        11011 => (4, true),
+        _ => return false,
+    };
+    let view = &mut views.views[views.active];
+    if view.tabs.is_empty() {
+        return true;
+    }
+    let current_id = view.current().map_or(0, |doc| doc.buffer_id);
+    view.tabs
+        .sort_by(|left, right| window_tab_compare(left, right, column, reverse));
+    if let Some(index) = view.tabs.iter().position(|doc| doc.buffer_id == current_id) {
+        view.active = index;
+    }
+    true
+}
+
 unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: isize) -> isize {
     trace_plugin_message("host", msg);
     if msg == NPPM_MENUCOMMAND {
@@ -6445,10 +6708,109 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             46091 => Some(92),  // IDM_LANG_TOML -> L_TOML
             _ => None,
         };
+        const IDM_VIEW_GOTO_START: i32 = 10005;
+        const IDM_VIEW_GOTO_END: i32 = 10006;
+        const IDM_VIEW_TAB1: i32 = 44086;
+        const IDM_VIEW_TAB9: i32 = 44094;
+        const IDM_VIEW_TAB_NEXT: i32 = 44095;
+        const IDM_VIEW_TAB_PREV: i32 = 44096;
+        const IDM_VIEW_TAB_MOVEFORWARD: i32 = 44098;
+        const IDM_VIEW_TAB_MOVEBACKWARD: i32 = 44099;
+        const IDM_VIEW_TAB_START: i32 = 44116;
+        const IDM_VIEW_TAB_END: i32 = 44117;
         VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
             let Some(views) = slot.as_mut() else { return };
-            let Some(doc) = views.documents[views.active].as_mut() else { return };
+            // View and tab-level commands do not require an active document.
+            let tab_count = views.views[views.active].tabs.len();
+            let active_tab = views.views[views.active].active;
+            if apply_window_sort(views, command) {
+                return;
+            }
+            match command {
+                IDM_VIEW_GOTO_START => {
+                    if active_tab > 0 && tab_count > 0 {
+                        let view = &mut views.views[views.active];
+                        let doc = view.tabs.remove(active_tab);
+                        view.tabs.insert(0, doc);
+                        view.active = 0;
+                    }
+                    return;
+                }
+                IDM_VIEW_GOTO_END => {
+                    if active_tab + 1 < tab_count {
+                        let view = &mut views.views[views.active];
+                        let doc = view.tabs.remove(active_tab);
+                        view.tabs.push(doc);
+                        view.active = view.tabs.len() - 1;
+                    }
+                    return;
+                }
+                IDM_VIEW_TAB_START => {
+                    if tab_count > 0 {
+                        views.views[views.active].active = 0;
+                    }
+                    return;
+                }
+                IDM_VIEW_TAB_END => {
+                    if tab_count > 0 {
+                        views.views[views.active].active = tab_count - 1;
+                    }
+                    return;
+                }
+                IDM_VIEW_TAB1..=IDM_VIEW_TAB9 => {
+                    let index = (command - IDM_VIEW_TAB1) as usize;
+                    if index < tab_count {
+                        views.views[views.active].active = index;
+                    } else if tab_count > 1 {
+                        views.views[views.active].active = tab_count - 1;
+                    }
+                    return;
+                }
+                IDM_VIEW_TAB_NEXT => {
+                    if tab_count > 0 {
+                        views.views[views.active].active = (active_tab + 1) % tab_count;
+                    }
+                    return;
+                }
+                IDM_VIEW_TAB_PREV => {
+                    if tab_count > 0 {
+                        views.views[views.active].active =
+                            if active_tab > 0 { active_tab - 1 } else { tab_count - 1 };
+                    }
+                    return;
+                }
+                IDM_VIEW_TAB_MOVEFORWARD => {
+                    if active_tab + 1 < tab_count {
+                        let view = &mut views.views[views.active];
+                        view.tabs.swap(active_tab, active_tab + 1);
+                        view.active = active_tab + 1;
+                    }
+                    return;
+                }
+                IDM_VIEW_TAB_MOVEBACKWARD => {
+                    if active_tab > 0 {
+                        let view = &mut views.views[views.active];
+                        view.tabs.swap(active_tab, active_tab - 1);
+                        view.active = active_tab - 1;
+                    }
+                    return;
+                }
+                11020..=11059 => {
+                    let index = (command - 11020) as usize;
+                    if index < tab_count {
+                        views.views[views.active].active = index;
+                    }
+                    return;
+                }
+                11060 | 11061 => {
+                    // Window copy-name/path are only handled inside the Windows
+                    // dialog context menu, not by Notepad_plus::command().
+                    return;
+                }
+                _ => {}
+            }
+            let Some(doc) = views.active_doc_mut() else { return };
             if let Some(lang) = menu_lang {
                 apply_language(doc, lang);
                 return;
@@ -6699,16 +7061,87 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         (lp as *mut i32).write(active as i32);
         return 1;
     }
+    if msg == NPPM_ACTIVATEDOC {
+        let requested_view = wp as i32;
+        let index = lp;
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let view = if requested_view == 0 || requested_view == 1 {
+                requested_view as usize
+            } else {
+                views.active
+            };
+            views.active = view;
+            if index >= 0 {
+                let index = index as usize;
+                if index < views.views[view].tabs.len() {
+                    views.views[view].active = index;
+                }
+            }
+            1
+        });
+    }
+    if msg == NPPM_DOOPEN {
+        if lp == 0 {
+            return 0;
+        }
+        let path = wide_string(lp as *const u16);
+        let normalized = path.replace('/', "\\").to_lowercase();
+        let existing = VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let views = borrow.as_ref()?;
+            views.locate_path(&normalized)
+        });
+        if let Some((view, index)) = existing {
+            return VIEWS.with(|slot| {
+                let mut borrow = slot.borrow_mut();
+                let Some(views) = borrow.as_mut() else { return 0 };
+                views.views[view].active = index;
+                views.active = view;
+                1
+            });
+        }
+        let disk_path = if Path::new(&path).is_file() {
+            path.clone()
+        } else {
+            path.replace('\\', "/")
+        };
+        let Ok(raw) = std::fs::read(&disk_path) else { return 0 };
+        let (bytes, mode, legacy, format) = load_file_bytes(&raw, -1, true);
+        let mut document = PluginDocument::new(
+            bytes,
+            language_for_path(&path),
+            Some(path.clone()),
+            mode,
+            format,
+            format,
+        );
+        document.legacy_encoding = legacy;
+        document.code_page = if mode == 0 { 0 } else { 65001 };
+        document.modified_time = file_modified_time(&path);
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let view = views.active;
+            views.add_document(view, document);
+            1
+        });
+    }
     if msg == NPPM_GETCURRENTVIEW {
         return VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active as isize));
     }
     if msg == NPPM_GETNBOPENFILES {
         return VIEWS.with(|slot| {
-            slot.borrow().as_ref().map_or(0, |views| match lp {
-                0 => views.documents.iter().filter(|doc| doc.is_some()).count() as isize,
-                1 => isize::from(views.documents[0].is_some()),
-                2 => isize::from(views.documents[1].is_some()),
-                _ => 0,
+            slot.borrow().as_ref().map_or(0, |views| {
+                let primary = views.views[0].tabs.len();
+                let secondary = views.views[1].tabs.len();
+                match lp {
+                    0 => (primary + secondary) as isize,
+                    1 => primary as isize,
+                    2 => secondary as isize,
+                    _ => 0,
+                }
             })
         });
     }
@@ -6852,7 +7285,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         let dir = VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let views = borrow.as_ref()?;
-            let path = views.documents[views.active].as_ref()?.path.as_ref()?;
+            let path = views.active_doc()?.path.as_ref()?;
             Path::new(path).parent().map(|parent| parent.to_string_lossy().into_owned())
         })
         .unwrap_or_default();
@@ -6995,11 +7428,13 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
             let mut saved = false;
-            for doc in views.documents.iter_mut().flatten() {
-                if doc.modified {
-                    if let Some(path) = doc.path.clone() {
-                        if doc.save_to_path(&path) {
-                            saved = true;
+            for view in views.views.iter_mut() {
+                for doc in view.tabs.iter_mut() {
+                    if doc.modified {
+                        if let Some(path) = doc.path.clone() {
+                            if doc.save_to_path(&path) {
+                                saved = true;
+                            }
                         }
                     }
                 }
@@ -7011,8 +7446,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
-            let active = views.active;
-            let Some(doc) = views.documents[active].as_mut() else { return 0 };
+            let Some(doc) = views.active_doc_mut() else { return 0 };
             if !doc.is_buffer_dirty() {
                 return 0;
             }
@@ -7029,20 +7463,29 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
-            let target = views.documents.iter().position(|doc| {
-                doc.as_ref()
-                    .and_then(|doc| doc.path.as_ref())
-                    .is_some_and(|candidate| {
-                        candidate.replace('/', "\\").to_lowercase() == normalized
-                    })
-            });
-            match target {
-                Some(index) => {
-                    views.active = index;
+            match views.locate_path(&normalized) {
+                Some((view, index)) => {
+                    views.views[view].active = index;
+                    views.active = view;
                     1
                 }
                 None => 0,
             }
+        });
+    }
+    if msg == NPPM_RELOADBUFFERID {
+        let id = wp as isize;
+        let alert = lp != 0;
+        if id == 0 {
+            return 0;
+        }
+        let _ = alert;
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let Some(doc) = views.document_by_id_mut(id) else { return 0 };
+            let Some(stored) = doc.path.clone() else { return 0 };
+            isize::from(doc.reload_from_disk(&stored, true))
         });
     }
     if msg == NPPM_RELOADFILE {
@@ -7054,28 +7497,14 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         let target = VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let views = borrow.as_ref()?;
-            views.documents.iter().position(|doc| {
-                doc.as_ref()
-                    .and_then(|doc| doc.path.as_ref())
-                    .is_some_and(|candidate| {
-                        candidate.replace('/', "\\").to_lowercase() == normalized
-                    })
-            })
+            views.locate_path(&normalized)
         });
-        let Some(index) = target else { return 0 };
-        let stored = VIEWS.with(|slot| {
-            let borrow = slot.borrow();
-            borrow.as_ref().and_then(|views| {
-                views.documents[index].as_ref().and_then(|doc| doc.path.clone())
-            })
-        });
-        let Some(stored) = stored else { return 0 };
+        let Some((view, index)) = target else { return 0 };
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
-            let Some(doc) = borrow.as_mut().and_then(|views| views.documents[index].as_mut())
-            else {
-                return 0;
-            };
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let Some(doc) = views.views[view].tabs.get_mut(index) else { return 0 };
+            let Some(stored) = doc.path.clone() else { return 0 };
             isize::from(doc.reload_from_disk(&stored, true))
         });
     }
@@ -7203,8 +7632,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return -1 };
-            let target = if wp == 1 { 0 } else if wp == 2 { 1 } else { return -1 };
-            views.documents[target].as_ref().map_or(-1, |doc| doc.lang as isize)
+            views.document_by_id(wp as isize).map_or(-1, |doc| doc.lang as isize)
         });
     }
     if msg == NPPM_SETBUFFERLANGTYPE {
@@ -7219,8 +7647,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
-            let target = if wp == 1 { 0 } else if wp == 2 { 1 } else { return 0 };
-            if let Some(doc) = views.documents[target].as_mut() {
+            if let Some(doc) = views.document_by_id_mut(wp as isize) {
                 apply_language(doc, lang);
                 return 1;
             }
@@ -7255,23 +7682,25 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return -1 };
             let view = if lp == 1 { 1 } else { 0 };
-            if views.documents[view].is_some() { 0 } else { -1 }
+            if views.views[view].current().is_some() {
+                views.views[view].active as isize
+            } else {
+                -1
+            }
         });
     }
     if msg == NPPM_GETBUFFERENCODING {
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return -1 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return -1 };
-            views.documents[target].as_ref().map_or(-1, |doc| doc.encoding as isize)
+            views.document_by_id(wp as isize).map_or(-1, |doc| doc.encoding as isize)
         });
     }
     if msg == NPPM_SETBUFFERENCODING {
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return 0 };
-            let Some(doc) = views.documents[target].as_mut() else { return 0 };
+            let Some(doc) = views.document_by_id_mut(wp as isize) else { return 0 };
             if !(0..=7).contains(&lp) {
                 return 0;
             }
@@ -7287,16 +7716,14 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return -1 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return -1 };
-            views.documents[target].as_ref().map_or(-1, |doc| doc.format as isize)
+            views.document_by_id(wp as isize).map_or(-1, |doc| doc.format as isize)
         });
     }
     if msg == NPPM_SETBUFFERFORMAT {
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return 0 };
-            let Some(doc) = views.documents[target].as_mut() else { return 0 };
+            let Some(doc) = views.document_by_id_mut(wp as isize) else { return 0 };
             if !(0..=2).contains(&lp) {
                 return 0;
             }
@@ -7309,44 +7736,44 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             slot.borrow()
                 .as_ref()
-                .map_or(0, |views| if views.documents[views.active].is_some() { (views.active + 1) as isize } else { 0 })
+                .and_then(|views| views.active_doc())
+                .map_or(0, |doc| doc.buffer_id)
         });
     }
     if msg == NPPM_GETBUFFERIDFROMPOS {
+        let index = wp;
         let view = lp;
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return 0 };
-            if !(0..2).contains(&view) {
+            if !(0..2).contains(&view) || index < 0 {
                 return 0;
             }
-            if wp == 0 && views.documents[view as usize].is_some() {
-                (view + 1) as isize
-            } else {
-                0
-            }
+            views.views[view as usize]
+                .tabs
+                .get(index as usize)
+                .map_or(0, |doc| doc.buffer_id)
         });
     }
     if msg == NPPM_GETPOSFROMBUFFERID {
-        let view = lp;
+        let priority_view = if lp == 1 { 1usize } else { 0usize };
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return 0 };
+            let Some(views) = borrow.as_ref() else { return -1 };
             let id = wp as isize;
-            let target = if id == 1 { 0 } else if id == 2 { 1 } else { return 0 };
-            if views.documents[target].is_none() {
-                return 0;
+            for view in [priority_view, 1 - priority_view] {
+                if let Some(index) = views.views[view].index_of_id(id) {
+                    return ((view as isize) << 30) | index as isize;
+                }
             }
-            let _ = view;
-            ((target as isize) << 30) | 0
+            -1
         });
     }
     if msg == NPPM_GETFULLPATHFROMBUFFERID {
         let path = VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return None };
-            let target = if wp as isize == 1 { 0 } else if wp as isize == 2 { 1 } else { return None };
-            views.documents[target].as_ref().and_then(|doc| doc.path.clone())
+            views.document_by_id(wp as isize).and_then(|doc| doc.path.clone())
         });
         let Some(path) = path else { return -1 };
         let wide: Vec<u16> = path.encode_utf16().collect();
@@ -7505,7 +7932,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_GETCURRENTLANGTYPE && lp != 0 {
         let value = VIEWS.with(|slot| {
             slot.borrow().as_ref().map_or(0, |views| {
-                views.documents[views.active].as_ref().map_or(0, |doc| doc.lang)
+                views.active_doc().map_or(0, |doc| doc.lang)
             })
         });
         (lp as *mut i32).write(value);
@@ -7515,7 +7942,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
-            if let Some(doc) = views.documents[views.active].as_mut() {
+            if let Some(doc) = views.active_doc_mut() {
                 apply_language(doc, lp as i32);
                 return 1;
             }
@@ -7532,9 +7959,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     ) {
         let path = VIEWS.with(|slot| {
             slot.borrow().as_ref().and_then(|views| {
-                views.documents[views.active]
-                    .as_ref()
-                    .and_then(|doc| doc.path.clone())
+                views.active_doc().and_then(|doc| doc.path.clone())
             })
         }).or_else(|| CURRENT_PATH.with(|slot| slot.borrow().clone()));
         let Some(path) = path else {
@@ -7554,7 +7979,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return 0 };
-            let Some(doc) = views.documents[views.active].as_ref() else {
+            let Some(doc) = views.active_doc() else {
                 return 0;
             };
             let (line, column) = caret_line_and_column(&doc.bytes, doc.caret(), 4);
@@ -7565,7 +7990,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         let text = VIEWS.with(|slot| {
             let borrow = slot.borrow();
             let Some(views) = borrow.as_ref() else { return String::new() };
-            let Some(doc) = views.documents[views.active].as_ref() else {
+            let Some(doc) = views.active_doc() else {
                 return String::new();
             };
             if msg == NPPM_GETCURRENTWORD {
@@ -7971,33 +8396,34 @@ unsafe fn run_view_command(
     }
     let document_paths = document_paths.map(|path| path.map(|path| path.replace('/', "\\")));
     CURRENT_PATH.with(|slot| *slot.borrow_mut() = document_paths[0].clone());
-    let mut documents = {
-        let mut index = 0usize;
-        texts.map(|text| {
-            let path = document_paths.get(index).cloned().flatten();
-            index += 1;
-            text.map(|text| {
-                let bytes = text.as_bytes().to_vec();
-                let eol_mode = detect_eol_mode(&bytes);
-                let savepoint = bytes.clone();
-                let mut document = PluginDocument::new(
-                    bytes, lang, path, encoding, format, eol_mode,
-                );
-                document.history = vec![(savepoint, 0..0, 0)];
-                document
-
-            })
-        })
-    };
-    documents[active]
-        .as_mut()
+    let mut view_tabs = [ViewTabs::new(), ViewTabs::new()];
+    for (view_index, text) in texts.into_iter().enumerate() {
+        let Some(text) = text else { continue };
+        let path = document_paths.get(view_index).cloned().flatten();
+        let bytes = text.as_bytes().to_vec();
+        let eol_mode = detect_eol_mode(&bytes);
+        let savepoint = bytes.clone();
+        let mut document = PluginDocument::new(
+            bytes, lang, path, encoding, format, eol_mode,
+        );
+        document.buffer_id = (view_index + 1) as isize;
+        if let Some(path) = document.path.as_ref() {
+            document.modified_time = file_modified_time(path);
+        }
+        document.history = vec![(savepoint, 0..0, 0)];
+        view_tabs[view_index].tabs.push(document);
+        view_tabs[view_index].active = 0;
+    }
+    view_tabs[active]
+        .current_mut()
         .ok_or("Active Scintilla document missing")?
         .set_selection(selection.start, selection.end);
     VIEWS.with(|slot| {
         *slot.borrow_mut() = Some(ViewContext {
             windows: [window.0, secondary_handle],
-            documents,
+            views: view_tabs,
             active,
+            next_buffer_id: 3,
         })
     });
     let _context = ViewContextGuard;
@@ -8035,13 +8461,17 @@ unsafe fn run_view_command(
     let views = VIEWS
         .with(|slot| slot.borrow_mut().take())
         .ok_or("Plugin document missing")?;
-    let [primary, secondary] = views.documents.map(|document| {
-        document
-            .map(|document| String::from_utf8(document.bytes))
-            .transpose()
-            .map_err(|err| err.to_string())
-    });
-    Ok([primary?, secondary?])
+    let primary = views.views[0]
+        .current()
+        .map(|document| String::from_utf8(document.bytes.clone()))
+        .transpose()
+        .map_err(|err| err.to_string())?;
+    let secondary = views.views[1]
+        .current()
+        .map(|document| String::from_utf8(document.bytes.clone()))
+        .transpose()
+        .map_err(|err| err.to_string())?;
+    Ok([primary, secondary])
 }
 
 unsafe fn create_message_window(procedure: WindowProc) -> Result<EditorWindow, String> {

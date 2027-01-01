@@ -2538,8 +2538,11 @@ def main():
                                                  "Report parity scintilla model")
                     encoding_command = find_command(user.GetMenu(frame),
                                                     "Report parity encoding reload")
+                    multitab_command = find_command(user.GetMenu(frame),
+                                                    "Report parity multi-tab")
                     if (unbound_command is None or options_command is None or
-                            model_command is None or encoding_command is None):
+                            model_command is None or encoding_command is None or
+                            multitab_command is None):
                         raise RuntimeError("Notepad++ did not register the command probe commands")
                     send(frame, 0x0111, unbound_command)
                     time.sleep(0.2)
@@ -2587,6 +2590,11 @@ def main():
                     encoding_bytes = contents()
 
                     (root / "commands-encoding.bin").write_bytes(encoding_bytes)
+                    send(frame, 0x0111, multitab_command, timeout=30000)
+                    time.sleep(0.3)
+                    multitab_bytes = contents()
+
+                    (root / "commands-multitab.bin").write_bytes(multitab_bytes)
                     print("Notepad++ v8.8.8 unbound command fixtures captured", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",

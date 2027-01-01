@@ -29,6 +29,34 @@
 #define IDM_WINDOW_MRU_LIMIT (IDR_WINDOWS_MENU + 59)
 #define IDM_WINDOW_COPY_NAME (IDM_WINDOW_MRU_LIMIT + 1)
 #define IDM_WINDOW_COPY_PATH (IDM_WINDOW_MRU_LIMIT + 2)
+#define IDM_WINDOW_SORT_FN_ASC (IDR_WINDOWS_MENU + 2)
+#define IDM_WINDOW_SORT_FN_DSC (IDR_WINDOWS_MENU + 3)
+#define IDM_WINDOW_SORT_FP_ASC (IDR_WINDOWS_MENU + 4)
+#define IDM_WINDOW_SORT_FP_DSC (IDR_WINDOWS_MENU + 5)
+#define IDM_WINDOW_SORT_FT_ASC (IDR_WINDOWS_MENU + 6)
+#define IDM_WINDOW_SORT_FT_DSC (IDR_WINDOWS_MENU + 7)
+#define IDM_WINDOW_SORT_FS_ASC (IDR_WINDOWS_MENU + 8)
+#define IDM_WINDOW_SORT_FS_DSC (IDR_WINDOWS_MENU + 9)
+#define IDM_WINDOW_SORT_FD_ASC (IDR_WINDOWS_MENU + 10)
+#define IDM_WINDOW_SORT_FD_DSC (IDR_WINDOWS_MENU + 11)
+#define IDM_VIEW_TAB1 (IDM + 4000 + 86)
+#define IDM_VIEW_TAB9 (IDM + 4000 + 94)
+#define IDM_VIEW_TAB_NEXT (IDM + 4000 + 95)
+#define IDM_VIEW_TAB_PREV (IDM + 4000 + 96)
+#define IDM_VIEW_TAB_MOVEFORWARD (IDM + 4000 + 98)
+#define IDM_VIEW_TAB_MOVEBACKWARD (IDM + 4000 + 99)
+#define IDM_VIEW_TAB_START (IDM + 4000 + 116)
+#define IDM_VIEW_TAB_END (IDM + 4000 + 117)
+#define IDM_VIEW_GOTO_START 10005
+#define IDM_VIEW_GOTO_END 10006
+#define IDM_SETTING_TRAYICON (IDM + 8000 + 8)
+#define IDM_SETTING_REMEMBER_LAST_SESSION (IDM + 8000 + 10)
+#ifndef NPPM_ACTIVATEDOC
+#define NPPM_ACTIVATEDOC (NPPMSG + 28)
+#endif
+#ifndef NPPM_DOOPEN
+#define NPPM_DOOPEN (NPPMSG + 77)
+#endif
 
 static NppData host;
 
@@ -836,6 +864,185 @@ static std::string docState(const char *label) {
         " hex=" + hexBytes(text) + ">";
 }
 
+static std::wstring directoryOfPath(const std::wstring &path) {
+    const size_t slash = path.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? std::wstring() : path.substr(0, slash);
+}
+
+static bool writeTimedBytes(const std::wstring &path, const std::string &bytes, ULONGLONG fileTime) {
+    if (!writeBytes(path, bytes)) return false;
+    HANDLE file = CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    FILETIME ft{};
+    ft.dwLowDateTime = static_cast<DWORD>(fileTime & 0xFFFFFFFFULL);
+    ft.dwHighDateTime = static_cast<DWORD>(fileTime >> 32);
+    const bool ok = SetFileTime(file, nullptr, nullptr, &ft) != 0;
+    CloseHandle(file);
+    return ok;
+}
+
+static std::string baseNameFromFullPath(const std::wstring &path) {
+    const size_t slash = path.find_last_of(L"\\/");
+    return utf8(slash == std::wstring::npos ? path : path.substr(slash + 1));
+}
+
+static std::string tabLabel(const std::wstring &path, const std::wstring &originalPath) {
+    if (lstrcmpiW(path.c_str(), originalPath.c_str()) == 0) return "main";
+    return baseNameFromFullPath(path);
+}
+
+static std::string tabOrderPrimary(const std::wstring &originalPath) {
+    const auto frame = host._nppHandle;
+    const auto count = SendMessageW(frame, NPPM_GETNBOPENFILES, 0, 1);
+    std::string out;
+    for (int i = 0; i < count; ++i) {
+        const auto id = SendMessageW(frame, NPPM_GETBUFFERIDFROMPOS, i, 0);
+        wchar_t path[2048] = {};
+        SendMessageW(frame, NPPM_GETFULLPATHFROMBUFFERID, id, reinterpret_cast<LPARAM>(path));
+        if (i > 0) out += ",";
+        out += tabLabel(path, originalPath);
+    }
+    return out;
+}
+
+static std::string activeTabName(const std::wstring &originalPath) {
+    const auto frame = host._nppHandle;
+    const auto id = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
+    wchar_t path[2048] = {};
+    SendMessageW(frame, NPPM_GETFULLPATHFROMBUFFERID, id, reinterpret_cast<LPARAM>(path));
+    return tabLabel(path, originalPath);
+}
+
+static std::string tabIndex() {
+    const auto frame = host._nppHandle;
+    return std::to_string(SendMessageW(frame, NPPM_GETCURRENTDOCINDEX, 0, 0));
+}
+
+static std::string primaryCount() {
+    return std::to_string(SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 1));
+}
+
+static void reportMultiTab() {
+    const auto view = host._scintillaMainHandle;
+    const auto frame = host._nppHandle;
+    SendMessageW(view, SCI_SETREADONLY, 0, 0);
+    wchar_t currentPathW[2048] = {};
+    SendMessageW(frame, NPPM_GETFULLCURRENTPATH, ARRAYSIZE(currentPathW),
+                 reinterpret_cast<LPARAM>(currentPathW));
+    const std::wstring originalPath(currentPathW);
+    const std::wstring dir = directoryOfPath(originalPath);
+    const ULONGLONG ft2019 = 132223104000000000ULL;
+    const ULONGLONG ft2020 = 132537600000000000ULL;
+    const ULONGLONG ft2021 = 132852672000000000ULL;
+    const ULONGLONG ft2022 = 133167744000000000ULL;
+    const std::pair<const wchar_t *, std::pair<std::string, ULONGLONG>> peers[] = {
+        {L"mtab-2.py", {"python!", ft2022}},
+        {L"mtab-10.json", {"json-data!", ft2020}},
+        {L"mtab-1.txt", {"one", ft2021}},
+        {L"mtab-3.c", {"c", ft2019}},
+    };
+    std::string report;
+    report += "\n<mtab start count=" + primaryCount() +
+        " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
+        " order=" + tabOrderPrimary(originalPath) + ">";
+    std::wstring peerPaths[4];
+    for (int i = 0; i < 4; ++i) {
+        peerPaths[i] = dir + L"\\" + peers[i].first;
+        const bool wrote = writeTimedBytes(peerPaths[i], peers[i].second.first,
+                                           peers[i].second.second);
+        const auto result = SendMessageW(frame, NPPM_DOOPEN, 0,
+            reinterpret_cast<LPARAM>(peerPaths[i].c_str()));
+        report += std::string("\n<mtab open ") + utf8(peers[i].first) +
+            " wrote=" + std::to_string(wrote) +
+            " result=" + std::to_string(result) +
+            " count=" + primaryCount() +
+            " index=" + tabIndex() + " active=" + activeTabName(originalPath) + ">";
+    }
+    const auto duplicate = SendMessageW(frame, NPPM_DOOPEN, 0,
+        reinterpret_cast<LPARAM>(peerPaths[0].c_str()));
+    report += "\n<mtab duplicate result=" + std::to_string(duplicate) +
+        " count=" + primaryCount() + " index=" + tabIndex() +
+        " active=" + activeTabName(originalPath) + " order=" + tabOrderPrimary(originalPath) + ">";
+
+    auto activated = [&](const char *label, int viewIndex, int index) {
+        const auto result = SendMessageW(frame, NPPM_ACTIVATEDOC,
+            static_cast<WPARAM>(viewIndex), static_cast<LPARAM>(index));
+        report += std::string("\n<mtab activate ") + label +
+            " result=" + std::to_string(result) +
+            " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
+            " order=" + tabOrderPrimary(originalPath) + ">";
+    };
+    activated("zero", 0, 0);
+    activated("two", 0, 2);
+    activated("invalidIndex", 0, 99);
+    activated("invalidView", 5, 1);
+
+    auto menu = [&](const char *label, int command) {
+        const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, command);
+        report += std::string("\n<mtab menu ") + label +
+            " result=" + std::to_string(result) +
+            " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
+            " order=" + tabOrderPrimary(originalPath) + ">";
+    };
+    menu("tab3", IDM_VIEW_TAB1 + 2);
+    menu("tab9", IDM_VIEW_TAB9);
+    menu("tabNext", IDM_VIEW_TAB_NEXT);
+    menu("tabPrev", IDM_VIEW_TAB_PREV);
+    menu("gotoStart", IDM_VIEW_GOTO_START);
+    menu("gotoEnd", IDM_VIEW_GOTO_END);
+    menu("tabEnd", IDM_VIEW_TAB_END);
+    menu("tabStart", IDM_VIEW_TAB_START);
+    menu("moveForward", IDM_VIEW_TAB_MOVEFORWARD);
+    menu("moveBackward", IDM_VIEW_TAB_MOVEBACKWARD);
+    menu("mru3", IDM_WINDOW_MRU_FIRST + 3);
+    menu("mruLimit", IDM_WINDOW_MRU_LIMIT);
+    menu("mruFirst", IDM_WINDOW_MRU_FIRST);
+
+    for (const auto &entry : {std::pair{IDM_WINDOW_COPY_NAME, "copyName"},
+                              std::pair{IDM_WINDOW_COPY_PATH, "copyPath"}}) {
+        seedClipboard(L"seed");
+        const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
+        report += std::string("\n<windowcopy ") + entry.second +
+            " result=" + std::to_string(result) +
+            " clipboard=" + clipboardText() + ">";
+    }
+
+    const std::pair<int, const char *> sorts[] = {
+        {IDM_WINDOW_SORT_FN_ASC, "fnAsc"}, {IDM_WINDOW_SORT_FN_DSC, "fnDsc"},
+        {IDM_WINDOW_SORT_FP_ASC, "fpAsc"}, {IDM_WINDOW_SORT_FP_DSC, "fpDsc"},
+        {IDM_WINDOW_SORT_FT_ASC, "ftAsc"}, {IDM_WINDOW_SORT_FT_DSC, "ftDsc"},
+        {IDM_WINDOW_SORT_FS_ASC, "fsAsc"}, {IDM_WINDOW_SORT_FS_DSC, "fsDsc"},
+        {IDM_WINDOW_SORT_FD_ASC, "fdAsc"}, {IDM_WINDOW_SORT_FD_DSC, "fdDsc"},
+    };
+    for (const auto &entry : sorts) {
+        const auto restore = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
+            reinterpret_cast<LPARAM>(originalPath.c_str()));
+        const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
+        report += std::string("\n<windowsort ") + entry.second +
+            " restore=" + std::to_string(restore) +
+            " result=" + std::to_string(result) +
+            " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
+            " order=" + tabOrderPrimary(originalPath) + ">";
+    }
+    for (const auto &entry : {std::pair{IDM_SETTING_TRAYICON, "trayIcon"},
+                              std::pair{IDM_SETTING_REMEMBER_LAST_SESSION, "rememberSession"}}) {
+        const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
+        report += std::string("\n<setting ") + entry.second +
+            " result=" + std::to_string(result) +
+            " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
+            " order=" + tabOrderPrimary(originalPath) + ">";
+    }
+    const auto restored = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
+        reinterpret_cast<LPARAM>(originalPath.c_str()));
+    report += "\n<mtab restored result=" + std::to_string(restored) +
+        " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
+        " order=" + tabOrderPrimary(originalPath) + ">\n";
+    SendMessageW(view, SCI_APPENDTEXT, report.size(),
+                 reinterpret_cast<LPARAM>(report.data()));
+}
+
 static void reportEncodingReload() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1011,6 +1218,7 @@ FuncItem *getFuncsArray(int *count) {
         {L"Report parity scintilla options", reportScintillaOptions},
         {L"Report parity scintilla model", reportScintillaModel},
         {L"Report parity encoding reload", reportEncodingReload},
+        {L"Report parity multi-tab", reportMultiTab},
     };
     *count = sizeof(commands) / sizeof(commands[0]);
     return commands;

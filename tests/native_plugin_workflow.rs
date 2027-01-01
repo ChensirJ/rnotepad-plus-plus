@@ -1359,10 +1359,12 @@ fn notepadpp_plugin_commands_parity() {
     }
 
     let encoding_official = std::fs::read(oracle.join("commands-encoding.bin")).unwrap();
-    let encoding_path = std::env::temp_dir().join(format!(
-        "rnp-commands-encoding-{}.txt",
+    let encoding_dir = std::env::temp_dir().join(format!(
+        "rnp-commands-encoding-{}",
         std::process::id()
     ));
+    std::fs::create_dir_all(&encoding_dir).unwrap();
+    let encoding_path = encoding_dir.join("mixed-eol.txt");
     std::fs::write(&encoding_path, b"").unwrap();
     let encoding_path_text = encoding_path.to_str().unwrap().to_string();
     let mut encoding_editor = EditorState::new();
@@ -1381,8 +1383,27 @@ fn notepadpp_plugin_commands_parity() {
     }
     .unwrap();
     encoding_editor.active_document_mut().text = encoding_documents[0].clone();
-    let _ = std::fs::remove_file(&encoding_path);
     let encoding_actual = encoding_editor.active_document().text.clone();
+    let multitab_official = std::fs::read(oracle.join("commands-multitab.bin")).unwrap();
+    let mut multitab_documents = [encoding_actual.clone(), String::new()];
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity multi-tab",
+            &mut multitab_documents,
+            0,
+            0..0,
+            [Some(&encoding_path_text), None],
+            Some(0),
+        )
+    }
+    .unwrap();
+    let multitab_actual = multitab_documents[0].clone();
+    let _ = std::fs::remove_file(&encoding_path);
+    for peer in ["mtab-2.py", "mtab-10.json", "mtab-1.txt", "mtab-3.c"] {
+        let _ = std::fs::remove_file(encoding_dir.join(peer));
+    }
+    let _ = std::fs::remove_dir(&encoding_dir);
     let mut failures = Vec::new();
     if model_actual.as_bytes() != model_official.as_slice() {
         failures.push(format!(
@@ -1394,6 +1415,12 @@ fn notepadpp_plugin_commands_parity() {
         failures.push(format!(
             "encoding reload report differs\n{}",
             report_diff(encoding_actual.as_bytes(), encoding_official.as_slice())
+        ));
+    }
+    if multitab_actual.as_bytes() != multitab_official.as_slice() {
+        failures.push(format!(
+            "multi-tab and window command report differs\n{}",
+            report_diff(multitab_actual.as_bytes(), multitab_official.as_slice())
         ));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
@@ -1432,6 +1459,37 @@ fn notepadpp_plugin_commands_parity() {
         assert!(
             encoding_actual.contains(expected),
             "missing encoding reload row: {expected}\n{encoding_actual}"
+        );
+    }
+    for expected in [
+        "<mtab duplicate result=1 count=5 index=1 active=mtab-2.py",
+        "<mtab activate invalidIndex result=1 index=2 active=mtab-10.json",
+        "<mtab activate invalidView result=1 index=1 active=mtab-2.py",
+        "<mtab menu tab9 result=1 index=4 active=mtab-3.c",
+        "<mtab menu tabNext result=1 index=0 active=main",
+        "<mtab menu tabPrev result=1 index=4 active=mtab-3.c",
+        "<mtab menu moveForward result=1 index=1 active=main",
+        "<mtab menu moveBackward result=1 index=0 active=main",
+        "<mtab menu mru3 result=1 index=3 active=mtab-1.txt",
+        "<windowcopy copyName result=1 clipboard=seed>",
+        "<windowcopy copyPath result=1 clipboard=seed>",
+        "<windowsort fnAsc restore=1 result=1 index=0 active=main",
+        "<windowsort fnDsc restore=1 result=1",
+        "<windowsort fpAsc restore=1 result=1",
+        "<windowsort fpDsc restore=1 result=1",
+        "<windowsort ftAsc restore=1 result=1",
+        "<windowsort ftDsc restore=1 result=1",
+        "<windowsort fsAsc restore=1 result=1",
+        "<windowsort fsDsc restore=1 result=1",
+        "<windowsort fdAsc restore=1 result=1",
+        "<windowsort fdDsc restore=1 result=1",
+        "<setting trayIcon result=1",
+        "<setting rememberSession result=1",
+        "<mtab restored result=1 index=0 active=main",
+    ] {
+        assert!(
+            multitab_actual.contains(expected),
+            "missing multi-tab row: {expected}\n{multitab_actual}"
         );
     }
     println!("Notepad++ v8.8.8 unbound tool/window/encoding commands and Scintilla option messages match in both hosts");
