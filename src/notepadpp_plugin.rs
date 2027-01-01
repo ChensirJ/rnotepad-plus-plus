@@ -3141,9 +3141,23 @@ impl PluginDocument {
     }
     fn reload_from_disk(&mut self, path: &str, auto_detect: bool) -> bool {
         let Ok(raw) = std::fs::read(path) else { return false };
+        let saved_range = self.selections.ranges[self.selections.main_range];
+        let saved_type = self.selections.sel_type;
         let (bytes, mode, legacy, format) =
             load_file_bytes(&raw, self.legacy_encoding, auto_detect);
         self.replace_all_loaded(&bytes);
+        // Notepad++ doReload saves anchor/current position before reloading
+        // and restores them (clamped to the new document length) afterwards.
+        let len = self.bytes.len() as isize;
+        let mut restored = saved_range;
+        restored.truncate(len);
+        self.selections.ranges[0] = restored;
+        self.selections.main_range = 0;
+        self.selections.sel_type = saved_type;
+        if saved_type == 1 || saved_type == 3 {
+            self.selections.range_rectangular = restored;
+        }
+        self.sync_selection_cache();
         self.encoding = mode;
         self.legacy_encoding = legacy;
         self.code_page = if mode == 0 { 0 } else { 65001 };

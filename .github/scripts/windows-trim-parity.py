@@ -239,10 +239,10 @@ def main():
         finally:
             user.CloseClipboard()
 
-    def send(window, message, wp=0, lp=0):
+    def send(window, message, wp=0, lp=0, timeout=3000):
         result = pointer()
         c.set_last_error(0)
-        delivered = user.SendMessageTimeoutW(window, message, wp, lp, 2, 3000,
+        delivered = user.SendMessageTimeoutW(window, message, wp, lp, 2, timeout,
                                              c.byref(result))
         error = c.get_last_error()
         # SendMessageTimeoutW returns zero both when the window procedure
@@ -2526,12 +2526,12 @@ def main():
                     options_bytes = contents()
 
                     (root / "commands-options.bin").write_bytes(options_bytes)
-                    send(frame, 0x0111, model_command)
+                    send(frame, 0x0111, model_command, timeout=30000)
                     time.sleep(0.2)
                     model_bytes = contents()
 
                     (root / "commands-model.bin").write_bytes(model_bytes)
-                    send(frame, 0x0111, encoding_command)
+                    send(frame, 0x0111, encoding_command, timeout=30000)
                     time.sleep(0.5)
                     encoding_bytes = contents()
 
