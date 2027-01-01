@@ -34,10 +34,10 @@ static std::string state(const char *label) {
     const auto got = SendMessageW(view, SCI_GETTEXT, static_cast<WPARAM>(len + 1),
                                   reinterpret_cast<LPARAM>(text.data()));
     text.resize(static_cast<size_t>(got < 0 ? 0 : got));
-    std::string small(5, '\0');
-    const auto smallGot = SendMessageW(view, SCI_GETTEXT, 4,
-                                       reinterpret_cast<LPARAM>(small.data()));
-    small.resize(static_cast<size_t>(smallGot < 0 ? 0 : smallGot));
+    std::string shortText(5, '\0');
+    const auto shortGot = SendMessageW(view, SCI_GETTEXT, 4,
+                                       reinterpret_cast<LPARAM>(shortText.data()));
+    shortText.resize(static_cast<size_t>(shortGot < 0 ? 0 : shortGot));
     const auto currentLineLen = SendMessageW(view, SCI_GETCURLINE, 0, 0);
     std::string currentLine(static_cast<size_t>(currentLineLen) + 1, '\0');
     const auto currentLinePos = SendMessageW(
@@ -57,7 +57,7 @@ static std::string state(const char *label) {
         " caret=" + std::to_string(caret) +
         " readonly=" + std::to_string(SendMessageW(view, SCI_GETREADONLY, 0, 0)) +
         " curline=" + std::to_string(currentLinePos) + ":" + hex(currentLine) +
-        " small=" + std::to_string(smallGot) + ":" + hex(small) +
+        " small=" + std::to_string(shortGot) + ":" + hex(shortText) +
         " text=" + hex(text) +
         " style=" + std::to_string(SendMessageW(view, SCI_GETSTYLEAT, 0, 0)) +
         " styleEnd=" + std::to_string(SendMessageW(view, SCI_GETSTYLEAT,
