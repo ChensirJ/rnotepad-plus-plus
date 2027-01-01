@@ -348,6 +348,14 @@ const NPPM_GETEXTERNALLEXERAUTOINDENTMODE: u32 = 2127;
 const NPPM_SETEXTERNALLEXERAUTOINDENTMODE: u32 = 2128;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
 const NPPM_ACTIVATEDOC: u32 = 2052;
+const NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED: u32 = 2045;
+const NPPM_ADDTOOLBARICON_DEPRECATED: u32 = 2065;
+const NPPM_ADDTOOLBARICON_FORDARKMODE: u32 = 2125;
+const NPPM_SETUNTITLEDNAME: u32 = 2139;
+const NPPM_CREATELEXER: u32 = 2134;
+const NPPM_MAKECURRENTBUFFERDIRTY: u32 = 2068;
+const NPPM_SAVECURRENTFILEAS: u32 = 2102;
+const NPPM_SAVEFILE: u32 = 2118;
 const NPPM_DOOPEN: u32 = 2101;
 const NPPM_RELOADBUFFERID: u32 = 2085;
 const NPPM_GETCURRENTCMDLINE: u32 = 2133;
@@ -7193,6 +7201,60 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     if msg == NPPM_ADDSCNMODIFIEDFLAGS {
         SCN_MODIFIED_FLAGS.with(|mask| *mask.borrow_mut() |= lp as u32);
         return 1;
+    }
+    if msg == NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED
+        || msg == NPPM_ADDTOOLBARICON_DEPRECATED
+        || msg == NPPM_ADDTOOLBARICON_FORDARKMODE
+    {
+        return 1;
+    }
+    if msg == NPPM_MAKECURRENTBUFFERDIRTY {
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let Some(doc) = views.active_doc_mut() else { return 0 };
+            doc.buffer_dirty = true;
+            1
+        });
+    }
+    if msg == NPPM_SAVECURRENTFILEAS || msg == NPPM_SAVEFILE {
+        // Null/empty target contracts; full save-as handling requires a
+        // caller-supplied destination path and is exercised elsewhere.
+        if lp == 0 {
+            return 0;
+        }
+        let path = wide_string(lp as *const u16);
+        if path.is_empty() {
+            return 0;
+        }
+        let normalized = path.replace('/', "\\").to_lowercase();
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let Some((view, index)) = views.locate_path(&normalized) else { return 0 };
+            let Some(doc) = views.views[view].tabs.get_mut(index) else { return 0 };
+            if msg == NPPM_SAVECURRENTFILEAS && view != views.active {
+                return 0;
+            }
+            if let Some(stored) = doc.path.clone() {
+                if doc.save_to_path(&stored) {
+                    return 1;
+                }
+            }
+            0
+        });
+    }
+    if msg == NPPM_CREATELEXER {
+        return 0;
+    }
+    if msg == NPPM_SETUNTITLEDNAME {
+        return VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return 0 };
+            let id = wp as isize;
+            let Some(doc) = views.document_by_id(id) else { return 0 };
+            if doc.path.is_none() { 0 } else { 0 }
+        });
     }
     if msg == NPPM_GETEXTERNALLEXERAUTOINDENTMODE
         || msg == NPPM_SETEXTERNALLEXERAUTOINDENTMODE

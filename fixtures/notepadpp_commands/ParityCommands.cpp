@@ -78,6 +78,30 @@
 #ifndef NPPM_ADDSCNMODIFIEDFLAGS
 #define NPPM_ADDSCNMODIFIEDFLAGS (NPPMSG + 117)
 #endif
+#ifndef NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED
+#define NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED (NPPMSG + 21)
+#endif
+#ifndef NPPM_ADDTOOLBARICON_DEPRECATED
+#define NPPM_ADDTOOLBARICON_DEPRECATED (NPPMSG + 41)
+#endif
+#ifndef NPPM_CREATELEXER
+#define NPPM_CREATELEXER (NPPMSG + 110)
+#endif
+#ifndef NPPM_ADDTOOLBARICON_FORDARKMODE
+#define NPPM_ADDTOOLBARICON_FORDARKMODE (NPPMSG + 101)
+#endif
+#ifndef NPPM_MAKECURRENTBUFFERDIRTY
+#define NPPM_MAKECURRENTBUFFERDIRTY (NPPMSG + 44)
+#endif
+#ifndef NPPM_SAVECURRENTFILEAS
+#define NPPM_SAVECURRENTFILEAS (NPPMSG + 78)
+#endif
+#ifndef NPPM_SAVEFILE
+#define NPPM_SAVEFILE (NPPMSG + 94)
+#endif
+#ifndef NPPM_SETUNTITLEDNAME
+#define NPPM_SETUNTITLEDNAME (NPPMSG + 115)
+#endif
 
 static NppData host;
 
@@ -1024,6 +1048,42 @@ static std::string bufferInfoReport() {
     return out;
 }
 
+static std::string miscHostReport() {
+    const auto frame = host._nppHandle;
+    std::string out;
+    const auto destroyScintilla = SendMessageW(frame,
+        NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED, 0, 0);
+    toolbarIcons icons{};
+    const auto addIcon = SendMessageW(frame, NPPM_ADDTOOLBARICON_DEPRECATED,
+        0, reinterpret_cast<LPARAM>(&icons));
+    toolbarIconsWithDarkMode iconsDark{};
+    const auto addIconDark = SendMessageW(frame, NPPM_ADDTOOLBARICON_FORDARKMODE,
+        0, reinterpret_cast<LPARAM>(&iconsDark));
+    const auto makeDirty = SendMessageW(frame, NPPM_MAKECURRENTBUFFERDIRTY, 0, 0);
+    const auto saveAsNull = SendMessageW(frame, NPPM_SAVECURRENTFILEAS, 0, 0);
+    const auto saveNull = SendMessageW(frame, NPPM_SAVEFILE, 0, 0);
+    wchar_t missingPath[] = L"rnp-missing-save.txt";
+    const auto saveMissing = SendMessageW(frame, NPPM_SAVEFILE, 0,
+        reinterpret_cast<LPARAM>(missingPath));
+    wchar_t lexerName[] = L"missing.lexer";
+    const auto lexer = SendMessageW(frame, NPPM_CREATELEXER, 0,
+        reinterpret_cast<LPARAM>(lexerName));
+    const auto currentId = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
+    wchar_t newName[] = L"renamed-untitled.txt";
+    const auto setUntitled = SendMessageW(frame, NPPM_SETUNTITLEDNAME,
+        static_cast<WPARAM>(currentId), reinterpret_cast<LPARAM>(newName));
+    out += "\n<mischi host destroyScintilla=" + std::to_string(destroyScintilla) +
+        " addIcon=" + std::to_string(addIcon) +
+        " addIconDark=" + std::to_string(addIconDark) +
+        " makeDirty=" + std::to_string(makeDirty) +
+        " saveAsNull=" + std::to_string(saveAsNull) +
+        " saveNull=" + std::to_string(saveNull) +
+        " saveMissing=" + std::to_string(saveMissing) +
+        " lexerNull=" + std::to_string(lexer == 0 ? 1 : 0) +
+        " setUntitled=" + std::to_string(setUntitled) + ">";
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1136,6 +1196,7 @@ static void reportMultiTab() {
     }
     report += openFileNamesReport(originalPath);
     report += bufferInfoReport();
+    report += miscHostReport();
     const auto restored = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
     report += "\n<mtab restored result=" + std::to_string(restored) +
