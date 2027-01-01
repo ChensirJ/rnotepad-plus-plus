@@ -69,9 +69,11 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETCURRENTSCINTILLA` | 2028 | Return active view index `0` or `1` | Dual-view fixture |
 | `NPPM_MODELESSDIALOG` | 2036 | Add/remove modeless dialog handles with Notepad++ duplicate/removal semantics | Host metadata fixture |
 | `NPPM_SETSTATUSBAR` | 2048 | Accept non-empty UTF-16 status text for status parts 0-5 | Host metadata fixture |
-| `NPPM_GETPOSFROMBUFFERID` | 2081 | Return view/index bitfield for a buffer ID | Host metadata fixture |
-| `NPPM_GETFULLPATHFROMBUFFERID` | 2082 | Copy full path for a buffer ID and return UTF-16 length | Host metadata fixture |
-| `NPPM_GETBUFFERIDFROMPOS` | 2083 | Return buffer ID for index/view | Host metadata fixture |
+| `NPPM_GETPOSFROMBUFFERID` | 2081 | Return `(view << 30) | index` for a buffer ID with priority-view search and `-1` for unknown IDs | Host metadata fixture |
+| `NPPM_GETFULLPATHFROMBUFFERID` | 2082 | Copy full path for a buffer ID and return UTF-16 length | Host metadata fixture; multi-tab fixture |
+| `NPPM_GETBUFFERIDFROMPOS` | 2083 | Return buffer ID for index/view, `0` for invalid/out-of-range positions | Host metadata fixture; multi-tab fixture |
+| `NPPM_ACTIVATEDOC` | 2052 | Switch to the requested view (or the current view for invalid views) and activate a valid tab index; out-of-range indexes leave the tab unchanged; returns `TRUE` | Multi-tab fixture |
+| `NPPM_DOOPEN` | 2101 | Open a file into the active view with extension-derived language and file timestamp, reusing and activating an existing case-insensitive path without duplicating tabs; returns `TRUE`/`FALSE` | Multi-tab fixture |
 | `NPPM_GETCURRENTBUFFERID` | 2084 | Return active buffer ID | Host metadata fixture |
 | `NPPM_GETPLUGINSCONFIGDIR` | 2070 | Write UTF-16 configuration directory into caller buffer | Bridge configuration tests |
 | `NPPM_GETCURRENTLANGTYPE` | 2029 | Return the active document language type | Host metadata fixture |
@@ -103,8 +105,8 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_GETBOOKMARKID` | 2135 | Return bookmark marker id `20` | Host metadata fixture |
 | `NPPM_GETCURRENTMACROSTATUS` | 2130 | Return macro status `0` (Idle) when no macro exists | Host metadata fixture |
 | `NPPM_GETTABCOLORID` | 2138 | Return `-1` when the tab has no custom color | Host metadata fixture |
-| `NPPM_GETNBOPENFILES` | 2031 | Return open-document counts for `ALL_OPEN_FILES` (0), `PRIMARY_VIEW` (1), `SECOND_VIEW` (2); other view types return 0 | Host metadata fixture (primary view count, secondary view count, invalid view type) |
-| `NPPM_GETCURRENTDOCINDEX` | 2047 | Return the active tab index for `MAIN_VIEW` (0) and `-1` for a hidden `SUB_VIEW` (1) | Host metadata fixture (main view active tab index) |
+| `NPPM_GETNBOPENFILES` | 2031 | Return per-view tab counts for `ALL_OPEN_FILES` (0), `PRIMARY_VIEW` (1), `SECOND_VIEW` (2); other view types return 0 | Host metadata fixture; multi-tab fixture (tab counts change as peers open) |
+| `NPPM_GETCURRENTDOCINDEX` | 2047 | Return the active tab index for `MAIN_VIEW` (0) and `-1` for a hidden `SUB_VIEW` (1) | Host metadata fixture; multi-tab fixture (active index after activation/sort) |
 | `NPPM_GETCURRENTCMDLINE` | 2133 | Return the command-line length; copy UTF-16 text only when the caller buffer fits, returning 0 when it does not | Host metadata fixture (`cmdline=1`, contract checked for both hosts) |
 | `NPPM_GETNBUSERLANG` | 2046 | Return the default user-language count (2) and write `IDM_LANG_USER` (46180) when `lParam` is non-null | Host metadata fixture (`langs=...,2,46180,...`) |
 | `NPPM_GETBUFFERLANGTYPE` | 2088 | Return a buffer's `LangType`, `-1` for invalid buffer IDs | Host metadata fixture (`langs=81,1,81,...`) |
@@ -147,7 +149,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_DMMGETPLUGINHWNDBYNAME` | 2067 | Return the registered panel HWND by module name (and optional panel name), or `NULL` | Host metadata fixture (`docking=...,1,1,0,...`) |
 | `NPPM_DMMSHOW` / `NPPM_DMMHIDE` / `NPPM_DMMUPDATEDISPINFO` | 2054/2055/2056 | Show, hide (`ShowWindow`) or update the registered dockable panel and return `TRUE` | Host metadata fixture (`docking=...,1,1,1,1`; `dockvis=...,1,1,0,1,0`) |
 | `NPPM_DMMVIEWOTHERTAB` | 2059 | Show the registered dockable panel by panel name (`ShowWindow`) and return `TRUE` | Host metadata fixture (`docking=...,1`, `dockvis=...,1,0`) |
-| `NPPM_MENUCOMMAND` | 2072 | Run a Notepad++ menu command ID; bridge models the unbound View and Format IDs (`IDM_VIEW_WRAP`, zooms, whitespace/EOL/all-characters, indent guides, wrap symbols, `IDM_FORMAT_TODOS/TOUNIX/TOMAC`, `IDM_FORMAT_ANSI/UTF_8/UTF_16BE/UTF_16LE/AS_UTF_8`), Tool hash-to-clipboard IDs (`IDM_TOOL_MD5/SHA1/SHA256/SHA512_GENERATEINTOCLIPBOARD` writing lowercase hex to CF_UNICODETEXT), Window MRU IDs (`IDM_WINDOW_MRU_FIRST/LIMIT`, no-op on one tab) and Language IDs (`IDM_LANG_C/CPP/JAVA/HTML/XML/JS/PHP/CSS/PYTHON/TEXT/SQL/YAML/JSON/RUST/TYPESCRIPT/TOML`) and returns `TRUE` | View/Format fixture ([Windows job 164311182977](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164311182977)), Language fixture ([Windows job 164363651632](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164363651632)), Command fixture ([Windows job 164451877039](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164451877039)) |
+| `NPPM_MENUCOMMAND` | 2072 | Run a Notepad++ menu command ID; bridge models the unbound View and Format IDs (`IDM_VIEW_WRAP`, zooms, whitespace/EOL/all-characters, indent guides, wrap symbols, `IDM_FORMAT_TODOS/TOUNIX/TOMAC`, `IDM_FORMAT_ANSI/UTF_8/UTF_16BE/UTF_16LE/AS_UTF_8`), Tool hash-to-clipboard IDs (`IDM_TOOL_MD5/SHA1/SHA256/SHA512_GENERATEINTOCLIPBOARD` writing lowercase hex to CF_UNICODETEXT), tab commands (`IDM_VIEW_TAB1..9` clamp to last, `TAB_START/END`, `TAB_NEXT/PREV` wrap, `TAB_MOVEFORWARD/MOVEBACKWARD`, `GOTO_START/END` move the active tab to front/back), Window MRU IDs (`IDM_WINDOW_MRU_FIRST/LIMIT`), all Window natural-sort IDs (`IDM_WINDOW_SORT_{FN,FP,FT,FS,FD}_{ASC,DSC}` with numeric case-insensitive comparison, path/language/size/time keys and active-document retention), Window copy-name/path no-ops, unbound Settings IDs (`IDM_SETTING_TRAYICON`/`REMEMBER_LAST_SESSION` no-ops) and Language IDs (`IDM_LANG_C/CPP/JAVA/HTML/XML/JS/PHP/CSS/PYTHON/TEXT/SQL/YAML/JSON/RUST/TYPESCRIPT/TOML`) and returns `TRUE` | View/Format fixture ([Windows job 164311182977](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164311182977)), Language fixture ([Windows job 164363651632](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164363651632)), Command fixture ([Windows job 164451877039](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164451877039)), Multi-tab fixture ([Windows job 164695395346](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53184443957/job/164695395346)) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see
@@ -198,6 +200,16 @@ box + list box) and a modeless dialog registered through
   (2135), `NPPM_GETCURRENTMACROSTATUS` (2130) and `NPPM_GETTABCOLORID` (2138);
   [Windows job 163344810263](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/52773702689/job/163344810263)
   logged `Notepad++ v8.8.8 host metadata and language messages match in both hosts`.
+- Multi-tab state and Window/Settings menu commands were compared against official v8.8.8 in
+  [Windows job 164695395346](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53184443957/job/164695395346)
+  (`678bdbc`, `commands-multitab.bin` byte-for-byte in `notepadpp_plugin_commands_parity`), with
+  Linux job `164695395356` and macOS job `164695394978` of the same run also green. The fixture
+  covers per-view tab lists, stable buffer IDs, `NPPM_DOOPEN` new/duplicate paths,
+  `NPPM_ACTIVATEDOC`, current-document-index and open-file counts, tab select/next/prev/move/
+  start/end/goto, all ten natural numeric Window sorts (filename, path, language, size,
+  timestamp, ascending/descending), Window copy/MRU no-ops and unbound Settings no-ops.
+  Dialog-opening Settings commands (preference, shortcut mappers, plugin admin/import) and the
+  Run dialog command remain untested against the oracle because they require modal handling.
 - The Scintilla document-model report (`commands-model.bin`) and the encoding reload/save report
   (`commands-encoding.bin`) matched official v8.8.8 byte-for-byte in [Windows job 164680075733](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53179592801/job/164680075733)
   (`test notepadpp_plugin_commands_parity ... ok`); the report covers style/theme defaults,
