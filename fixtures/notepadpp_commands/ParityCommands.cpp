@@ -942,7 +942,7 @@ static std::string primaryCount() {
     return std::to_string(SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 1));
 }
 
-static std::string openFileNamesReport(const wchar_t &originalPath) {
+static std::string openFileNamesReport(const std::wstring &originalPath) {
     const auto frame = host._nppHandle;
     std::string out;
     wchar_t storage[8][2048];
