@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <cstdio>
 #include <string>
 #include "PluginInterface.h"
 #include "Notepad_plus_msgs.h"
@@ -25,6 +26,17 @@
 #define IDM_WINDOW_COPY_PATH (IDM_WINDOW_MRU_LIMIT + 2)
 
 static NppData host;
+
+static void trace(const char *step) {
+    wchar_t dir[MAX_PATH] = {};
+    if (!GetEnvironmentVariableW(L"TEMP", dir, MAX_PATH)) return;
+    std::wstring path = std::wstring(dir) + L"\\rnp-commands-trace.txt";
+    FILE *file = _wfopen(path.c_str(), L"a");
+    if (!file) return;
+    fputs(step, file);
+    fputc('\n', file);
+    fclose(file);
+}
 
 
 static std::string utf8(const std::wstring &wide) {
@@ -98,6 +110,7 @@ static void reportUnboundCommands() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
     std::string report;
+    trace("begin");
     SendMessageW(view, SCI_SETREADONLY, 0, 0);
 
     // Tool hash commands write lowercase hex into the clipboard. Empty
@@ -117,21 +130,26 @@ static void reportUnboundCommands() {
         {IDM_TOOL_SHA512_GENERATEINTOCLIPBOARD, "sha512"},
     };
     for (const auto &entry : hashes) {
+        trace(entry.second);
         seedClipboard(L"seed");
         const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
+        trace("hash_done");
         report += std::string("\n<hash ") + entry.second +
             " result=" + std::to_string(result) +
             " clipboard=" + clipboardText() + ">";
     }
     SendMessageW(view, SCI_SETSEL, alpha, alpha);
+    trace("empty_hash");
     seedClipboard(L"seed");
     const auto emptyResult = SendMessageW(
         frame, NPPM_MENUCOMMAND, 0, IDM_TOOL_MD5_GENERATEINTOCLIPBOARD);
     report += "\n<hash empty result=" + std::to_string(emptyResult) +
         " clipboard=" + clipboardText() + ">";
 
+    trace("before_append1");
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
+    trace("after_append1");
 
     // Window MRU menu commands on a single-tab view keep the active buffer
     // and its bytes unchanged.
@@ -154,6 +172,7 @@ static void reportUnboundCommands() {
     };
     report += "\n<encoding initial=" + mode() +
         " len=" + std::to_string(SendMessageW(view, SCI_GETLENGTH, 0, 0)) + ">";
+    trace("encoding_loop");
     for (const auto &entry : {std::pair{IDM_FORMAT_AS_UTF_8, "as_utf8"},
                               std::pair{IDM_FORMAT_UTF_8, "utf8"},
                               std::pair{IDM_FORMAT_AS_UTF_8, "utf8_nobom"}}) {
@@ -165,8 +184,10 @@ static void reportUnboundCommands() {
     }
 
     report += "\n";
+    trace("before_append2");
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
+    trace("after_append2");
 }
 
 static std::string state(const char *label) {
