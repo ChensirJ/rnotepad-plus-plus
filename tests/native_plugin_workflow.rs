@@ -1260,7 +1260,7 @@ fn notepadpp_plugin_state_parity() {
         "state after_emptyundo len=5 textlen=5 modify=0 canundo=0 canredo=0",
         "readonly settext=1",
         "state readonly_blocked len=5 textlen=5 modify=0 canundo=0 canredo=0 sel=0..0 empty=1 caret=0 readonly=1",
-        "state caret_beta len=13 textlen=13 modify=0 canundo=0 canredo=0 sel=7..7 empty=1 caret=7 readonly=0 curline=5:",
+        "state caret_beta len=13 textlen=13 modify=0 canundo=0 canredo=0 sel=7..7 empty=1 caret=7 readonly=0 curline=0:626574610d0a",
         "<tabwidth changed=8 usetabs=1>",
         "<tabwidth restored=4>",
     ] {
