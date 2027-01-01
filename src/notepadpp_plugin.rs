@@ -235,10 +235,23 @@ impl PluginDocument {
     }
     fn undo(&mut self) {
         if self.history_pos > 0 {
-            let caret = self.history[self.history_pos].2;
+            let undo_caret = self.history[self.history_pos].2;
             self.history_pos -= 1;
             self.bytes = self.history[self.history_pos].0.clone();
-            self.selection = caret..caret;
+            // When the undone action replaced a selection, Scintilla restores
+            // the selection range (anchor at action start, caret at the
+            // action position) on undo; otherwise it collapses at the caret.
+            self.selection = if undo_caret & (1usize << 63) != 0 {
+                let anchor = undo_caret & !(1usize << 63);
+                let caret = self
+                    .history
+                    .get(self.history_pos + 1)
+                    .map(|entry| entry.1.end)
+                    .unwrap_or(anchor);
+                anchor..caret
+            } else {
+                undo_caret..undo_caret
+            };
             self.refresh_modified();
         }
     }
@@ -1287,7 +1300,12 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     let replacement = CStr::from_ptr(lp as *const c_char).to_bytes();
                     if !doc.read_only {
                         let start = doc.selection.start.min(doc.selection.end);
-                        doc.record_undo(start);
+                        let undo_caret = if doc.selection.start != doc.selection.end {
+                            start | (1usize << 63)
+                        } else {
+                            start
+                        };
+                        doc.record_undo(undo_caret);
                         doc.bytes
                             .splice(doc.selection.clone(), replacement.iter().copied());
                         let caret = start + replacement.len();
