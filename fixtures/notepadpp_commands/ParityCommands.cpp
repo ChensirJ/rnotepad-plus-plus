@@ -107,6 +107,12 @@
 #define IDM_FILE_NEW (IDM_FILE + 1)
 #define IDM_FILE_CLOSE (IDM_FILE + 3)
 #endif
+#ifndef NPPM_ENCODESCI
+#define NPPM_ENCODESCI (NPPMSG + 26)
+#endif
+#ifndef NPPM_DECODESCI
+#define NPPM_DECODESCI (NPPMSG + 27)
+#endif
 
 static NppData host;
 
@@ -1121,6 +1127,32 @@ static std::string untitledReport() {
     return out;
 }
 
+static std::string encodingSciReport() {
+    const auto frame = host._nppHandle;
+    const auto view = host._scintillaMainHandle;
+    const auto buffer = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
+    const auto beforeMode = SendMessageW(frame, NPPM_GETBUFFERENCODING, buffer, 0);
+    const auto beforeLength = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto encodeResult = SendMessageW(frame, NPPM_ENCODESCI, 0, 0);
+    const auto afterEncodeMode = SendMessageW(frame, NPPM_GETBUFFERENCODING, buffer, 0);
+    const auto afterEncodeLength = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto decodeResult = SendMessageW(frame, NPPM_DECODESCI, 0, 0);
+    const auto afterDecodeMode = SendMessageW(frame, NPPM_GETBUFFERENCODING, buffer, 0);
+    const auto afterDecodeLength = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto invalidEncode = SendMessageW(frame, NPPM_ENCODESCI, 5, 0);
+    const auto invalidDecode = SendMessageW(frame, NPPM_DECODESCI, 5, 0);
+    std::string out = "\n<encodesci beforeMode=" + std::to_string(beforeMode) +
+        " encode=" + std::to_string(encodeResult) +
+        " afterEncodeMode=" + std::to_string(afterEncodeMode) +
+        " encodeLenSame=" + std::to_string(beforeLength == afterEncodeLength ? 1 : 0) +
+        " decode=" + std::to_string(decodeResult) +
+        " afterDecodeMode=" + std::to_string(afterDecodeMode) +
+        " decodeLenSame=" + std::to_string(beforeLength == afterDecodeLength ? 1 : 0) +
+        " invalidEncode=" + std::to_string(invalidEncode) +
+        " invalidDecode=" + std::to_string(invalidDecode) + ">";
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1239,7 +1271,9 @@ static void reportMultiTab() {
         reinterpret_cast<LPARAM>(originalPath.c_str()));
     report += "\n<mtab restored result=" + std::to_string(restored) +
         " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
-        " order=" + tabOrderPrimary(originalPath) + ">\n";
+        " order=" + tabOrderPrimary(originalPath) + ">";
+    report += encodingSciReport();
+    report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
 }

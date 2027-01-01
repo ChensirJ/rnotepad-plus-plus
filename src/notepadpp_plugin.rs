@@ -348,6 +348,8 @@ const NPPM_GETEXTERNALLEXERAUTOINDENTMODE: u32 = 2127;
 const NPPM_SETEXTERNALLEXERAUTOINDENTMODE: u32 = 2128;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
 const NPPM_ACTIVATEDOC: u32 = 2052;
+const NPPM_ENCODESCI: u32 = 2050;
+const NPPM_DECODESCI: u32 = 2051;
 const NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED: u32 = 2045;
 const NPPM_ADDTOOLBARICON_DEPRECATED: u32 = 2065;
 const NPPM_ADDTOOLBARICON_FORDARKMODE: u32 = 2125;
@@ -4237,6 +4239,26 @@ fn encode_utf16_units(units: &[u16], big_endian: bool) -> Vec<u8> {
 /// Load raw file bytes following Notepad++'s loadFileData and
 /// setLoadedBufferEncodingAndEol rules. Returns
 /// (UTF-8 document bytes, unicode mode, legacy codepage, eol format).
+fn encodesci_convert(bytes: &[u8]) -> (Vec<u8>, i32) {
+    if bytes.len() > 1 && bytes[0] == 0xFE && bytes[1] == 0xFF {
+        return (utf16_to_utf8(&decode_utf16_units(&bytes[2..], true)), 2);
+    }
+    if bytes.len() > 1 && bytes[0] == 0xFF && bytes[1] == 0xFE {
+        return (utf16_to_utf8(&decode_utf16_units(&bytes[2..], false)), 3);
+    }
+    if bytes.len() > 2 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF {
+        return (bytes[3..].to_vec(), 1);
+    }
+    if detect_utf16le_no_bom(bytes) {
+        return (utf16_to_utf8(&decode_utf16_units(bytes, false)), 7);
+    }
+    match utf8_7bits_8bits(bytes) {
+        0 => (bytes.to_vec(), 4),
+        1 => (bytes.to_vec(), 5),
+        _ => (bytes.to_vec(), 0),
+    }
+}
+
 fn load_file_bytes(raw: &[u8], carried_encoding: i32, _auto_detect: bool) -> (Vec<u8>, i32, i32, i32) {
     let bom = detect_bom_mode(raw);
     if bom != 0 {
@@ -7869,6 +7891,36 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                 views.views[view].active as isize
             } else {
                 -1
+            }
+        });
+    }
+    if msg == NPPM_ENCODESCI || msg == NPPM_DECODESCI {
+        let view = if wp == 0 {
+            0usize
+        } else if wp == 1 {
+            1usize
+        } else {
+            return -1;
+        };
+        return VIEWS.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return -1 };
+            let Some(doc) = views.views[view].current_mut() else { return -1 };
+            if msg == NPPM_ENCODESCI {
+                let (converted, mode) = encodesci_convert(&doc.bytes);
+                doc.replace_all_loaded(&converted);
+                doc.modified = true;
+                doc.buffer_dirty = true;
+                doc.set_mode_keep_legacy(mode);
+                mode as isize
+            } else {
+                let mode = doc.encoding;
+                let converted = encode_saved_bytes(&doc.bytes, mode, -1);
+                doc.replace_all_loaded(&converted);
+                doc.modified = true;
+                doc.buffer_dirty = true;
+                doc.code_page = 0;
+                mode as isize
             }
         });
     }

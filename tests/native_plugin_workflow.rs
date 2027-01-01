@@ -1501,6 +1501,7 @@ fn notepadpp_plugin_commands_parity() {
         "<mischi host destroyScintilla=1 addIcon=1 addIconDark=1 makeDirty=1 saveAsNull=0 saveMissing=0 lexerNull=1 setUntitled=0>",
         "<untitled before=5 newResult=1 afterNew=6 indexNew=5 emptyRename=0 nullRename=0 rename=1 name=renamed-untitled.txt closeResult=1 afterClose=5>",
         "<mtab restored result=1 index=0 active=main",
+        "<encodesci beforeMode=1 encode=5 afterEncodeMode=5 encodeLenSame=1 decode=5 afterDecodeMode=5 decodeLenSame=1 invalidEncode=-1 invalidDecode=-1>",
     ] {
         assert!(
             multitab_actual.contains(expected),
