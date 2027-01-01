@@ -1207,7 +1207,7 @@ fn notepadpp_plugin_commands_parity() {
     let actual_unbound = editor.active_document().text.clone();
     assert_eq!(
         actual_unbound.as_bytes(),
-        &unbound_official[split..],
+        unbound_official.as_slice(),
         "unbound command report differs\nbranch: {}",
         &actual_unbound[actual_unbound.find("<hash").unwrap_or(0)..]
     );
@@ -1252,7 +1252,7 @@ fn notepadpp_plugin_commands_parity() {
     let options_actual = editor.active_document().text.clone();
     assert_eq!(
         options_actual.as_bytes(),
-        &options_official[split..],
+        options_official.as_slice(),
         "scintilla option report differs\nbranch: {}",
         &options_actual[options_actual.find("<options").unwrap_or(0)..]
     );
