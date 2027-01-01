@@ -31,6 +31,8 @@ const SCI_REPLACETARGET: u32 = 2194;
 const SCI_GETSELECTIONS: u32 = 2570;
 const SCI_GETEOLMODE: u32 = 2030;
 const SCI_GETMODIFY: u32 = 2159;
+const SCI_SETMODEVENTMASK: u32 = 2359;
+const SCI_GETMODEVENTMASK: u32 = 2378;
 const SCI_GETFONTQUALITY: u32 = 2612;
 const SCI_GETTABWIDTH: u32 = 2121;
 const SCI_GETUSETABS: u32 = 2125;
@@ -341,6 +343,7 @@ const NPPM_GETOPENFILENAMES_DEPRECATED: u32 = 2032;
 const NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED: u32 = 2041;
 const NPPM_GETOPENFILENAMESSECOND_DEPRECATED: u32 = 2042;
 const NPPM_ALLOCATESUPPORTED_DEPRECATED: u32 = 2104;
+const NPPM_ADDSCNMODIFIEDFLAGS: u32 = 2141;
 const NPPM_GETEXTERNALLEXERAUTOINDENTMODE: u32 = 2127;
 const NPPM_SETEXTERNALLEXERAUTOINDENTMODE: u32 = 2128;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
@@ -4627,6 +4630,9 @@ thread_local! {
     static DOCK_PANELS: RefCell<Vec<(isize, String, String)>> = const { RefCell::new(Vec::new()) };
     static DOCK_VISIBLE: RefCell<Vec<(isize, bool)>> = const { RefCell::new(Vec::new()) };
     static HOST_WINDOW: RefCell<Option<Window>> = const { RefCell::new(None) };
+    // Default Notepad++ v8.8.8 SCN_MODIFIED mask:
+    // INSERTTEXT | DELETETEXT | PERFORMED_UNDO | PERFORMED_REDO | CHANGEINDICATOR.
+    static SCN_MODIFIED_FLAGS: RefCell<u32> = const { RefCell::new(0x4063) };
 }
 
 fn host_window_handle() -> Window {
@@ -4724,7 +4730,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
         SCI_INSERTTEXT, SCI_GETLENGTH, SCI_GETLINE, SCI_GETLINECOUNT, SCI_GETSELECTIONSTART,
         SCI_GETSELECTIONEND, SCI_GETTEXTRANGE, SCI_GETTEXTRANGEFULL, SCI_SETSEL,
         SCI_GETEOLMODE, SCI_GETSELECTIONS, SCI_TARGETFROMSELECTION, SCI_GETTARGETTEXT,
-        SCI_REPLACETARGET, SCI_GETMODIFY, SCI_GETFONTQUALITY, SCI_GETTABWIDTH,
+        SCI_REPLACETARGET, SCI_GETMODIFY, SCI_SETMODEVENTMASK, SCI_GETMODEVENTMASK, SCI_GETFONTQUALITY, SCI_GETTABWIDTH,
         SCI_GETUSETABS, SCI_GETINDENT, SCI_GETCODEPAGE, SCI_GETWRAPMODE,
         SCI_GETFIRSTVISIBLELINE, SCI_LINEFROMPOSITION, SCI_POSITIONFROMLINE,
         SCI_GETCHARAT, SCI_GETVIEWWS, SCI_SETVIEWWS, SCI_CONVERTEOLS, SCI_SETEOLMODE,
@@ -5419,6 +5425,11 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             SCI_GETMODIFY => {
                 doc.refresh_modified();
                 isize::from(doc.modified)
+            }
+            SCI_GETMODEVENTMASK => SCN_MODIFIED_FLAGS.with(|mask| *mask.borrow() as isize),
+            SCI_SETMODEVENTMASK => {
+                SCN_MODIFIED_FLAGS.with(|mask| *mask.borrow_mut() = lp as u32);
+                0
             }
             SCI_SETSAVEPOINT => {
                 doc.set_savepoint();
@@ -7177,6 +7188,10 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return written as isize;
     }
     if msg == NPPM_ALLOCATESUPPORTED_DEPRECATED {
+        return 1;
+    }
+    if msg == NPPM_ADDSCNMODIFIEDFLAGS {
+        SCN_MODIFIED_FLAGS.with(|mask| *mask.borrow_mut() |= lp as u32);
         return 1;
     }
     if msg == NPPM_GETEXTERNALLEXERAUTOINDENTMODE

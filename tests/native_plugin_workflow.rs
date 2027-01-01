@@ -1491,6 +1491,13 @@ fn notepadpp_plugin_commands_parity() {
         "<openfiles primary8 result=5 names=main,mtab-2.py,mtab-1.txt,mtab-10.json,mtab-3.c>",
         "<openfiles null result=0 names=>",
         "<lexer getMode=0 setMode=0 allocateSupported=1>",
+        "<bufferinfo index=0 posMain=0 posSub=0>",
+        "<bufferinfo index=1 posMain=1 posSub=1>",
+        "<bufferinfo index=2 posMain=2 posSub=2>",
+        "<bufferinfo index=3 posMain=3 posSub=3>",
+        "<bufferinfo index=4 posMain=4 posSub=4>",
+        "<bufferinfo invalid badPos=0 badView=0 unknownPosMain=-1 unknownPosSub=-1 unknownLang=-1 unknownPath=-1 sentinel=sentinel>",
+        "<scnmodified initial=16483 addFirst=1 afterFirst=18531 addAgain=1 afterAgain=18531>",
         "<mtab restored result=1 index=0 active=main",
     ] {
         assert!(

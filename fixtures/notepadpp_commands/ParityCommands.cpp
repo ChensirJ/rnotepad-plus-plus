@@ -75,6 +75,9 @@
 #ifndef NPPM_SETEXTERNALLEXERAUTOINDENTMODE
 #define NPPM_SETEXTERNALLEXERAUTOINDENTMODE (NPPMSG + 104)
 #endif
+#ifndef NPPM_ADDSCNMODIFIEDFLAGS
+#define NPPM_ADDSCNMODIFIEDFLAGS (NPPMSG + 117)
+#endif
 
 static NppData host;
 
@@ -980,6 +983,47 @@ static std::string openFileNamesReport(const std::wstring &originalPath) {
     return out;
 }
 
+static std::string bufferInfoReport() {
+    const auto frame = host._nppHandle;
+    const auto view = host._scintillaMainHandle;
+    std::string out;
+    const auto count = SendMessageW(frame, NPPM_GETNBOPENFILES, 0, 1);
+    for (int i = 0; i < count; ++i) {
+        const auto id = SendMessageW(frame, NPPM_GETBUFFERIDFROMPOS, i, 0);
+        const auto posMain = SendMessageW(frame, NPPM_GETPOSFROMBUFFERID, id, 0);
+        const auto posSub = SendMessageW(frame, NPPM_GETPOSFROMBUFFERID, id, 1);
+        out += "\n<bufferinfo index=" + std::to_string(i) +
+            " posMain=" + std::to_string(posMain) +
+            " posSub=" + std::to_string(posSub) + ">";
+    }
+    const auto badPos = SendMessageW(frame, NPPM_GETBUFFERIDFROMPOS, count, 0);
+    const auto badView = SendMessageW(frame, NPPM_GETBUFFERIDFROMPOS, 0, 2);
+    const auto unknownPosMain = SendMessageW(frame, NPPM_GETPOSFROMBUFFERID, 0, 0);
+    const auto unknownPosSub = SendMessageW(frame, NPPM_GETPOSFROMBUFFERID, 0, 1);
+    const auto unknownLang = SendMessageW(frame, NPPM_GETBUFFERLANGTYPE, 0, 0);
+    wchar_t sentinel[16] = L"sentinel";
+    const auto unknownPath = SendMessageW(frame, NPPM_GETFULLPATHFROMBUFFERID, 0,
+        reinterpret_cast<LPARAM>(sentinel));
+    out += "\n<bufferinfo invalid badPos=" + std::to_string(badPos) +
+        " badView=" + std::to_string(badView) +
+        " unknownPosMain=" + std::to_string(unknownPosMain) +
+        " unknownPosSub=" + std::to_string(unknownPosSub) +
+        " unknownLang=" + std::to_string(unknownLang) +
+        " unknownPath=" + std::to_string(unknownPath) +
+        " sentinel=" + utf8(sentinel) + ">";
+    const auto initialMask = SendMessageW(view, SCI_GETMODEVENTMASK, 0, 0);
+    const auto addFirst = SendMessageW(frame, NPPM_ADDSCNMODIFIEDFLAGS, 0, 0x800);
+    const auto afterFirst = SendMessageW(view, SCI_GETMODEVENTMASK, 0, 0);
+    const auto addAgain = SendMessageW(frame, NPPM_ADDSCNMODIFIEDFLAGS, 0, 0x800);
+    const auto afterAgain = SendMessageW(view, SCI_GETMODEVENTMASK, 0, 0);
+    out += "\n<scnmodified initial=" + std::to_string(initialMask) +
+        " addFirst=" + std::to_string(addFirst) +
+        " afterFirst=" + std::to_string(afterFirst) +
+        " addAgain=" + std::to_string(addAgain) +
+        " afterAgain=" + std::to_string(afterAgain) + ">";
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1091,6 +1135,7 @@ static void reportMultiTab() {
             " order=" + tabOrderPrimary(originalPath) + ">";
     }
     report += openFileNamesReport(originalPath);
+    report += bufferInfoReport();
     const auto restored = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
     report += "\n<mtab restored result=" + std::to_string(restored) +
