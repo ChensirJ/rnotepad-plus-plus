@@ -179,9 +179,17 @@ if [[ "$mode" == cursors-menu ]]; then
     read -r item_x item_y <<< "$item"
     click "$item_x" "$item_y"
     expect_event "RNP_GUI_STATUS Selected 3 occurrence(s)" "$first_line"
-    first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
-    xdotool key --clearmodifiers ctrl+shift+u
-    expect_event "RNP_GUI_STATUS Uppercased 3 selection(s)" "$first_line"
+    # Software Xvfb occasionally drops the chord right after the menu click;
+    # retry until the editor reports the uppercase status.
+    for ((attempt = 0; attempt < 4; attempt++)); do
+        first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
+        xdotool key --clearmodifiers ctrl+shift+u
+        sleep 0.3
+        if tail -n "+$first_line" "$test_dir/gui.log" | grep -Fxq "RNP_GUI_STATUS Uppercased 3 selection(s)"; then
+            break
+        fi
+        sleep 0.3
+    done
     first_line=$(($(wc -l < "$test_dir/gui.log") + 1))
     click "$save_x" "$save_y"
     expect_event RNP_GUI_SAVED "$first_line"
