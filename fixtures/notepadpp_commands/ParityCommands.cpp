@@ -788,7 +788,8 @@ static void reportScintillaModel() {
 }
 
 static bool writeBytes(const std::wstring &path, const std::string &bytes) {
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS,
         FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
@@ -854,16 +855,23 @@ static void reportEncodingReload() {
     mark("encoding:start");
     std::string report;
     auto reload = [&](const std::string &bytes) {
-        writeBytes(path, bytes);
+        mark("reload:write-before");
+        const bool wrote = writeBytes(path, bytes);
+        mark(wrote ? "reload:write-ok" : "reload:write-fail");
+        mark("reload:send-before");
         const auto result = SendMessageW(frame, NPPM_RELOADFILE, 0,
             reinterpret_cast<LPARAM>(pathW));
+        mark("reload:send-after");
         return result;
     };
     auto reportReload = [&](const char *label, const std::string &bytes) {
         mark(label);
         const auto result = reload(bytes);
+        mark("docstate-before");
+        const auto state = docState(label);
+        mark("docstate-after");
         report += "\n<reload " + std::string(label) +
-            " result=" + std::to_string(result) + ">\n" + docState(label);
+            " result=" + std::to_string(result) + ">\n" + state;
     };
     auto reportSave = [&](const char *label) {
         mark(label);
