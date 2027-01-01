@@ -951,7 +951,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     let starts: Vec<usize> = std::iter::once(0)
                         .chain(line_ends(&doc.bytes))
                         .collect();
-                    if wp + 2 >= starts.len() {
+                    if wp + 1 >= starts.len() {
                         // Last line (or out of range): Scintilla returns the
                         // start of the next line, which is the buffer length.
                         return doc.bytes.len() as isize;
