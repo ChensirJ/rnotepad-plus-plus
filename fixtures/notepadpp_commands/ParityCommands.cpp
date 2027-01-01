@@ -1275,19 +1275,16 @@ static std::string encodingSciUtf16Report(const std::wstring &originalPath) {
     const auto encodeResult = SendMessageW(frame, NPPM_ENCODESCI, 0, 0);
     enc16Mark(originalPath, "gettext1");
     const std::string encodedText = getText();
-    enc16Mark(originalPath, "decode");
-    const auto decodeResult = SendMessageW(frame, NPPM_DECODESCI, 0, 0);
-    enc16Mark(originalPath, "gettext2");
-    const std::string decodedRaw = getText();
     enc16Mark(originalPath, "restore");
     const auto restoreResult = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
     enc16Mark(originalPath, "done");
+    // NPPM_DECODESCI in UTF-16 modes triggers an upstream Utf8_16_Write
+    // one-past-end iterator read/heap corruption in v8.8.8, so only the
+    // deterministic ENCODESCI BOM-detection path is compared here.
     std::string out = "\n<encodesci16 newResult=" + std::to_string(newResult) +
         " encode=" + std::to_string(encodeResult) +
         " encoded=" + hexBytes(encodedText) + ":" + std::to_string(encodedText.size()) +
-        " decode=" + std::to_string(decodeResult) +
-        " raw=" + hexBytes(decodedRaw) + ":" + std::to_string(decodedRaw.size()) +
         " restore=" + std::to_string(restoreResult) + ">";
     return out;
 }
