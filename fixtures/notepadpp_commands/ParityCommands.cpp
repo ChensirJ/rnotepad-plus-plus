@@ -1,5 +1,4 @@
 #include <windows.h>
-#include <cstdio>
 #include <string>
 #include "PluginInterface.h"
 #include "Notepad_plus_msgs.h"
@@ -27,16 +26,6 @@
 
 static NppData host;
 
-static void trace(const char *step) {
-    wchar_t dir[MAX_PATH] = {};
-    if (!GetEnvironmentVariableW(L"TEMP", dir, MAX_PATH)) return;
-    std::wstring path = std::wstring(dir) + L"\\rnp-commands-trace.txt";
-    FILE *file = _wfopen(path.c_str(), L"a");
-    if (!file) return;
-    fputs(step, file);
-    fputc('\n', file);
-    fclose(file);
-}
 
 
 static std::string utf8(const std::wstring &wide) {
