@@ -81,7 +81,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED` | 2045 | Deprecated no-op that returns `TRUE` | Multi-tab fixture (`destroyScintilla=1`) |
 | `NPPM_ADDTOOLBARICON_DEPRECATED` / `NPPM_ADDTOOLBARICON_FORDARKMODE` | 2065/2125 | Register a plugin toolbar icon and return `TRUE` | Multi-tab fixture (`addIcon=1`, `addIconDark=1`) |
 | `NPPM_MAKECURRENTBUFFERDIRTY` | 2068 | Mark the active buffer dirty and return `TRUE` | Multi-tab fixture (`makeDirty=1`) |
-| `NPPM_SAVECURRENTFILEAS` / `NPPM_SAVEFILE` | 2102/2118 | Save the active buffer to a new path / save an open buffer by path; null and missing-path inputs return `FALSE` | Multi-tab fixture (`saveAsNull=0`, `saveMissing=0`; full successful save-as/save-by-path remain to be oracle-tested) |
+| `NPPM_SAVECURRENTFILEAS` / `NPPM_SAVEFILE` | 2102/2118 | Save the active buffer to a new path (or copy without changing current path) / save an open buffer by path; null and missing-path inputs return `FALSE` | Multi-tab fixture (`saveAsNull=0`, `saveMissing=0`, `savepath` copy/save rows with real destination paths; run [53202786572](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53202786572)) |
 | `NPPM_CREATELEXER` | 2134 | Create a Lexilla lexer by name; unknown lexer returns `NULL` | Multi-tab fixture (`lexerNull=1`) |
 | `NPPM_ENCODESCI` / `NPPM_DECODESCI` | 2050/2051 | Legacy text conversion by view: `ENCODESCI` detects/strips UTF-16/UTF-8 BOM or classifies ASCII/UTF-8 bytes and updates mode; `DECODESCI` writes bytes per current mode; both clear undo/caret and return mode, `-1` for invalid view | Multi-tab fixture (`beforeMode=1`, `encode=5`, `afterEncodeMode=5`, `decode=5`; run [53200911379](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53200911379)) |
 | `NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED` | 2069 | Return a non-null `EnableThemeDialogTexture`-compatible callback pointer | Multi-tab fixture (`themeFunc=1`) |
@@ -226,13 +226,13 @@ box + list box) and a modeless dialog registered through
   `NPPM_ACTIVATEDOC`, current-document-index and open-file counts, tab select/next/prev/move/
   start/end/goto, all ten natural numeric Window sorts (filename, path, language, size,
   timestamp, ascending/descending), Window copy/MRU no-ops and unbound Settings no-ops.
-  Dialog-opening Settings commands (preference, shortcut mappers, plugin admin/import) and the
-  Run dialog command remain untested against the oracle because they require modal handling.
-  Successful `NPPM_SAVECURRENTFILEAS`/`NPPM_SAVEFILE` writes with real destination paths are
-  covered by the pending save-path probe; `NPPM_DARKMODESUBCLASSANDTHEME` on real plugin dialog
-  HWNDs (only the null-HWND/invalid-flag rejection and theme-texture callback non-null exposure
-  are oracle-compared), `NPPM_TRIGGERTABBARCONTEXTMENU`, and non-ASCII/UTF-16 paths for
-  `ENCODESCI`/`DECODESCI` remain to be compared.
+  Modal Settings/Run dialog commands (`IDM_SETTING_PREFERENCE`, shortcut mappers,
+  `IDM_EXECUTE`) are now oracle-compared through auto-closed dialogs; plugin-admin/import
+  file-copy dialogs remain untested. Successful `NPPM_SAVECURRENTFILEAS` copy and
+  `NPPM_SAVEFILE` writes are oracle-compared; `NPPM_DARKMODESUBCLASSANDTHEME` on real plugin
+  dialog HWNDs (only the null-HWND/invalid-flag rejection and theme-texture callback non-null
+  exposure are oracle-compared) and `NPPM_TRIGGERTABBARCONTEXTMENU` remain to be compared, and
+  the UTF-16 `ENCODESCI`/`DECODESCI` probe is pending CI.
 - The Scintilla document-model report (`commands-model.bin`) and the encoding reload/save report
   (`commands-encoding.bin`) matched official v8.8.8 byte-for-byte in [Windows job 164680075733](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53179592801/job/164680075733)
   (`test notepadpp_plugin_commands_parity ... ok`); the report covers style/theme defaults,
