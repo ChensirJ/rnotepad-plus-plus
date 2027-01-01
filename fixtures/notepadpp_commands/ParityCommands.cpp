@@ -103,13 +103,13 @@ static void reportUnboundCommands() {
     // Tool hash commands write lowercase hex into the clipboard. Empty
     // selections leave the clipboard untouched.
     const std::string original = getText();
-    const size_t alpha = original.find("\xCE\xB1lpha");
+    const size_t alpha = original.find("keep");
     if (alpha == std::string::npos) {
         SendMessageW(view, SCI_APPENDTEXT, 15,
-                     reinterpret_cast<LPARAM>("\n<missing alpha>"));
+                     reinterpret_cast<LPARAM>("\n<missing keep>"));
         return;
     }
-    SendMessageW(view, SCI_SETSEL, alpha, alpha + 6);
+    SendMessageW(view, SCI_SETSEL, alpha, alpha + 4);
     const std::pair<int, const char *> hashes[] = {
         {IDM_TOOL_MD5_GENERATEINTOCLIPBOARD, "md5"},
         {IDM_TOOL_SHA1_GENERATEINTOCLIPBOARD, "sha1"},
