@@ -1179,7 +1179,6 @@ fn notepadpp_plugin_state_parity() {
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_PLUGIN_STATE_DLL").unwrap());
     let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
     let official = std::fs::read(oracle.join("plugin-state-edited.bin")).unwrap();
-    assert!(official.starts_with(fixture.as_bytes()));
 
     // The Scintilla state command resets the document with SCI_SETTEXT, so it
     // is compared separately from the language report that follows it.
@@ -1214,9 +1213,12 @@ fn notepadpp_plugin_state_parity() {
         );
     }
 
+    // The preceding state command left the document as the reset
+    // "alpha\r\nbeta\r\n" buffer before appending its report.
+    let state_base = "alpha\r\nbeta\r\n";
     let mut editor = EditorState::new();
-    editor.active_document_mut().text = fixture.into();
-    let mut documents = [fixture.to_string(), String::new()];
+    editor.active_document_mut().text = state_base.into();
+    let mut documents = [state_base.to_string(), String::new()];
     unsafe {
         run_command_with_documents(
             &dll,
@@ -1233,13 +1235,13 @@ fn notepadpp_plugin_state_parity() {
     assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
     let actual = editor.active_document().text.clone();
     for expected in [
-        "<langstate initial lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=40 modify=0>",
+        "<langstate initial lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=12 modify=0>",
         "<menucmd result=1>",
-        "<langstate cpp lang=3 bufferLang=3 tabwidth=4 usetabs=1 indent=2 len=40 modify=0>",
-        "<langstate python lang=22 bufferLang=22 tabwidth=4 usetabs=0 indent=2 len=40 modify=0>",
-        "<langstate yaml lang=49 bufferLang=49 tabwidth=4 usetabs=0 indent=3 len=40 modify=0>",
-        "<langstate rust lang=81 bufferLang=81 tabwidth=4 usetabs=1 indent=2 len=40 modify=0>",
-        "<langstate text lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=40 modify=0>",
+        "<langstate cpp lang=3 bufferLang=3 tabwidth=4 usetabs=1 indent=2 len=12 modify=0>",
+        "<langstate python lang=22 bufferLang=22 tabwidth=4 usetabs=0 indent=2 len=12 modify=0>",
+        "<langstate yaml lang=49 bufferLang=49 tabwidth=4 usetabs=0 indent=3 len=12 modify=0>",
+        "<langstate rust lang=81 bufferLang=81 tabwidth=4 usetabs=1 indent=2 len=12 modify=0>",
+        "<langstate text lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=12 modify=0>",
     ] {
         assert!(
             actual.contains(expected),

@@ -137,6 +137,9 @@ static void menu(int id) {
 
 static void reportLanguageMenus() {
     const auto view = host._scintillaMainHandle;
+    SendMessageW(view, SCI_SETREADONLY, 0, 0);
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("alpha\r\nbeta\r\n"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
     std::string report = "\n" + langState("initial");
     for (auto [id, label] : {std::pair{IDM_LANG_CPP, "cpp"},
                              std::pair{IDM_LANG_PYTHON, "python"},
