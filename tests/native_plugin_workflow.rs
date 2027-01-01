@@ -1167,6 +1167,43 @@ fn notepadpp_view_menu_parity() {
 }
 
 #[cfg(all(windows, target_pointer_width = "64"))]
+fn report_diff(actual: &[u8], official: &[u8]) -> String {
+    let actual_lines: Vec<&str> = std::str::from_utf8(actual)
+        .unwrap_or("")
+        .split('\n')
+        .collect();
+    let official_lines: Vec<&str> = std::str::from_utf8(official)
+        .unwrap_or("")
+        .split('\n')
+        .collect();
+    let first_byte = actual
+        .iter()
+        .zip(official.iter())
+        .position(|(left, right)| left != right)
+        .unwrap_or_else(|| actual.len().min(official.len()));
+    let line = actual_lines
+        .iter()
+        .zip(official_lines.iter())
+        .position(|(left, right)| left != right)
+        .unwrap_or_else(|| actual_lines.len().min(official_lines.len()));
+    let mut detail = format!(
+        "first byte diff {first_byte}, actual_len={}, official_len={}, line={line}\n",
+        actual.len(),
+        official.len()
+    );
+    let start = line.saturating_sub(2);
+    let end = (line + 8).min(actual_lines.len().max(official_lines.len()));
+    for index in start..end {
+        detail.push_str(&format!(
+            "B[{index}]: {}\nO[{index}]: {}\n",
+            actual_lines.get(index).copied().unwrap_or("<missing>"),
+            official_lines.get(index).copied().unwrap_or("<missing>")
+        ));
+    }
+    detail
+}
+
+#[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
 #[ignore = "requires the Windows CI-built command probe DLL and Notepad++ output"]
 fn notepadpp_plugin_commands_parity() {
@@ -1288,16 +1325,6 @@ fn notepadpp_plugin_commands_parity() {
     }
     .unwrap();
     model_editor.active_document_mut().text = model_documents[0].clone();
-    assert_eq!(
-        model_editor.active_document().text.as_bytes(),
-        model_official.as_slice(),
-        "scintilla model report differs\nbranch: {}",
-        &model_editor.active_document().text[model_editor
-            .active_document()
-            .text
-            .find("<style ")
-            .unwrap_or(0)..]
-    );
     let model_actual = model_editor.active_document().text.clone();
     for expected in [
         "<style style32",
@@ -1355,17 +1382,21 @@ fn notepadpp_plugin_commands_parity() {
     .unwrap();
     encoding_editor.active_document_mut().text = encoding_documents[0].clone();
     let _ = std::fs::remove_file(&encoding_path);
-    assert_eq!(
-        encoding_editor.active_document().text.as_bytes(),
-        encoding_official.as_slice(),
-        "encoding reload report differs\nbranch: {}",
-        &encoding_editor.active_document().text[encoding_editor
-            .active_document()
-            .text
-            .find("<reload")
-            .unwrap_or(0)..]
-    );
     let encoding_actual = encoding_editor.active_document().text.clone();
+    let mut failures = Vec::new();
+    if model_actual.as_bytes() != model_official.as_slice() {
+        failures.push(format!(
+            "scintilla model report differs\n{}",
+            report_diff(model_actual.as_bytes(), model_official.as_slice())
+        ));
+    }
+    if encoding_actual.as_bytes() != encoding_official.as_slice() {
+        failures.push(format!(
+            "encoding reload report differs\n{}",
+            report_diff(encoding_actual.as_bytes(), encoding_official.as_slice())
+        ));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
     for expected in [
         "<reload reset result=1>",
         "<doc utf8bom mode=1",
