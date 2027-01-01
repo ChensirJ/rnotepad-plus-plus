@@ -102,6 +102,7 @@ def main():
     mode.add_argument("--host-metadata", action="store_true")
     mode.add_argument("--view-menus", action="store_true")
     mode.add_argument("--plugin-state", action="store_true")
+    mode.add_argument("--plugin-commands", action="store_true")
     mode.add_argument("--non-edit-accelerators", action="store_true")
     mode.add_argument("--accelerator-effects", action="store_true")
     mode.add_argument("--rights", action="store_true")
@@ -382,6 +383,8 @@ def main():
             plugin_fixtures = [("menus", "ParityMenus")]
         elif args.plugin_state:
             plugin_fixtures = [("state", "ParityState")]
+        elif args.plugin_commands:
+            plugin_fixtures = [("commands", "ParityCommands")]
         elif args.rights:
             plugin_fixtures = [("rights", "ParityRights")]
         elif args.gui_native_plugin:
@@ -2499,6 +2502,27 @@ def main():
                         "notepadpp_plugin_state_parity", "--", "--exact", "--ignored", "--nocapture",
                     ], env={**os.environ, "RNP_PLUGIN_STATE_ORACLE": str(root),
                             "RNP_PLUGIN_STATE_DLL": str(plugins["state"])},
+                        check=True, timeout=120)
+                    return
+                if args.plugin_commands:
+                    unbound_command = find_command(user.GetMenu(frame),
+                                                   "Report parity unbound commands")
+                    options_command = find_command(user.GetMenu(frame),
+                                                   "Report parity scintilla options")
+                    if unbound_command is None or options_command is None:
+                        raise RuntimeError("Notepad++ did not register the command probe commands")
+                    send(frame, 0x0111, unbound_command)
+                    time.sleep(0.2)
+                    (root / "commands-unbound.bin").write_bytes(contents())
+                    send(frame, 0x0111, options_command)
+                    time.sleep(0.2)
+                    (root / "commands-options.bin").write_bytes(contents())
+                    print("Notepad++ v8.8.8 unbound command fixtures captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_plugin_commands_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_PLUGIN_COMMANDS_ORACLE": str(root),
+                            "RNP_PLUGIN_COMMANDS_DLL": str(plugins["commands"])},
                         check=True, timeout=120)
                     return
                 if args.dual_view:

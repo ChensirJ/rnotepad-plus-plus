@@ -1168,6 +1168,96 @@ fn notepadpp_view_menu_parity() {
 
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
+#[ignore = "requires the Windows CI-built command probe DLL and Notepad++ output"]
+fn notepadpp_plugin_commands_parity() {
+    use rnotepad_plus_plus::{
+        editor::EditorState,
+        notepadpp_plugin::run_command_with_documents,
+    };
+
+    let oracle =
+        std::path::PathBuf::from(std::env::var_os("RNP_PLUGIN_COMMANDS_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_PLUGIN_COMMANDS_DLL").unwrap());
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+
+    let unbound_official = std::fs::read(oracle.join("commands-unbound.bin")).unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    let mut documents = [fixture.to_string(), String::new()];
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity unbound commands",
+            &mut documents,
+            0,
+            0..0,
+            [None, None],
+            Some(0),
+        )
+    }
+    .unwrap();
+    editor.active_document_mut().text = documents[0].clone();
+    let actual_unbound = editor.active_document().text.clone();
+    if actual_unbound.as_bytes() != unbound_official.as_slice() {
+        let start = actual_unbound.find("<hash").unwrap_or(0);
+        let expected = unbound_official
+            .windows(5)
+            .position(|w| w == b"<hash")
+            .unwrap_or(0);
+        panic!(
+            "unbound command report differs\nbranch: {}\nofficial: {}",
+            &actual_unbound[start..],
+            String::from_utf8_lossy(&unbound_official[expected..])
+        );
+    }
+
+    let options_official = std::fs::read(oracle.join("commands-options.bin")).unwrap();
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    let mut documents = [fixture.to_string(), String::new()];
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity scintilla options",
+            &mut documents,
+            0,
+            0..0,
+            [None, None],
+            Some(0),
+        )
+    }
+    .unwrap();
+    editor.active_document_mut().text = documents[0].clone();
+    let options_actual = editor.active_document().text.clone();
+    if options_actual.as_bytes() != options_official.as_slice() {
+        panic!(
+            "scintilla option report differs\nbranch: {}\nofficial: {}",
+            options_actual,
+            String::from_utf8_lossy(&options_official)
+        );
+    }
+    for expected in [
+        "options defaults anchor=0 caret=0 start=0 end=0 tabwidth=4 usetabs=1 indent=0 tabindents=1",
+        "options anchor1_caret3 anchor=1 caret=3 start=1 end=3",
+        "options start6",
+        "options anchor2",
+        "options end5",
+        "options caret3_moved",
+        "options start1",
+        "options end4",
+        "options setters",
+        "options invalid",
+        "options restored",
+    ] {
+        assert!(
+            options_actual.contains(expected),
+            "missing scintilla option row: {expected}\n{options_actual}"
+        );
+    }
+    println!("Notepad++ v8.8.8 unbound tool/window/encoding commands and Scintilla option messages match in both hosts");
+}
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
 #[ignore = "requires the Windows CI-built state probe DLL and Notepad++ output"]
 fn notepadpp_plugin_state_parity() {
     use rnotepad_plus_plus::{

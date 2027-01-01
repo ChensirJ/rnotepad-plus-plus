@@ -76,6 +76,71 @@ const SCI_GETTEXT: u32 = 2182;
 const SCI_GETTEXTLENGTH: u32 = 2183;
 const SCI_REDO: u32 = 2011;
 const SCI_GETSELECTIONEMPTY: u32 = 2650;
+const SCI_GETANCHOR: u32 = 2009;
+const SCI_SETANCHOR: u32 = 2026;
+const SCI_SETCURRENTPOS: u32 = 2141;
+const SCI_SETSELECTIONSTART: u32 = 2142;
+const SCI_SETSELECTIONEND: u32 = 2144;
+const SCI_GETTABINDENTS: u32 = 2261;
+const SCI_SETTABINDENTS: u32 = 2260;
+const SCI_GETBACKSPACEUNINDENTS: u32 = 2263;
+const SCI_SETBACKSPACEUNINDENTS: u32 = 2262;
+const SCI_SETUSETABS: u32 = 2124;
+const SCI_SETINDENT: u32 = 2122;
+const SCI_GETLINEINDENTATION: u32 = 2127;
+const SCI_GETLINEINDENTPOSITION: u32 = 2128;
+const SCI_GETCOLUMN: u32 = 2129;
+const SCI_SETCODEPAGE: u32 = 2037;
+const SCI_GETCARETWIDTH: u32 = 2189;
+const SCI_SETCARETWIDTH: u32 = 2188;
+const SCI_GETCARETPERIOD: u32 = 2075;
+const SCI_SETCARETPERIOD: u32 = 2076;
+const SCI_GETCARETSTYLE: u32 = 2513;
+const SCI_SETCARETSTYLE: u32 = 2512;
+const SCI_GETCARETLINEVISIBLE: u32 = 2095;
+const SCI_SETCARETLINEVISIBLE: u32 = 2096;
+const SCI_GETCARETLINEVISIBLEALWAYS: u32 = 2654;
+const SCI_SETCARETLINEVISIBLEALWAYS: u32 = 2655;
+const SCI_GETCARETLINEFRAME: u32 = 2704;
+const SCI_SETCARETLINEFRAME: u32 = 2705;
+const SCI_GETSELECTIONLAYER: u32 = 2762;
+const SCI_SETSELECTIONLAYER: u32 = 2763;
+const SCI_GETCARETLINELAYER: u32 = 2764;
+const SCI_SETCARETLINELAYER: u32 = 2765;
+const SCI_GETCARETSTICKY: u32 = 2457;
+const SCI_SETCARETSTICKY: u32 = 2458;
+const SCI_GETEDGECOLUMN: u32 = 2360;
+const SCI_SETEDGECOLUMN: u32 = 2361;
+const SCI_GETEDGEMODE: u32 = 2362;
+const SCI_SETEDGEMODE: u32 = 2363;
+const SCI_GETSTATUS: u32 = 2383;
+const SCI_SETSTATUS: u32 = 2382;
+const SCI_GETINDICATORCURRENT: u32 = 2501;
+const SCI_SETINDICATORCURRENT: u32 = 2500;
+const SCI_GETINDICATORVALUE: u32 = 2503;
+const SCI_SETINDICATORVALUE: u32 = 2502;
+const SCI_GETSELECTIONMODE: u32 = 2423;
+const SCI_SETSELECTIONMODE: u32 = 2422;
+const SCI_GETMULTIPLESELECTION: u32 = 2564;
+const SCI_SETMULTIPLESELECTION: u32 = 2563;
+const SCI_GETADDITIONALSELECTIONTYPING: u32 = 2566;
+const SCI_SETADDITIONALSELECTIONTYPING: u32 = 2565;
+const SCI_GETMOUSESELECTIONRECTANGULARSWITCH: u32 = 2669;
+const SCI_SETMOUSESELECTIONRECTANGULARSWITCH: u32 = 2668;
+const SCI_GETVIRTUALSPACEOPTIONS: u32 = 2597;
+const SCI_SETVIRTUALSPACEOPTIONS: u32 = 2596;
+const SCI_GETMULTIPASTE: u32 = 2615;
+const SCI_SETMULTIPASTE: u32 = 2614;
+const SCI_GETPOSITIONCACHE: u32 = 2515;
+const SCI_SETPOSITIONCACHE: u32 = 2514;
+const SCI_GETSCROLLWIDTH: u32 = 2275;
+const SCI_SETSCROLLWIDTH: u32 = 2274;
+const SCI_GETSCROLLWIDTHTRACKING: u32 = 2517;
+const SCI_SETSCROLLWIDTHTRACKING: u32 = 2516;
+const SCI_GETENDATLASTLINE: u32 = 2278;
+const SCI_SETENDATLASTLINE: u32 = 2277;
+const SCI_GETLINESTATE: u32 = 2093;
+const SCI_GETLINEVISIBLE: u32 = 2228;
 const NPPM_MENUCOMMAND: u32 = 2072;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
@@ -177,6 +242,119 @@ struct TextRange {
     output: *mut u8,
 }
 
+/// MD5 digest of `data`, matching Notepad++ `MD5::digestString` output as
+/// lowercase hex.
+fn md5_hex(data: &[u8]) -> String {
+    const S: [u32; 64] = [
+        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5,
+        9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10,
+        15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+    ];
+    const K: [u32; 64] = [
+        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613,
+        0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193,
+        0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d,
+        0x02441453, 0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed,
+        0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942, 0x8771f681, 0x6d9d6122,
+        0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa,
+        0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244,
+        0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+        0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb,
+        0xeb86d391,
+    ];
+    let mut message = data.to_vec();
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    message.push(0x80);
+    while message.len() % 64 != 56 {
+        message.push(0);
+    }
+    message.extend_from_slice(&bit_len.to_le_bytes());
+    let (mut a0, mut b0, mut c0, mut d0) =
+        (0x67452301u32, 0xefcdab89u32, 0x98badcfeu32, 0x10325476u32);
+    for chunk in message.chunks_exact(64) {
+        let mut m = [0u32; 16];
+        for (i, word) in m.iter_mut().enumerate() {
+            *word = u32::from_le_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap());
+        }
+        let (mut a, mut b, mut c, mut d) = (a0, b0, c0, d0);
+        for i in 0..64 {
+            let (f, g) = match i / 16 {
+                0 => ((b & c) | (!b & d), i),
+                1 => ((d & b) | (!d & c), (5 * i + 1) % 16),
+                2 => (b ^ c ^ d, (3 * i + 5) % 16),
+                _ => (c ^ (b | !d), (7 * i) % 16),
+            };
+            let rotated = a.wrapping_add(f).wrapping_add(K[i]).wrapping_add(m[g]);
+            let temp = d;
+            d = c;
+            c = b;
+            b = b.wrapping_add(rotated.rotate_left(S[i]));
+            a = temp;
+        }
+        a0 = a0.wrapping_add(a);
+        b0 = b0.wrapping_add(b);
+        c0 = c0.wrapping_add(c);
+        d0 = d0.wrapping_add(d);
+    }
+    let mut out = String::with_capacity(32);
+    for word in [a0, b0, c0, d0] {
+        for byte in word.to_le_bytes() {
+            out.push_str(&format!("{byte:02x}"));
+        }
+    }
+    out
+}
+
+fn line_starts(bytes: &[u8]) -> Vec<usize> {
+    std::iter::once(0)
+        .chain(line_ends(bytes).take_while(|end| *end < bytes.len()))
+        .collect()
+}
+
+fn column_of(line: &[u8], tab_width: i32) -> usize {
+    let tab = tab_width.max(1) as usize;
+    let mut column = 0usize;
+    let mut index = 0usize;
+    while index < line.len() {
+        let byte = line[index];
+        match byte {
+            b'\t' => {
+                column = ((column / tab) + 1) * tab;
+                index += 1;
+            }
+            b'\r' | b'\n' => break,
+            byte if byte < 0x80 => {
+                column += 1;
+                index += 1;
+            }
+            byte => {
+                column += 1;
+                index += match byte {
+                    0xC0..=0xDF => 2,
+                    0xE0..=0xEF => 3,
+                    0xF0..=0xF7 => 4,
+                    _ => 1,
+                };
+            }
+        }
+    }
+    column
+}
+
+fn line_indentation(bytes: &[u8], starts: &[usize], line: usize, tab_width: i32) -> Option<usize> {
+    let start = *starts.get(line)?;
+    let tab = tab_width.max(1) as usize;
+    let mut indent = 0usize;
+    for &byte in &bytes[start..] {
+        match byte {
+            b' ' => indent += 1,
+            b'\t' => indent = ((indent / tab) + 1) * tab,
+            _ => return Some(indent),
+        }
+    }
+    Some(indent)
+}
+
 fn line_ends(bytes: &[u8]) -> impl Iterator<Item = usize> + '_ {
     bytes
         .iter()
@@ -189,13 +367,18 @@ fn line_ends(bytes: &[u8]) -> impl Iterator<Item = usize> + '_ {
 
 struct PluginDocument {
     bytes: Vec<u8>,
+    // Ordered selection bounds; `caret_at_end` records whether the caret is
+    // at the upper (true) or lower (false) bound, matching Scintilla anchor
+    // and current-position semantics.
     selection: Range<usize>,
+    caret_at_end: bool,
     target: Range<usize>,
     lang: i32,
     path: Option<String>,
     encoding: i32,
     format: i32,
     modified: bool,
+    buffer_dirty: bool,
     eol_mode: i32,
     wrap_mode: i32,
     zoom: i32,
@@ -211,12 +394,71 @@ struct PluginDocument {
     tab_width: i32,
     use_tabs: bool,
     read_only: bool,
+    indent: i32,
+    tab_indents: i32,
+    backspace_unindents: i32,
+    code_page: i32,
+    caret_width: i32,
+    caret_period: i32,
+    caret_style: i32,
+    caret_line_visible: i32,
+    caret_line_visible_always: i32,
+    caret_line_frame: i32,
+    selection_layer: i32,
+    caret_line_layer: i32,
+    caret_sticky: i32,
+    edge_column: i32,
+    edge_mode: i32,
+    status: i32,
+    indicator_current: i32,
+    indicator_value: i32,
+    selection_mode: i32,
+    multiple_selection: i32,
+    additional_selection_typing: i32,
+    mouse_selection_rectangular_switch: i32,
+    virtual_space_options: i32,
+    multi_paste: i32,
+    position_cache: i32,
+    scroll_width: i32,
+    scroll_width_tracking: i32,
+    end_at_last_line: i32,
     history: Vec<(Vec<u8>, Range<usize>, usize)>,
     history_pos: usize,
     savepoint_pos: usize,
 }
 
 impl PluginDocument {
+    fn anchor(&self) -> usize {
+        if self.caret_at_end {
+            self.selection.start
+        } else {
+            self.selection.end
+        }
+    }
+    fn caret(&self) -> usize {
+        if self.caret_at_end {
+            self.selection.end
+        } else {
+            self.selection.start
+        }
+    }
+    fn set_selection(&mut self, anchor: usize, caret: usize) {
+        if anchor <= caret {
+            self.selection = anchor..caret;
+            self.caret_at_end = true;
+        } else {
+            self.selection = caret..anchor;
+            self.caret_at_end = false;
+        }
+    }
+    fn set_caret(&mut self, caret: usize) {
+        self.selection = caret..caret;
+        self.caret_at_end = true;
+    }
+    fn clamp_selection(&mut self) {
+        let len = self.bytes.len();
+        self.selection = self.selection.start.min(len)..self.selection.end.min(len);
+    }
     fn refresh_modified(&mut self) {
         self.modified = self.history_pos != self.savepoint_pos;
     }
@@ -241,17 +483,17 @@ impl PluginDocument {
             // When the undone action replaced a selection, Scintilla restores
             // the selection range (anchor at action start, caret at the
             // action position) on undo; otherwise it collapses at the caret.
-            self.selection = if undo_caret & (1usize << 63) != 0 {
+            if undo_caret & (1usize << 63) != 0 {
                 let anchor = undo_caret & !(1usize << 63);
                 let caret = self
                     .history
                     .get(self.history_pos + 1)
                     .map(|entry| entry.1.end)
                     .unwrap_or(anchor);
-                anchor..caret
+                self.set_selection(anchor, caret);
             } else {
-                undo_caret..undo_caret
-            };
+                self.set_caret(undo_caret);
+            }
             self.refresh_modified();
         }
     }
@@ -260,7 +502,7 @@ impl PluginDocument {
             self.history_pos += 1;
             let (bytes, selection, _) = self.history[self.history_pos].clone();
             self.bytes = bytes;
-            self.selection = selection;
+            self.set_selection(selection.start, selection.end);
             self.refresh_modified();
         }
     }
@@ -405,6 +647,7 @@ impl NotificationSession {
     /// use the host handles after the session ends.
     pub unsafe fn load(path: impl AsRef<Path>) -> Result<Self, String> {
         let host = create_message_window(host_window)?;
+    HOST_WINDOW.with(|slot| *slot.borrow_mut() = Some(host.0));
         let plugin = NotificationPlugin::load(path, host.0)?;
         Ok(Self {
             plugin,
@@ -607,6 +850,55 @@ extern "system" {
     ) -> i32;
     fn TranslateMessage(message: *const WinMessage) -> i32;
     fn DispatchMessageW(message: *const WinMessage) -> isize;
+    fn OpenClipboard(owner: Window) -> i32;
+    fn CloseClipboard() -> i32;
+    fn EmptyClipboard() -> i32;
+    fn SetClipboardData(format: u32, memory: *mut c_void) -> *mut c_void;
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GlobalAlloc(flags: u32, bytes: usize) -> *mut c_void;
+    fn GlobalLock(memory: *mut c_void) -> *mut c_void;
+    fn GlobalUnlock(memory: *mut c_void) -> i32;
+    fn GlobalFree(memory: *mut c_void) -> *mut c_void;
+}
+
+const CF_UNICODETEXT: u32 = 13;
+
+/// Replace the Windows clipboard with `text` as CF_UNICODETEXT. Mirrors
+/// Notepad++ `str2Clipboard`: allocate a movable global block, lock, copy the
+/// UTF-16 contents with a trailing NUL, and hand the block to the clipboard.
+unsafe fn write_clipboard_wide(owner: Window, text: &str) -> bool {
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let bytes = wide.len() * std::mem::size_of::<u16>();
+    let block = GlobalAlloc(0x0002, bytes); // GMEM_MOVEABLE
+    if block.is_null() {
+        return false;
+    }
+    let locked = GlobalLock(block) as *mut u16;
+    if locked.is_null() {
+        GlobalFree(block);
+        return false;
+    }
+    ptr::copy_nonoverlapping(wide.as_ptr(), locked, wide.len());
+    GlobalUnlock(block);
+    if OpenClipboard(owner) == 0 {
+        GlobalFree(block);
+        return false;
+    }
+    if EmptyClipboard() == 0 {
+        CloseClipboard();
+        GlobalFree(block);
+        return false;
+    }
+    if SetClipboardData(CF_UNICODETEXT, block).is_null() {
+        CloseClipboard();
+        GlobalFree(block);
+        return false;
+    }
+    CloseClipboard();
+    true
 }
 
 #[repr(C)]
@@ -819,6 +1111,11 @@ thread_local! {
     static DOCLIST_EXT_OFF: RefCell<bool> = const { RefCell::new(false) };
     static DOCK_PANELS: RefCell<Vec<(isize, String, String)>> = const { RefCell::new(Vec::new()) };
     static DOCK_VISIBLE: RefCell<Vec<(isize, bool)>> = const { RefCell::new(Vec::new()) };
+    static HOST_WINDOW: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+fn host_window_handle() -> Window {
+    HOST_WINDOW.with(|slot| slot.borrow().unwrap_or(ptr::null_mut()))
 }
 
 struct ViewContextGuard;
@@ -836,6 +1133,7 @@ impl Drop for ViewContextGuard {
         RELAY_PLUGINS.with(|slot| slot.borrow_mut().clear());
         DOCK_PANELS.with(|slot| slot.borrow_mut().clear());
         DOCK_VISIBLE.with(|slot| slot.borrow_mut().clear());
+        HOST_WINDOW.with(|slot| slot.borrow_mut().take());
     }
 }
 
@@ -969,6 +1267,71 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETTEXTLENGTH
             | SCI_REDO
             | SCI_GETSELECTIONEMPTY
+            | SCI_GETANCHOR
+            | SCI_SETANCHOR
+            | SCI_SETCURRENTPOS
+            | SCI_SETSELECTIONSTART
+            | SCI_SETSELECTIONEND
+            | SCI_GETTABINDENTS
+            | SCI_SETTABINDENTS
+            | SCI_GETBACKSPACEUNINDENTS
+            | SCI_SETBACKSPACEUNINDENTS
+            | SCI_SETUSETABS
+            | SCI_SETINDENT
+            | SCI_GETLINEINDENTATION
+            | SCI_GETLINEINDENTPOSITION
+            | SCI_GETCOLUMN
+            | SCI_SETCODEPAGE
+            | SCI_GETCARETWIDTH
+            | SCI_SETCARETWIDTH
+            | SCI_GETCARETPERIOD
+            | SCI_SETCARETPERIOD
+            | SCI_GETCARETSTYLE
+            | SCI_SETCARETSTYLE
+            | SCI_GETCARETLINEVISIBLE
+            | SCI_SETCARETLINEVISIBLE
+            | SCI_GETCARETLINEVISIBLEALWAYS
+            | SCI_SETCARETLINEVISIBLEALWAYS
+            | SCI_GETCARETLINEFRAME
+            | SCI_SETCARETLINEFRAME
+            | SCI_GETSELECTIONLAYER
+            | SCI_SETSELECTIONLAYER
+            | SCI_GETCARETLINELAYER
+            | SCI_SETCARETLINELAYER
+            | SCI_GETCARETSTICKY
+            | SCI_SETCARETSTICKY
+            | SCI_GETEDGECOLUMN
+            | SCI_SETEDGECOLUMN
+            | SCI_GETEDGEMODE
+            | SCI_SETEDGEMODE
+            | SCI_GETSTATUS
+            | SCI_SETSTATUS
+            | SCI_GETINDICATORCURRENT
+            | SCI_SETINDICATORCURRENT
+            | SCI_GETINDICATORVALUE
+            | SCI_SETINDICATORVALUE
+            | SCI_GETSELECTIONMODE
+            | SCI_SETSELECTIONMODE
+            | SCI_GETMULTIPLESELECTION
+            | SCI_SETMULTIPLESELECTION
+            | SCI_GETADDITIONALSELECTIONTYPING
+            | SCI_SETADDITIONALSELECTIONTYPING
+            | SCI_GETMOUSESELECTIONRECTANGULARSWITCH
+            | SCI_SETMOUSESELECTIONRECTANGULARSWITCH
+            | SCI_GETVIRTUALSPACEOPTIONS
+            | SCI_SETVIRTUALSPACEOPTIONS
+            | SCI_GETMULTIPASTE
+            | SCI_SETMULTIPASTE
+            | SCI_GETPOSITIONCACHE
+            | SCI_SETPOSITIONCACHE
+            | SCI_GETSCROLLWIDTH
+            | SCI_SETSCROLLWIDTH
+            | SCI_GETSCROLLWIDTHTRACKING
+            | SCI_SETSCROLLWIDTHTRACKING
+            | SCI_GETENDATLASTLINE
+            | SCI_SETENDATLASTLINE
+            | SCI_GETLINESTATE
+            | SCI_GETLINEVISIBLE
     ) {
         return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -985,8 +1348,172 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             };
             match msg {
                 SCI_GETLENGTH => return doc.bytes.len() as isize,
+                SCI_GETANCHOR => return doc.anchor() as isize,
+                SCI_SETANCHOR => {
+                    let anchor = wp.min(doc.bytes.len());
+                    doc.set_selection(anchor, doc.caret());
+                }
+                SCI_SETCURRENTPOS => {
+                    let caret = wp.min(doc.bytes.len());
+                    doc.set_selection(doc.anchor(), caret);
+                }
+                SCI_SETSELECTIONSTART => {
+                    // SetSelection(max(caret, wParam), wParam).
+                    let start = wp.min(doc.bytes.len());
+                    let caret = doc.caret().max(start);
+                    doc.set_selection(start, caret);
+                }
+                SCI_SETSELECTIONEND => {
+                    // SetSelection(wParam, min(anchor, wParam)).
+                    let end = wp.min(doc.bytes.len());
+                    let anchor = doc.anchor().min(end);
+                    doc.set_selection(anchor, end);
+                }
                 SCI_GETSELECTIONSTART => return doc.selection.start as isize,
                 SCI_GETSELECTIONEND => return doc.selection.end as isize,
+                SCI_GETTABINDENTS => return doc.tab_indents as isize,
+                SCI_SETTABINDENTS => doc.tab_indents = i32::from(wp != 0),
+                SCI_GETBACKSPACEUNINDENTS => return doc.backspace_unindents as isize,
+                SCI_SETBACKSPACEUNINDENTS => doc.backspace_unindents = i32::from(wp != 0),
+                SCI_SETUSETABS => doc.use_tabs = wp != 0,
+                SCI_SETINDENT => {
+                    doc.indent = wp as i32;
+                }
+                SCI_GETLINEINDENTATION => {
+                    return line_indentation(&doc.bytes, &line_starts(&doc.bytes), wp, doc.tab_width)
+                        .unwrap_or(0) as isize
+                }
+                SCI_GETLINEINDENTPOSITION => {
+                    let starts = line_starts(&doc.bytes);
+                    let Some(&start) = starts.get(wp) else { return 0 };
+                    let line_end = starts
+                        .get(wp + 1)
+                        .map_or(doc.bytes.len(), |next| *next);
+                    let mut pos = start;
+                    while pos < line_end
+                        && matches!(doc.bytes[pos], b' ' | b'\t')
+                    {
+                        pos += 1;
+                    }
+                    return pos as isize;
+                }
+                SCI_GETCOLUMN => {
+                    let pos = wp.min(doc.bytes.len());
+                    let starts = line_starts(&doc.bytes);
+                    let line = starts.partition_point(|start| *start <= pos).saturating_sub(1);
+                    let line_start = starts.get(line).copied().unwrap_or(0);
+                    return column_of(&doc.bytes[line_start..pos], doc.tab_width) as isize;
+                }
+                SCI_SETCODEPAGE => {
+                    // ScintillaWin accepts 0 and 65001 plus DBCS code pages
+                    // (932, 936, 949, 950, 1361).
+                    if matches!(wp, 0 | 65001 | 932 | 936 | 949 | 950 | 1361) {
+                        doc.code_page = wp as i32;
+                    }
+                }
+                SCI_GETCARETWIDTH => return doc.caret_width as isize,
+                SCI_SETCARETWIDTH => doc.caret_width = (wp as i32).clamp(0, 20),
+                SCI_GETCARETPERIOD => return doc.caret_period as isize,
+                SCI_SETCARETPERIOD => doc.caret_period = wp as i32,
+                SCI_GETCARETSTYLE => return doc.caret_style as isize,
+                SCI_SETCARETSTYLE => {
+                    let style = wp as i32;
+                    doc.caret_style = if style <= 0x132 { style } else { 1 };
+                }
+                SCI_GETCARETLINEVISIBLE => return doc.caret_line_visible as isize,
+                SCI_SETCARETLINEVISIBLE => {
+                    doc.caret_line_visible = i32::from(wp != 0);
+                }
+                SCI_GETCARETLINEVISIBLEALWAYS => {
+                    return doc.caret_line_visible_always as isize
+                }
+                SCI_SETCARETLINEVISIBLEALWAYS => {
+                    doc.caret_line_visible_always = i32::from(wp != 0)
+                }
+                SCI_GETCARETLINEFRAME => return doc.caret_line_frame as isize,
+                SCI_SETCARETLINEFRAME => doc.caret_line_frame = wp as i32,
+                SCI_GETSELECTIONLAYER => return doc.selection_layer as isize,
+                SCI_SETSELECTIONLAYER => {
+                    let layer = wp as i32;
+                    if (0..=2).contains(&layer) {
+                        doc.selection_layer = layer;
+                    }
+                }
+                SCI_GETCARETLINELAYER => return doc.caret_line_layer as isize,
+                SCI_SETCARETLINELAYER => {
+                    let layer = wp as i32;
+                    if (0..=2).contains(&layer) {
+                        doc.caret_line_layer = layer;
+                    }
+                }
+                SCI_GETCARETSTICKY => return doc.caret_sticky as isize,
+                SCI_SETCARETSTICKY => {
+                    let sticky = wp as i32;
+                    if (0..=2).contains(&sticky) {
+                        doc.caret_sticky = sticky;
+                    }
+                }
+                SCI_GETEDGECOLUMN => return doc.edge_column as isize,
+                SCI_SETEDGECOLUMN => doc.edge_column = wp as i32,
+                SCI_GETEDGEMODE => return doc.edge_mode as isize,
+                SCI_SETEDGEMODE => doc.edge_mode = wp as i32,
+                SCI_GETSTATUS => return doc.status as isize,
+                SCI_SETSTATUS => doc.status = wp as i32,
+                SCI_GETINDICATORCURRENT => return doc.indicator_current as isize,
+                SCI_SETINDICATORCURRENT => {
+                    doc.indicator_current = wp as i32;
+                    doc.indicator_value = 1;
+                }
+                SCI_GETINDICATORVALUE => return doc.indicator_value as isize,
+                SCI_SETINDICATORVALUE => {
+                    doc.indicator_value = if wp == 0 { 1 } else { wp as i32 };
+                }
+                SCI_GETSELECTIONMODE => return doc.selection_mode as isize,
+                SCI_SETSELECTIONMODE => {
+                    let mode = wp as i32;
+                    // Invalid modes fall back to stream like SelTypeFromMode.
+                    doc.selection_mode = if (0..=3).contains(&mode) { mode } else { 0 };
+                }
+                SCI_GETMULTIPLESELECTION => return doc.multiple_selection as isize,
+                SCI_SETMULTIPLESELECTION => {
+                    doc.multiple_selection = i32::from(wp != 0);
+                }
+                SCI_GETADDITIONALSELECTIONTYPING => {
+                    return doc.additional_selection_typing as isize
+                }
+                SCI_SETADDITIONALSELECTIONTYPING => {
+                    doc.additional_selection_typing = i32::from(wp != 0);
+                }
+                SCI_GETMOUSESELECTIONRECTANGULARSWITCH => {
+                    return doc.mouse_selection_rectangular_switch as isize
+                }
+                SCI_SETMOUSESELECTIONRECTANGULARSWITCH => {
+                    doc.mouse_selection_rectangular_switch = i32::from(wp != 0);
+                }
+                SCI_GETVIRTUALSPACEOPTIONS => return doc.virtual_space_options as isize,
+                SCI_SETVIRTUALSPACEOPTIONS => doc.virtual_space_options = wp as i32,
+                SCI_GETMULTIPASTE => return doc.multi_paste as isize,
+                SCI_SETMULTIPASTE => doc.multi_paste = wp as i32,
+                SCI_GETPOSITIONCACHE => return doc.position_cache as isize,
+                SCI_SETPOSITIONCACHE => doc.position_cache = wp as i32,
+                SCI_GETSCROLLWIDTH => return doc.scroll_width as isize,
+                SCI_SETSCROLLWIDTH => {
+                    if wp > 0 {
+                        doc.scroll_width = wp as i32;
+                    }
+                }
+                SCI_GETSCROLLWIDTHTRACKING => return doc.scroll_width_tracking as isize,
+                SCI_SETSCROLLWIDTHTRACKING => {
+                    doc.scroll_width_tracking = i32::from(wp != 0)
+                }
+                SCI_GETENDATLASTLINE => return doc.end_at_last_line as isize,
+                SCI_SETENDATLASTLINE => doc.end_at_last_line = i32::from(wp != 0),
+                SCI_GETLINESTATE => return 0,
+                SCI_GETLINEVISIBLE => {
+                    let line = wp;
+                    let count = line_starts(&doc.bytes).len();
+                    return isize::from(line < count);
+                }
                 SCI_GETTEXTRANGE | SCI_GETTEXTRANGEFULL if lp != 0 => {
                     let range = &*(lp as *const TextRange);
                     let Ok(start) = usize::try_from(range.start) else {
@@ -1060,7 +1587,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                         if !(text.is_empty() && doc.bytes.is_empty()) {
                             doc.record_undo(0);
                             doc.bytes = text;
-                            doc.selection = 0..0;
+                            doc.set_caret(0);
                             doc.commit_undo();
                         }
                     }
@@ -1079,7 +1606,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 }
                 SCI_GETTEXTLENGTH => return doc.bytes.len() as isize,
                 SCI_GETCURLINE => {
-                    let caret = doc.selection.end.min(doc.bytes.len());
+                    let caret = doc.caret();
                     let line_start = doc.bytes[..caret]
                         .iter()
                         .rposition(|byte| *byte == b'\n')
@@ -1108,8 +1635,8 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 }
                 SCI_GETTABWIDTH => return doc.tab_width as isize,
                 SCI_GETUSETABS => return isize::from(doc.use_tabs),
-                SCI_GETINDENT => return 0,
-                SCI_GETCODEPAGE => return 65001,
+                SCI_GETINDENT => return doc.indent as isize,
+                SCI_GETCODEPAGE => return doc.code_page as isize,
                 SCI_GETWRAPMODE => return doc.wrap_mode as isize,
                 SCI_SETWRAPMODE => {
                     doc.wrap_mode = if wp == 0 { 0 } else { 1 };
@@ -1164,15 +1691,13 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     if !doc.read_only {
                         let converted = convert_eols(&doc.bytes, wp as i32);
                         if converted != doc.bytes {
-                            let caret = doc.selection.end.min(doc.bytes.len());
+                            let caret = doc.caret();
                             doc.record_undo(caret);
                             doc.bytes = converted;
-                            let len = doc.bytes.len();
-                            doc.selection = doc.selection.start.min(len)..doc.selection.end.min(len);
+                            doc.clamp_selection();
                             doc.commit_undo();
                         } else {
-                            let len = doc.bytes.len();
-                            doc.selection = doc.selection.start.min(len)..doc.selection.end.min(len);
+                            doc.clamp_selection();
                         }
                     }
                 }
@@ -1194,8 +1719,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                         .map_or(-1, |&byte| byte as isize);
                 }
                 SCI_TARGETFROMSELECTION => {
-                    doc.target = doc.selection.start.min(doc.selection.end)
-                        ..doc.selection.start.max(doc.selection.end);
+                    doc.target = doc.selection.start..doc.selection.end;
                 }
                 SCI_GETTARGETTEXT if lp != 0 => {
                     let selected = doc.bytes.get(doc.target.clone()).unwrap_or(&[]);
@@ -1221,13 +1745,13 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                         doc.record_undo(start);
                         doc.bytes.splice(start..end, replacement.iter().copied());
                         let caret = start + replacement.len();
-                        doc.selection = caret..caret;
+                        doc.set_caret(caret);
                         doc.commit_undo();
                     } else {
                         let caret = start + replacement.len();
-                        doc.selection = caret..caret;
+                        doc.set_caret(caret);
                     }
-                    let caret = doc.selection.end;
+                    let caret = doc.caret();
                     doc.target = caret..caret;
                     return replacement.len() as isize;
                 }
@@ -1239,11 +1763,11 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     } else {
                         (lp as usize).min(doc.bytes.len())
                     };
-                    doc.selection = anchor..caret;
+                    doc.set_selection(anchor, caret);
                 }
-                SCI_GETCURRENTPOS => return doc.selection.end as isize,
+                SCI_GETCURRENTPOS => return doc.caret() as isize,
                 SCI_INSERTTEXT if lp != 0 => {
-                    let caret = doc.selection.end;
+                    let caret = doc.caret();
                     let position = if wp == usize::MAX { caret } else { wp };
                     if position <= doc.bytes.len() && !doc.read_only {
                         let insertion = CStr::from_ptr(lp as *const c_char).to_bytes();
@@ -1256,10 +1780,10 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                             } else {
                                 caret
                             };
-                            doc.selection = caret..caret;
+                            doc.set_caret(caret);
                             doc.commit_undo();
                         } else {
-                            doc.selection = caret..caret;
+                            doc.set_caret(caret);
                         }
                     }
                 }
@@ -1274,17 +1798,17 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 }
                 SCI_ADDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
                     let insertion = slice::from_raw_parts(lp as *const u8, wp);
-                    let position = doc.selection.end.min(doc.bytes.len());
+                    let position = doc.caret().min(doc.bytes.len());
                     if !doc.read_only && !insertion.is_empty() {
                         doc.record_undo(position);
                         doc.bytes
                             .splice(position..position, insertion.iter().copied());
                         let caret = position + insertion.len();
-                        doc.selection = caret..caret;
+                        doc.set_caret(caret);
                         doc.commit_undo();
                     } else {
                         let caret = position + insertion.len();
-                        doc.selection = caret..caret;
+                        doc.set_caret(caret);
                     }
                 }
                 SCI_GETSELTEXT => {
@@ -1309,13 +1833,13 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                         doc.bytes
                             .splice(doc.selection.clone(), replacement.iter().copied());
                         let caret = start + replacement.len();
-                        doc.selection = caret..caret;
+                        doc.set_caret(caret);
                         doc.commit_undo();
                     } else {
                         // Clearing a non-empty selection still collapses it in
                         // Scintilla even when the read-only delete is refused.
                         let start = doc.selection.start.min(doc.selection.end);
-                        doc.selection = start..start;
+                        doc.set_caret(start);
                     }
                 }
                 _ => {}
@@ -1473,6 +1997,15 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         const IDM_FORMAT_TODOS: i32 = 45001;
         const IDM_FORMAT_TOUNIX: i32 = 45002;
         const IDM_FORMAT_TOMAC: i32 = 45003;
+        const IDM_FORMAT_ANSI: i32 = 45004;
+        const IDM_FORMAT_UTF_8: i32 = 45005;
+        const IDM_FORMAT_UTF_16BE: i32 = 45006;
+        const IDM_FORMAT_UTF_16LE: i32 = 45007;
+        const IDM_FORMAT_AS_UTF_8: i32 = 45008;
+        const IDM_TOOL_MD5_GENERATEINTOCLIPBOARD: i32 = 48503;
+        const IDM_TOOL_SHA256_GENERATEINTOCLIPBOARD: i32 = 48506;
+        const IDM_TOOL_SHA1_GENERATEINTOCLIPBOARD: i32 = 48509;
+        const IDM_TOOL_SHA512_GENERATEINTOCLIPBOARD: i32 = 48512;
         // IDM_LANG (+6000 from IDM) menu IDs mapped to LangType values.
         let menu_lang = match command {
             46002 => Some(2),   // IDM_LANG_C -> L_C
@@ -1545,6 +2078,79 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                     doc.wrap_visual_flags_location = 0;
                     doc.wrap_visual_flags = if doc.wrap_visual_flags == 0 { 1 } else { 0 };
                 }
+                // IDM_TOOL (+8500 from IDM): hash selection into clipboard.
+                IDM_TOOL_MD5_GENERATEINTOCLIPBOARD
+                | IDM_TOOL_SHA1_GENERATEINTOCLIPBOARD
+                | IDM_TOOL_SHA256_GENERATEINTOCLIPBOARD
+                | IDM_TOOL_SHA512_GENERATEINTOCLIPBOARD => {
+                    let start = doc.selection.start.min(doc.selection.end);
+                    let end = doc.selection.start.max(doc.selection.end);
+                    if let Some(selected) = doc.bytes.get(start..end) {
+                        // Notepad++ hashes `strlen(selectedStr)`: bytes before
+                        // the first NUL.
+                        let text = match selected.iter().position(|byte| *byte == 0) {
+                            Some(index) => &selected[..index],
+                            None => selected,
+                        };
+                        if !text.is_empty() {
+                            let digest = match command {
+                                IDM_TOOL_MD5_GENERATEINTOCLIPBOARD => md5_hex(text),
+                                IDM_TOOL_SHA1_GENERATEINTOCLIPBOARD => {
+                                    use sha1::{Digest, Sha1};
+                                    Sha1::digest(text)
+                                        .iter()
+                                        .map(|byte| format!("{byte:02x}"))
+                                        .collect()
+                                }
+                                IDM_TOOL_SHA256_GENERATEINTOCLIPBOARD => {
+                                    use sha2::{Digest, Sha256};
+                                    Sha256::digest(text)
+                                        .iter()
+                                        .map(|byte| format!("{byte:02x}"))
+                                        .collect()
+                                }
+                                _ => {
+                                    use sha2::{Digest, Sha512};
+                                    Sha512::digest(text)
+                                        .iter()
+                                        .map(|byte| format!("{byte:02x}"))
+                                        .collect()
+                                }
+                            };
+                            unsafe {
+                                write_clipboard_wide(host_window_handle(), &digest);
+                            }
+                        }
+                    }
+                }
+                // Encoding menu mode changes (no BOM conversion on an
+                // unmodified, no-BOM buffer): update the Unicode mode like
+                // Notepad++ buffer setUnicodeMode without touching bytes.
+                IDM_FORMAT_ANSI | IDM_FORMAT_UTF_8 | IDM_FORMAT_UTF_16BE
+                | IDM_FORMAT_UTF_16LE | IDM_FORMAT_AS_UTF_8 => {
+                    let mode = match command {
+                        IDM_FORMAT_ANSI => 0,
+                        IDM_FORMAT_UTF_8 => 1,
+                        IDM_FORMAT_UTF_16BE => 2,
+                        IDM_FORMAT_UTF_16LE => 3,
+                        _ => 4,
+                    };
+                    // ANSI only marks dirty when converting from UTF-8 no-BOM;
+                    // other modes mark dirty when the mode changes.
+                    let should_be_dirty = if command == IDM_FORMAT_ANSI {
+                        doc.encoding != 4
+                    } else if command == IDM_FORMAT_AS_UTF_8 {
+                        doc.encoding != 0
+                    } else {
+                        true
+                    };
+                    if doc.encoding != mode {
+                        doc.encoding = mode;
+                        if should_be_dirty {
+                            doc.buffer_dirty = true;
+                        }
+                    }
+                }
                 IDM_FORMAT_TODOS | IDM_FORMAT_TOUNIX | IDM_FORMAT_TOMAC => {
                     let mode = if command == IDM_FORMAT_TODOS {
                         0
@@ -1558,22 +2164,16 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                     if !doc.read_only {
                         let converted = convert_eols(&doc.bytes, mode);
                         if converted != doc.bytes {
-                            let caret = doc.selection.end.min(doc.bytes.len());
+                            let caret = doc.caret();
                             doc.record_undo(caret);
                             doc.bytes = converted;
-                            let len = doc.bytes.len();
-                            doc.selection =
-                                doc.selection.start.min(len)..doc.selection.end.min(len);
+                            doc.clamp_selection();
                             doc.commit_undo();
                         } else {
-                            let len = doc.bytes.len();
-                            doc.selection =
-                                doc.selection.start.min(len)..doc.selection.end.min(len);
+                            doc.clamp_selection();
                         }
                     } else {
-                        let len = doc.bytes.len();
-                        doc.selection =
-                            doc.selection.start.min(len)..doc.selection.end.min(len);
+                        doc.clamp_selection();
                     }
                 }
                 _ => {}
@@ -1972,11 +2572,9 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             else {
                 return 0;
             };
-            let clamp = doc.bytes.len().min(bytes.len());
             doc.bytes = bytes;
             doc.modified = false;
-            doc.selection =
-                (doc.selection.start.min(clamp))..(doc.selection.end.min(clamp));
+            doc.clamp_selection();
             doc.target = 0..0;
             1
         });
@@ -2459,7 +3057,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             let Some(doc) = views.documents[views.active].as_ref() else {
                 return 0;
             };
-            let (line, column) = caret_line_and_column(&doc.bytes, doc.selection.end, 4);
+            let (line, column) = caret_line_and_column(&doc.bytes, doc.caret(), 4);
             if msg == NPPM_GETCURRENTLINE { line } else { column }
         });
     }
@@ -2475,7 +3073,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                 let end = doc.selection.start.max(doc.selection.end).min(doc.bytes.len());
                 String::from_utf8_lossy(&doc.bytes[start..end]).into_owned()
             } else {
-                String::from_utf8_lossy(&line_bytes_around(&doc.bytes, doc.selection.end))
+                String::from_utf8_lossy(&line_bytes_around(&doc.bytes, doc.caret()))
                     .into_owned()
             }
         });
@@ -2885,12 +3483,14 @@ unsafe fn run_view_command(
                 PluginDocument {
                     bytes,
                     selection: 0..0,
+                    caret_at_end: true,
                     target: 0..0,
                     lang,
                     path,
                     encoding,
                     format,
                     modified: false,
+                    buffer_dirty: false,
                     eol_mode,
                     wrap_mode: 0,
                     zoom: 0,
@@ -2906,6 +3506,34 @@ unsafe fn run_view_command(
                     tab_width: 4,
                     use_tabs: true,
                     read_only: false,
+                    indent: 0,
+                    tab_indents: 1,
+                    backspace_unindents: 0,
+                    code_page: 65001,
+                    caret_width: 1,
+                    caret_period: 600,
+                    caret_style: 1,
+                    caret_line_visible: 1,
+                    caret_line_visible_always: 1,
+                    caret_line_frame: 0,
+                    selection_layer: 0,
+                    caret_line_layer: 0,
+                    caret_sticky: 0,
+                    edge_column: 0,
+                    edge_mode: 0,
+                    status: 0,
+                    indicator_current: 0,
+                    indicator_value: 1,
+                    selection_mode: 0,
+                    multiple_selection: 1,
+                    additional_selection_typing: 1,
+                    mouse_selection_rectangular_switch: 1,
+                    virtual_space_options: 1,
+                    multi_paste: 1,
+                    position_cache: 1024,
+                    scroll_width: 1,
+                    scroll_width_tracking: 1,
+                    end_at_last_line: 1,
                     history: vec![(savepoint, 0..0, 0)],
                     history_pos: 0,
                     savepoint_pos: 0,
@@ -2916,7 +3544,7 @@ unsafe fn run_view_command(
     documents[active]
         .as_mut()
         .ok_or("Active Scintilla document missing")?
-        .selection = selection;
+        .set_selection(selection.start, selection.end);
     VIEWS.with(|slot| {
         *slot.borrow_mut() = Some(ViewContext {
             windows: [window.0, secondary_handle],
