@@ -2505,12 +2505,6 @@ def main():
                         check=True, timeout=120)
                     return
                 if args.plugin_commands:
-                    import tempfile as _tempfile
-                    _trace = Path(_tempfile.gettempdir()) / "rnp-commands-trace.txt"
-                    try:
-                        _trace.unlink()
-                    except OSError:
-                        pass
                     unbound_command = find_command(user.GetMenu(frame),
                                                    "Report parity unbound commands")
                     options_command = find_command(user.GetMenu(frame),
@@ -2520,14 +2514,12 @@ def main():
                     send(frame, 0x0111, unbound_command)
                     time.sleep(0.2)
                     unbound_bytes = contents()
-                    print(f"unbound command capture len={len(unbound_bytes)} alive={process.poll() is None} tail={unbound_bytes[40:160]!r}", flush=True)
+
                     (root / "commands-unbound.bin").write_bytes(unbound_bytes)
                     send(frame, 0x0111, options_command)
                     time.sleep(0.2)
                     options_bytes = contents()
-                    print(f"scintilla options capture len={len(options_bytes)} alive={process.poll() is None} tail={options_bytes[40:160]!r}", flush=True)
-                    if _trace.exists():
-                        print(f"command trace: {_trace.read_text()!r}", flush=True)
+
                     (root / "commands-options.bin").write_bytes(options_bytes)
                     print("Notepad++ v8.8.8 unbound command fixtures captured", flush=True)
                     subprocess.run([

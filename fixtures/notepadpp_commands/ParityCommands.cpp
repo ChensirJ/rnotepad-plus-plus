@@ -110,7 +110,6 @@ static void reportUnboundCommands() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
     std::string report;
-    trace("begin");
     SendMessageW(view, SCI_SETREADONLY, 0, 0);
 
     // Tool hash commands write lowercase hex into the clipboard. Empty
@@ -130,38 +129,29 @@ static void reportUnboundCommands() {
         {IDM_TOOL_SHA512_GENERATEINTOCLIPBOARD, "sha512"},
     };
     for (const auto &entry : hashes) {
-        trace(entry.second);
         seedClipboard(L"seed");
         const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
-        trace("hash_done");
         report += std::string("\n<hash ") + entry.second +
             " result=" + std::to_string(result) +
             " clipboard=" + clipboardText() + ">";
     }
     SendMessageW(view, SCI_SETSEL, alpha, alpha);
-    trace("empty_hash");
     seedClipboard(L"seed");
     const auto emptyResult = SendMessageW(
         frame, NPPM_MENUCOMMAND, 0, IDM_TOOL_MD5_GENERATEINTOCLIPBOARD);
     report += "\n<hash empty result=" + std::to_string(emptyResult) +
         " clipboard=" + clipboardText() + ">";
 
-    trace("before_append1");
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
-    trace("after_append1");
 
     // Window MRU menu commands on a single-tab view keep the active buffer
     // and its bytes unchanged.
     report.clear();
-    trace("buffer_before");
     const auto bufferBefore = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
-    trace("buffer_after");
     for (const auto &entry : {std::pair{IDM_WINDOW_MRU_FIRST, "mru_first"},
                               std::pair{IDM_WINDOW_MRU_LIMIT, "mru_limit"}}) {
-        trace(entry.second);
         const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, entry.first);
-        trace("window_done");
         report += std::string("\n<window ") + entry.second +
             " result=" + std::to_string(result) +
             " bufferSame=" +
@@ -172,11 +162,10 @@ static void reportUnboundCommands() {
     // Encoding menu mode switches and NPPM_GETBUFFERENCODING readback. The
     // document bytes stay unchanged for these no-BOM Unicode mode switches.
     const auto mode = [&]() {
-        return std::to_string(SendMessageW(frame, NPPM_GETBUFFERENCODING, 1, 0));
+        return std::to_string(SendMessageW(frame, NPPM_GETBUFFERENCODING, bufferBefore, 0));
     };
     report += "\n<encoding initial=" + mode() +
         " len=" + std::to_string(SendMessageW(view, SCI_GETLENGTH, 0, 0)) + ">";
-    trace("encoding_loop");
     for (const auto &entry : {std::pair{IDM_FORMAT_AS_UTF_8, "as_utf8"},
                               std::pair{IDM_FORMAT_UTF_8, "utf8"},
                               std::pair{IDM_FORMAT_AS_UTF_8, "utf8_nobom"}}) {
@@ -188,10 +177,8 @@ static void reportUnboundCommands() {
     }
 
     report += "\n";
-    trace("before_append2");
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));
-    trace("after_append2");
 }
 
 static std::string state(const char *label) {
