@@ -1165,3 +1165,107 @@ fn notepadpp_view_menu_parity() {
     );
     println!("Notepad++ v8.8.8 unbound View and Format menu commands match in both hosts");
 }
+
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[test]
+#[ignore = "requires the Windows CI-built state probe DLL and Notepad++ output"]
+fn notepadpp_plugin_state_parity() {
+    use rnotepad_plus_plus::{
+        editor::EditorState,
+        notepadpp_plugin::{run_command_with_documents, run_command_with_encoding},
+    };
+
+    let oracle = std::path::PathBuf::from(std::env::var_os("RNP_PLUGIN_STATE_ORACLE").unwrap());
+    let dll = std::path::PathBuf::from(std::env::var_os("RNP_PLUGIN_STATE_DLL").unwrap());
+    let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
+    let official = std::fs::read(oracle.join("plugin-state-edited.bin")).unwrap();
+    assert!(official.starts_with(fixture.as_bytes()));
+
+    // The Scintilla state command resets the document with SCI_SETTEXT, so it
+    // is compared separately from the language report that follows it.
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    let mut documents = [fixture.to_string(), String::new()];
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity scintilla state",
+            &mut documents,
+            0,
+            fixture.len()..fixture.len(),
+            [None, None],
+            Some(0),
+        )
+    }
+    .unwrap();
+    editor.active_document_mut().text = documents[0].clone();
+    let state_official = std::fs::read(oracle.join("plugin-state-scintilla.bin")).unwrap();
+    let actual_state = editor.active_document().text.clone();
+    if actual_state.as_bytes() != state_official.as_slice() {
+        let start = actual_state.find("<settext").unwrap_or(0);
+        let expected_start = state_official
+            .windows(8)
+            .position(|w| w == b"<settext")
+            .unwrap_or(0);
+        panic!(
+            "scintilla state report differs\nbranch: {}\nofficial: {}",
+            &actual_state[start..],
+            String::from_utf8_lossy(&state_official[expected_start..])
+        );
+    }
+
+    let mut editor = EditorState::new();
+    editor.active_document_mut().text = fixture.into();
+    let mut documents = [fixture.to_string(), String::new()];
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity language menus",
+            &mut documents,
+            0,
+            0..0,
+            [None, None],
+            Some(0),
+        )
+    }
+    .unwrap();
+    editor.active_document_mut().text = documents[0].clone();
+    assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
+    let actual = editor.active_document().text.clone();
+    for expected in [
+        "<langstate initial lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=40 modify=0>",
+        "<menucmd result=1>",
+        "<langstate cpp lang=3 bufferLang=3 tabwidth=4 usetabs=1 indent=2 len=40 modify=0>",
+        "<langstate python lang=22 bufferLang=22 tabwidth=4 usetabs=0 indent=2 len=40 modify=0>",
+        "<langstate yaml lang=49 bufferLang=49 tabwidth=4 usetabs=0 indent=3 len=40 modify=0>",
+        "<langstate rust lang=81 bufferLang=81 tabwidth=4 usetabs=1 indent=2 len=40 modify=0>",
+        "<langstate text lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=40 modify=0>",
+    ] {
+        assert!(
+            actual.contains(expected),
+            "missing language menu state: {expected}\n{actual}"
+        );
+    }
+    // Sanity-check the Sci_GETTEXT / curline / undo / savepoint assertions
+    // captured in the state report.
+    for expected in [
+        "<settext result=1>",
+        "state after_reset len=12 textlen=12 modify=0 canundo=0 canredo=0 sel=0..0 empty=1 caret=0 readonly=0",
+        "state after_replace len=12 textlen=12 modify=1 canundo=1 canredo=0 sel=5..5 empty=1 caret=5",
+        "state after_undo len=12 textlen=12 modify=0 canundo=0 canredo=1",
+        "state after_redo len=12 textlen=12 modify=1 canundo=1 canredo=0",
+        "state after_savepoint len=12 textlen=12 modify=0 canundo=1 canredo=0",
+        "state after_emptyundo len=5 textlen=5 modify=0 canundo=0 canredo=0",
+        "readonly settext=1",
+        "state readonly_blocked len=5 textlen=5 modify=0 canundo=0 canredo=0 sel=0..0 empty=1 caret=0 readonly=1",
+        "state caret_beta len=12 textlen=12 modify=0 canundo=0 canredo=0 sel=7..7 empty=1 caret=7 readonly=0 curline=5:",
+        "<tabwidth changed=8 usetabs=1>",
+        "<tabwidth restored=4>",
+    ] {
+        assert!(
+            actual_state.contains(expected),
+            "missing scintilla state row: {expected}\n{actual_state}"
+        );
+    }
+    println!("Notepad++ v8.8.8 plugin state messages and unbound Language menus match in both hosts");
+}

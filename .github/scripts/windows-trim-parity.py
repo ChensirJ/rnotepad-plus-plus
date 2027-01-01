@@ -101,6 +101,7 @@ def main():
     mode.add_argument("--scintilla-actions", action="store_true")
     mode.add_argument("--host-metadata", action="store_true")
     mode.add_argument("--view-menus", action="store_true")
+    mode.add_argument("--plugin-state", action="store_true")
     mode.add_argument("--non-edit-accelerators", action="store_true")
     mode.add_argument("--accelerator-effects", action="store_true")
     mode.add_argument("--rights", action="store_true")
@@ -326,6 +327,8 @@ def main():
         if args.accelerator_effects:
             fixture = b"int main() {\n  if (x) {\n    y();\n  }\n  z();\n}\n"
             document = document_dir / "effects.cpp"
+        if args.plugin_state:
+            document = document_dir / "state.txt"
         if args.encoding_boundaries:
             fixture = b"caf\xe9\r\nsecond\n"
             document = document_dir / "windows1252.txt"
@@ -377,6 +380,8 @@ def main():
             plugin_fixtures = [("host", "ParityHost")]
         elif args.view_menus:
             plugin_fixtures = [("menus", "ParityMenus")]
+        elif args.plugin_state:
+            plugin_fixtures = [("state", "ParityState")]
         elif args.rights:
             plugin_fixtures = [("rights", "ParityRights")]
         elif args.gui_native_plugin:
@@ -2472,6 +2477,28 @@ def main():
                         "notepadpp_view_menu_parity", "--", "--exact", "--ignored", "--nocapture",
                     ], env={**os.environ, "RNP_VIEW_MENU_ORACLE": str(root),
                             "RNP_VIEW_MENU_DLL": str(plugins["menus"])},
+                        check=True, timeout=120)
+                    return
+                if args.plugin_state:
+                    state_command = find_command(user.GetMenu(frame),
+                                                 "Report parity scintilla state")
+                    lang_command = find_command(user.GetMenu(frame),
+                                                "Report parity language menus")
+                    if state_command is None or lang_command is None:
+                        raise RuntimeError("Notepad++ did not register the state probe commands")
+                    send(frame, 0x0111, state_command)
+                    time.sleep(0.2)
+                    state_bytes = contents()
+                    send(frame, 0x0111, lang_command)
+                    time.sleep(0.2)
+                    (root / "plugin-state-edited.bin").write_bytes(contents())
+                    (root / "plugin-state-scintilla.bin").write_bytes(state_bytes)
+                    print("Notepad++ v8.8.8 plugin state fixtures captured", flush=True)
+                    subprocess.run([
+                        "cargo", "test", "--test", "native_plugin_workflow",
+                        "notepadpp_plugin_state_parity", "--", "--exact", "--ignored", "--nocapture",
+                    ], env={**os.environ, "RNP_PLUGIN_STATE_ORACLE": str(root),
+                            "RNP_PLUGIN_STATE_DLL": str(plugins["state"])},
                         check=True, timeout=120)
                     return
                 if args.dual_view:

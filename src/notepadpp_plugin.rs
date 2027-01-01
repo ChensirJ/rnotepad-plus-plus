@@ -61,6 +61,21 @@ const SCI_SETWRAPVISUALFLAGS: u32 = 2460;
 const SCI_GETWRAPVISUALFLAGS: u32 = 2461;
 const SCI_SETWRAPVISUALFLAGSLOCATION: u32 = 2462;
 const SCI_GETWRAPVISUALFLAGSLOCATION: u32 = 2463;
+const SCI_GETSTYLEAT: u32 = 2010;
+const SCI_SETSAVEPOINT: u32 = 2014;
+const SCI_CANREDO: u32 = 2016;
+const SCI_GETCURLINE: u32 = 2027;
+const SCI_SETTABWIDTH: u32 = 2036;
+const SCI_GETREADONLY: u32 = 2140;
+const SCI_SETREADONLY: u32 = 2171;
+const SCI_CANUNDO: u32 = 2174;
+const SCI_EMPTYUNDOBUFFER: u32 = 2175;
+const SCI_UNDO: u32 = 2176;
+const SCI_SETTEXT: u32 = 2181;
+const SCI_GETTEXT: u32 = 2182;
+const SCI_GETTEXTLENGTH: u32 = 2183;
+const SCI_REDO: u32 = 2011;
+const SCI_GETSELECTIONEMPTY: u32 = 2650;
 const NPPM_MENUCOMMAND: u32 = 2072;
 const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
@@ -193,6 +208,77 @@ struct PluginDocument {
     white_space_shown: bool,
     eol_shown: bool,
     all_characters_shown: bool,
+    tab_width: i32,
+    use_tabs: bool,
+    read_only: bool,
+    history: Vec<(Vec<u8>, Range<usize>, usize)>,
+    history_pos: usize,
+    savepoint_pos: usize,
+}
+
+impl PluginDocument {
+    fn refresh_modified(&mut self) {
+        self.modified = self.history_pos != self.savepoint_pos;
+    }
+    fn record_undo(&mut self, undo_caret: usize) {
+        self.history.truncate(self.history_pos + 1);
+        self.history
+            .push((self.bytes.clone(), self.selection.clone(), undo_caret));
+        self.history_pos = self.history.len() - 1;
+    }
+    fn commit_undo(&mut self) {
+        if let Some(entry) = self.history.get_mut(self.history_pos) {
+            entry.0 = self.bytes.clone();
+            entry.1 = self.selection.clone();
+        }
+        self.refresh_modified();
+    }
+    fn undo(&mut self) {
+        if self.history_pos > 0 {
+            let caret = self.history[self.history_pos].2;
+            self.history_pos -= 1;
+            self.bytes = self.history[self.history_pos].0.clone();
+            self.selection = caret..caret;
+            self.refresh_modified();
+        }
+    }
+    fn redo(&mut self) {
+        if self.history_pos + 1 < self.history.len() {
+            self.history_pos += 1;
+            let (bytes, selection, _) = self.history[self.history_pos].clone();
+            self.bytes = bytes;
+            self.selection = selection;
+            self.refresh_modified();
+        }
+    }
+    fn set_savepoint(&mut self) {
+        self.savepoint_pos = self.history_pos;
+        self.modified = false;
+    }
+    fn empty_undo_buffer(&mut self) {
+        self.history = vec![(self.bytes.clone(), self.selection.clone(), 0)];
+        self.history_pos = 0;
+        self.savepoint_pos = 0;
+        self.modified = false;
+    }
+    fn last_line_start(&self) -> usize {
+        self.bytes
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |index| index + 1)
+    }
+}
+
+fn apply_language(doc: &mut PluginDocument, lang: i32) {
+    doc.lang = lang;
+    // langs.model.xml tabSettings="132" for Python and YAML: tabSize 4,
+    // replace by spaces. All other default languages use Notepad++'s
+    // default tab size 4 with real tabs.
+    doc.tab_width = 4;
+    doc.use_tabs = !matches!(lang, 22 | 49);
+    if doc.indent_guides != 0 {
+        doc.indent_guides = initial_indent_guides(lang);
+    }
 }
 
 #[repr(C)]
@@ -791,7 +877,10 @@ fn convert_eols(bytes: &[u8], mode: i32) -> Vec<u8> {
 fn initial_indent_guides(lang: i32) -> i32 {
     // Python-style indentation languages use SC_IV_LOOKFORWARD (2); the rest
     // default to SC_IV_LOOKBOTH (3), matching ScintillaEditView.
-    if matches!(lang, 3 | 4 | 6 | 22 | 58 | 85) {
+    if matches!(
+        lang,
+        1 | 2 | 3 | 4 | 5 | 6 | 10 | 19 | 22 | 45 | 56 | 58 | 64 | 88
+    ) {
         2
     } else {
         3
@@ -852,6 +941,21 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             | SCI_GETWRAPVISUALFLAGS
             | SCI_SETWRAPVISUALFLAGSLOCATION
             | SCI_GETWRAPVISUALFLAGSLOCATION
+            | SCI_GETSTYLEAT
+            | SCI_SETSAVEPOINT
+            | SCI_CANREDO
+            | SCI_GETCURLINE
+            | SCI_SETTABWIDTH
+            | SCI_GETREADONLY
+            | SCI_SETREADONLY
+            | SCI_CANUNDO
+            | SCI_EMPTYUNDOBUFFER
+            | SCI_UNDO
+            | SCI_SETTEXT
+            | SCI_GETTEXT
+            | SCI_GETTEXTLENGTH
+            | SCI_REDO
+            | SCI_GETSELECTIONEMPTY
     ) {
         return VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -907,14 +1011,90 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     return (end - start) as isize;
                 }
                 SCI_GETSELECTIONS => return 1,
-                SCI_GETMODIFY => return doc.modified as isize,
-                // Notepad++ defaults: tab width 4, real tabs, indent 0, UTF-8
-                // document view, no wrapping, top line 0.
+                SCI_GETSELECTIONEMPTY => {
+                    return isize::from(doc.selection.start == doc.selection.end)
+                }
+                SCI_GETMODIFY => {
+                    doc.refresh_modified();
+                    return doc.modified as isize;
+                }
+                SCI_SETSAVEPOINT => doc.set_savepoint(),
+                SCI_CANUNDO => {
+                    return isize::from(!doc.read_only && doc.history_pos > 0)
+                }
+                SCI_CANREDO => {
+                    return isize::from(
+                        !doc.read_only && doc.history_pos + 1 < doc.history.len(),
+                    )
+                }
+                SCI_EMPTYUNDOBUFFER => doc.empty_undo_buffer(),
+                SCI_UNDO => {
+                    if !doc.read_only {
+                        doc.undo();
+                    }
+                }
+                SCI_REDO => {
+                    if !doc.read_only {
+                        doc.redo();
+                    }
+                }
+                SCI_GETREADONLY => return isize::from(doc.read_only),
+                SCI_SETREADONLY => doc.read_only = wp != 0,
+                SCI_GETSTYLEAT => return 0,
+                SCI_SETTEXT if lp != 0 => {
+                    if !doc.read_only {
+                        let text = CStr::from_ptr(lp as *const c_char).to_bytes().to_vec();
+                        if !(text.is_empty() && doc.bytes.is_empty()) {
+                            doc.record_undo(0);
+                            doc.bytes = text;
+                            doc.selection = 0..0;
+                            doc.commit_undo();
+                        }
+                    }
+                    return 1;
+                }
+                SCI_SETTEXT => return 0,
+                SCI_GETTEXT => {
+                    if lp == 0 {
+                        return doc.bytes.len() as isize;
+                    }
+                    let len = wp.min(doc.bytes.len());
+                    let output = lp as *mut u8;
+                    ptr::copy_nonoverlapping(doc.bytes.as_ptr(), output, len);
+                    output.add(len).write(0);
+                    return len as isize;
+                }
+                SCI_GETTEXTLENGTH => return doc.bytes.len() as isize,
+                SCI_GETCURLINE => {
+                    let caret = doc.selection.end.min(doc.bytes.len());
+                    let line_start = doc.bytes[..caret]
+                        .iter()
+                        .rposition(|byte| *byte == b'\n')
+                        .map_or(0, |index| index + 1);
+                    let line_end = line_ends(&doc.bytes)
+                        .find(|end| *end > line_start)
+                        .unwrap_or(doc.bytes.len());
+                    if lp == 0 {
+                        return (line_end - line_start) as isize;
+                    }
+                    let len = wp.min(line_end - line_start);
+                    let output = lp as *mut u8;
+                    ptr::copy_nonoverlapping(doc.bytes.as_ptr().add(line_start), output, len);
+                    output.add(len).write(0);
+                    return (caret - line_start) as isize;
+                }
+                SCI_SETTABWIDTH => {
+                    if wp > 0 {
+                        doc.tab_width = wp as i32;
+                    }
+                }
+                // Notepad++ defaults: indent 0, UTF-8 document view, no
+                // wrapping, top line 0.
                 SCI_GETFONTQUALITY => {
                     return FONT_QUALITY.with(|cell| *cell.borrow() as isize)
                 }
-                SCI_GETTABWIDTH => return 4,
-                SCI_GETUSETABS => return 1,
+                SCI_GETTABWIDTH => return doc.tab_width as isize,
+                SCI_GETUSETABS => return isize::from(doc.use_tabs),
                 SCI_GETINDENT => return 0,
                 SCI_GETCODEPAGE => return 65001,
                 SCI_GETWRAPMODE => return doc.wrap_mode as isize,
@@ -968,9 +1148,20 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 }
                 SCI_SETEOLMODE => doc.eol_mode = wp as i32,
                 SCI_CONVERTEOLS => {
-                    doc.bytes = convert_eols(&doc.bytes, wp as i32);
-                    doc.selection = doc.selection.start.min(doc.bytes.len())
-                        ..doc.selection.end.min(doc.bytes.len());
+                    if !doc.read_only {
+                        let converted = convert_eols(&doc.bytes, wp as i32);
+                        if converted != doc.bytes {
+                            let caret = doc.selection.end.min(doc.bytes.len());
+                            doc.record_undo(caret);
+                            doc.bytes = converted;
+                            let len = doc.bytes.len();
+                            doc.selection = doc.selection.start.min(len)..doc.selection.end.min(len);
+                            doc.commit_undo();
+                        } else {
+                            let len = doc.bytes.len();
+                            doc.selection = doc.selection.start.min(len)..doc.selection.end.min(len);
+                        }
+                    }
                 }
                 SCI_GETFIRSTVISIBLELINE => return 0,
                 SCI_LINEFROMPOSITION => {
@@ -1013,10 +1204,17 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                     };
                     let start = doc.target.start.min(doc.bytes.len());
                     let end = doc.target.end.min(doc.bytes.len()).max(start);
-                    doc.bytes.splice(start..end, replacement.iter().copied());
-                    doc.modified = true;
-                    let caret = start + replacement.len();
-                    doc.selection = caret..caret;
+                    if !doc.read_only {
+                        doc.record_undo(start);
+                        doc.bytes.splice(start..end, replacement.iter().copied());
+                        let caret = start + replacement.len();
+                        doc.selection = caret..caret;
+                        doc.commit_undo();
+                    } else {
+                        let caret = start + replacement.len();
+                        doc.selection = caret..caret;
+                    }
+                    let caret = doc.selection.end;
                     doc.target = caret..caret;
                     return replacement.len() as isize;
                 }
@@ -1034,32 +1232,47 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 SCI_INSERTTEXT if lp != 0 => {
                     let caret = doc.selection.end;
                     let position = if wp == usize::MAX { caret } else { wp };
-                    if position <= doc.bytes.len() {
+                    if position <= doc.bytes.len() && !doc.read_only {
                         let insertion = CStr::from_ptr(lp as *const c_char).to_bytes();
-                        doc.bytes
-                            .splice(position..position, insertion.iter().copied());
-                        doc.modified = true;
-                        let caret = if caret > position {
-                            caret + insertion.len()
+                        if !insertion.is_empty() {
+                            doc.record_undo(position);
+                            doc.bytes
+                                .splice(position..position, insertion.iter().copied());
+                            let caret = if caret > position {
+                                caret + insertion.len()
+                            } else {
+                                caret
+                            };
+                            doc.selection = caret..caret;
+                            doc.commit_undo();
                         } else {
-                            caret
-                        };
-                        doc.selection = caret..caret;
+                            doc.selection = caret..caret;
+                        }
                     }
                 }
                 SCI_APPENDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
-                    doc.bytes
-                        .extend_from_slice(slice::from_raw_parts(lp as *const u8, wp));
-                    doc.modified = true;
+                    if !doc.read_only {
+                        let start = doc.bytes.len();
+                        doc.record_undo(start);
+                        doc.bytes
+                            .extend_from_slice(slice::from_raw_parts(lp as *const u8, wp));
+                        doc.commit_undo();
+                    }
                 }
                 SCI_ADDTEXT if wp != 0 && wp <= isize::MAX as usize && lp != 0 => {
                     let insertion = slice::from_raw_parts(lp as *const u8, wp);
                     let position = doc.selection.end.min(doc.bytes.len());
-                    doc.bytes
-                        .splice(position..position, insertion.iter().copied());
-                    doc.modified = true;
-                    let caret = position + insertion.len();
-                    doc.selection = caret..caret;
+                    if !doc.read_only && !insertion.is_empty() {
+                        doc.record_undo(position);
+                        doc.bytes
+                            .splice(position..position, insertion.iter().copied());
+                        let caret = position + insertion.len();
+                        doc.selection = caret..caret;
+                        doc.commit_undo();
+                    } else {
+                        let caret = position + insertion.len();
+                        doc.selection = caret..caret;
+                    }
                 }
                 SCI_GETSELTEXT => {
                     let selected = &doc.bytes[doc.selection.clone()];
@@ -1072,11 +1285,20 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 }
                 SCI_REPLACESEL if lp != 0 => {
                     let replacement = CStr::from_ptr(lp as *const c_char).to_bytes();
-                    let caret = doc.selection.start + replacement.len();
-                    doc.bytes
-                        .splice(doc.selection.clone(), replacement.iter().copied());
-                    doc.modified = true;
-                    doc.selection = caret..caret;
+                    if !doc.read_only {
+                        let start = doc.selection.start.min(doc.selection.end);
+                        doc.record_undo(start);
+                        doc.bytes
+                            .splice(doc.selection.clone(), replacement.iter().copied());
+                        let caret = start + replacement.len();
+                        doc.selection = caret..caret;
+                        doc.commit_undo();
+                    } else {
+                        // Clearing a non-empty selection still collapses it in
+                        // Scintilla even when the read-only delete is refused.
+                        let start = doc.selection.start.min(doc.selection.end);
+                        doc.selection = start..start;
+                    }
                 }
                 _ => {}
             }
@@ -1233,10 +1455,34 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         const IDM_FORMAT_TODOS: i32 = 45001;
         const IDM_FORMAT_TOUNIX: i32 = 45002;
         const IDM_FORMAT_TOMAC: i32 = 45003;
+        // IDM_LANG (+6000 from IDM) menu IDs mapped to LangType values.
+        let menu_lang = match command {
+            46002 => Some(2),   // IDM_LANG_C -> L_C
+            46003 => Some(3),   // IDM_LANG_CPP -> L_CPP
+            46004 => Some(6),   // IDM_LANG_JAVA -> L_JAVA
+            46005 => Some(8),   // IDM_LANG_HTML -> L_HTML
+            46006 => Some(9),   // IDM_LANG_XML -> L_XML
+            46007 => Some(58),  // IDM_LANG_JS -> L_JAVASCRIPT
+            46008 => Some(1),   // IDM_LANG_PHP -> L_PHP
+            46010 => Some(20),  // IDM_LANG_CSS -> L_CSS
+            46012 => Some(22),  // IDM_LANG_PYTHON -> L_PYTHON
+            46016 => Some(0),   // IDM_LANG_TEXT -> L_TEXT
+            46020 => Some(17),  // IDM_LANG_SQL -> L_SQL
+            46049 => Some(49),  // IDM_LANG_YAML -> L_YAML
+            46057 => Some(57),  // IDM_LANG_JSON -> L_JSON
+            46080 => Some(81),  // IDM_LANG_RUST -> L_RUST
+            46084 => Some(85),  // IDM_LANG_TYPESCRIPT -> L_TYPESCRIPT
+            46091 => Some(92),  // IDM_LANG_TOML -> L_TOML
+            _ => None,
+        };
         VIEWS.with(|slot| {
             let mut slot = slot.borrow_mut();
             let Some(views) = slot.as_mut() else { return };
             let Some(doc) = views.documents[views.active].as_mut() else { return };
+            if let Some(lang) = menu_lang {
+                apply_language(doc, lang);
+                return;
+            }
             match command {
                 IDM_VIEW_WRAP => {
                     doc.wrap_mode = if doc.wrap_mode == 0 { 1 } else { 0 };
@@ -1291,9 +1537,26 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                     };
                     doc.format = mode;
                     doc.eol_mode = mode;
-                    doc.bytes = convert_eols(&doc.bytes, mode);
-                    let len = doc.bytes.len();
-                    doc.selection = doc.selection.start.min(len)..doc.selection.end.min(len);
+                    if !doc.read_only {
+                        let converted = convert_eols(&doc.bytes, mode);
+                        if converted != doc.bytes {
+                            let caret = doc.selection.end.min(doc.bytes.len());
+                            doc.record_undo(caret);
+                            doc.bytes = converted;
+                            let len = doc.bytes.len();
+                            doc.selection =
+                                doc.selection.start.min(len)..doc.selection.end.min(len);
+                            doc.commit_undo();
+                        } else {
+                            let len = doc.bytes.len();
+                            doc.selection =
+                                doc.selection.start.min(len)..doc.selection.end.min(len);
+                        }
+                    } else {
+                        let len = doc.bytes.len();
+                        doc.selection =
+                            doc.selection.start.min(len)..doc.selection.end.min(len);
+                    }
                 }
                 _ => {}
             }
@@ -1842,7 +2105,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             let Some(views) = borrow.as_mut() else { return 0 };
             let target = if wp == 1 { 0 } else if wp == 2 { 1 } else { return 0 };
             if let Some(doc) = views.documents[target].as_mut() {
-                doc.lang = lang;
+                apply_language(doc, lang);
                 return 1;
             }
             0
@@ -2137,7 +2400,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             let mut borrow = slot.borrow_mut();
             let Some(views) = borrow.as_mut() else { return 0 };
             if let Some(doc) = views.documents[views.active].as_mut() {
-                doc.lang = lp as i32;
+                apply_language(doc, lp as i32);
                 return 1;
             }
             0
@@ -2600,6 +2863,7 @@ unsafe fn run_view_command(
             text.map(|text| {
                 let bytes = text.as_bytes().to_vec();
                 let eol_mode = detect_eol_mode(&bytes);
+                let savepoint = bytes.clone();
                 PluginDocument {
                     bytes,
                     selection: 0..0,
@@ -2621,6 +2885,12 @@ unsafe fn run_view_command(
                     white_space_shown: false,
                     eol_shown: false,
                     all_characters_shown: false,
+                    tab_width: 4,
+                    use_tabs: true,
+                    read_only: false,
+                    history: vec![(savepoint, 0..0, 0)],
+                    history_pos: 0,
+                    savepoint_pos: 0,
                 }
             })
         })
