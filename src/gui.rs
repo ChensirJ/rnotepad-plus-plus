@@ -1079,14 +1079,19 @@ impl RNotepadApp {
     }
 
     fn set_editor_caret(&self, ctx: &egui::Context, offset: usize) {
+        self.set_editor_selection(ctx, offset, offset);
+    }
+
+    fn set_editor_selection(&self, ctx: &egui::Context, anchor: usize, caret: usize) {
         let id = egui::Id::new(("document-editor", self.state.active));
         let text = &self.state.active_document().text;
-        let index = text[..offset.min(text.len())].chars().count();
+        let index = |offset: usize| text[..offset.min(text.len())].chars().count();
         let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
         state
             .cursor
-            .set_char_range(Some(egui::text::CCursorRange::one(
-                egui::text::CCursor::new(index),
+            .set_char_range(Some(egui::text::CCursorRange::two(
+                egui::text::CCursor::new(index(anchor)),
+                egui::text::CCursor::new(index(caret)),
             )));
         state.store(ctx, id);
     }
@@ -3220,6 +3225,11 @@ impl eframe::App for RNotepadApp {
                                     self.case_sensitive,
                                     self.whole_word,
                                 );
+                                if replaced {
+                                    let (anchor, caret) =
+                                        self.cursor_set.positions.first().copied().unwrap_or((0, 0));
+                                    self.set_editor_selection(ctx, anchor, caret);
+                                }
                                 self.status = if replaced {
                                     "Replaced next match"
                                 } else {
@@ -3252,6 +3262,7 @@ impl eframe::App for RNotepadApp {
                                             |(offset, _)| start + offset,
                                         );
                                     self.cursor_set.positions = vec![(start, end)];
+                                    self.set_editor_selection(ctx, start, end);
                                     self.status = "Match selected".into();
                                 } else {
                                     self.status = "No match".into();
@@ -3284,6 +3295,7 @@ impl eframe::App for RNotepadApp {
                                             |(offset, _)| start + offset,
                                         );
                                     self.cursor_set.positions = vec![(start, end)];
+                                    self.set_editor_selection(ctx, start, end);
                                     self.status = "Match selected".into();
                                 } else {
                                     self.status = "No match".into();
@@ -3299,6 +3311,11 @@ impl eframe::App for RNotepadApp {
                                     self.case_sensitive,
                                     self.whole_word,
                                 );
+                                if replaced {
+                                    let (anchor, caret) =
+                                        self.cursor_set.positions.first().copied().unwrap_or((0, 0));
+                                    self.set_editor_selection(ctx, anchor, caret);
+                                }
                                 self.status = if replaced {
                                     "Replaced next match"
                                 } else {

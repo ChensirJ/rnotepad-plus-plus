@@ -4998,25 +4998,39 @@ impl EditorState {
         case_sensitive: bool,
         whole_word: bool,
     ) -> bool {
-        let from = cursors
-            .positions
-            .first()
-            .map_or(0, |(_, position)| *position);
+        let (anchor, caret) = cursors.positions.first().copied().unwrap_or((0, 0));
         let matches = self.find_all(query, case_sensitive, whole_word);
-        let Some(start) = matches
-            .iter()
-            .copied()
-            .find(|position| *position >= from)
-            .or_else(|| matches.first().copied())
-        else {
-            return false;
-        };
-        let end = self.active_document().text[start..]
+        let selection_start = anchor.min(caret);
+        let selection_end = anchor.max(caret);
+        let selected_match_end = self.active_document().text[selection_start..]
             .char_indices()
             .nth(query.chars().count())
             .map_or(self.active_document().text.len(), |(offset, _)| {
-                start + offset
+                selection_start + offset
             });
+        let (start, end) = if selection_start < selection_end
+            && selection_end == selected_match_end
+            && matches.contains(&selection_start)
+        {
+            (selection_start, selection_end)
+        } else {
+            let from = anchor.max(caret);
+            let Some(start) = matches
+                .iter()
+                .copied()
+                .find(|position| *position >= from)
+                .or_else(|| matches.first().copied())
+            else {
+                return false;
+            };
+            let end = self.active_document().text[start..]
+                .char_indices()
+                .nth(query.chars().count())
+                .map_or(self.active_document().text.len(), |(offset, _)| {
+                    start + offset
+                });
+            (start, end)
+        };
         let mut range = [(start, end)];
         self.replace_selections(&mut range, replacement);
         cursors.positions = vec![(start + replacement.len(), start + replacement.len())];
