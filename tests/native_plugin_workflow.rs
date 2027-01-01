@@ -1216,11 +1216,11 @@ fn notepadpp_plugin_commands_parity() {
         "missing md5 hash row: {actual_unbound}"
     );
     assert!(
-        actual_unbound.contains("<encoding initial=4 len=40>"),
+        actual_unbound.contains("<encoding initial=4 len=472>"),
         "missing encoding mode row: {actual_unbound}"
     );
     assert!(
-        actual_unbound.contains("<window copy_path result=1 bufferSame=1 len=40>"),
+        actual_unbound.contains("<window mru_limit result=1 bufferSame=1 len=472>"),
         "missing window menu row: {actual_unbound}"
     );
 
