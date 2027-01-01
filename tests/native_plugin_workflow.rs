@@ -1511,6 +1511,7 @@ fn notepadpp_plugin_commands_parity() {
         "<mtab restored result=1 index=0 active=main",
         "<encodesci beforeMode=1 encode=5 afterEncodeMode=5 encodeLenSame=1 decode=5 afterDecodeMode=5 decodeLenSame=1 invalidEncode=-1 invalidDecode=-1>",
         "<encodesci16 newResult=1 encode=3 encoded=680d0a:3 decode=3 raw=fffe68000d000a00:8 restore=1>",
+        "<tabmenu result=1 index=2 active=mtab-1.txt restore=1>",
     ] {
         assert!(
             multitab_actual.contains(expected),

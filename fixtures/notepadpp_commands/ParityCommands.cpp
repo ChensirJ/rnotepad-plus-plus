@@ -1269,7 +1269,8 @@ static std::string encodingSciUtf16Report(const std::wstring &originalPath) {
     // Notepad++ v8.8.8's UTF-8 -> UTF-16 conversion loop exits before its
     // one-past-the-end iterator read on a trailing multibyte sequence.
     const char rawUtf16[] = "\xFF\xFE\x68\x00\x0D\x00\x0A\x00";
-    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(rawUtf16));
+    SendMessageW(view, SCI_CLEARALL, 0, 0);
+    SendMessageW(view, SCI_ADDTEXT, sizeof(rawUtf16) - 1, reinterpret_cast<LPARAM>(rawUtf16));
     enc16Mark(originalPath, "encode");
     const auto encodeResult = SendMessageW(frame, NPPM_ENCODESCI, 0, 0);
     enc16Mark(originalPath, "gettext1");
@@ -1289,6 +1290,19 @@ static std::string encodingSciUtf16Report(const std::wstring &originalPath) {
         " raw=" + hexBytes(decodedRaw) + ":" + std::to_string(decodedRaw.size()) +
         " restore=" + std::to_string(restoreResult) + ">";
     return out;
+}
+
+static std::string tabContextMenuReport(const std::wstring &originalPath) {
+    const auto frame = host._nppHandle;
+    const auto result = SendMessageW(frame, NPPM_TRIGGERTABBARCONTEXTMENU, 0, 2);
+    const auto index = tabIndex();
+    const auto active = activeTabName(originalPath);
+    const auto restore = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
+        reinterpret_cast<LPARAM>(originalPath.c_str()));
+    return "\n<tabmenu result=" + std::to_string(result) +
+        " index=" + std::to_string(index) +
+        " active=" + active +
+        " restore=" + std::to_string(restore) + ">";
 }
 
 static void reportMultiTab() {
@@ -1414,6 +1428,7 @@ static void reportMultiTab() {
         " order=" + tabOrderPrimary(originalPath) + ">";
     report += encodingSciReport();
     report += encodingSciUtf16Report(originalPath);
+    report += tabContextMenuReport(originalPath);
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(),
                  reinterpret_cast<LPARAM>(report.data()));

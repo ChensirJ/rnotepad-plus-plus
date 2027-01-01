@@ -348,6 +348,7 @@ const NPPM_GETEXTERNALLEXERAUTOINDENTMODE: u32 = 2127;
 const NPPM_SETEXTERNALLEXERAUTOINDENTMODE: u32 = 2128;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
 const NPPM_ACTIVATEDOC: u32 = 2052;
+const NPPM_TRIGGERTABBARCONTEXTMENU: u32 = 2073;
 const NPPM_ENCODESCI: u32 = 2050;
 const NPPM_DECODESCI: u32 = 2051;
 const NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED: u32 = 2045;
@@ -7136,7 +7137,7 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         (lp as *mut i32).write(active as i32);
         return 1;
     }
-    if msg == NPPM_ACTIVATEDOC {
+    if msg == NPPM_ACTIVATEDOC || msg == NPPM_TRIGGERTABBARCONTEXTMENU {
         let requested_view = wp as i32;
         let index = lp;
         return VIEWS.with(|slot| {

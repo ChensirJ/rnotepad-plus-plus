@@ -288,6 +288,11 @@ def main():
                 if user.IsWindowVisible(dialog):
                     user.PostMessageW(dialog, 0x0010, 0, 0)  # WM_CLOSE
                     user.PostMessageW(dialog, 0x0111, 2, 0)  # WM_COMMAND IDCANCEL
+            for menu in windows(None, "#32768", process.pid):
+                if user.IsWindowVisible(menu):
+                    user.PostMessageW(menu, 0x001F, 0, 0)  # WM_CANCELMODE
+                    user.PostMessageW(menu, 0x0100, 0x1B, 0)  # WM_KEYDOWN VK_ESCAPE
+                    user.PostMessageW(menu, 0x0101, 0x1B, 0)  # WM_KEYUP VK_ESCAPE
             stop.wait(0.05)
 
     def answer_reload_dialogs(stop):
