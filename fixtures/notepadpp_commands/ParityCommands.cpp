@@ -127,6 +127,7 @@
 #define IDM_SETTING_PREFERENCE (IDM_SETTING + 11)
 #define IDM_SETTING_SHORTCUT_MAPPER_MACRO (IDM_SETTING + 16)
 #define IDM_SETTING_SHORTCUT_MAPPER_RUN (IDM_SETTING + 17)
+#define IDM_SETTING_PLUGINADM (IDM_SETTING + 15)
 #endif
 #ifndef IDM_EXECUTE
 #define IDM_EXECUTE (IDM + 9000)
@@ -1289,6 +1290,7 @@ static std::string dialogCommandsReport() {
     };
     fileDialogRow("importPlugin", IDM_SETTING_IMPORTPLUGIN);
     fileDialogRow("importThemes", IDM_SETTING_IMPORTSTYLETHEMES);
+    fileDialogRow("pluginsAdmin", IDM_SETTING_PLUGINADM);
     return out;
 }
 

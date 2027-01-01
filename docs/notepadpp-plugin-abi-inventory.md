@@ -231,8 +231,10 @@ box + list box) and a modeless dialog registered through
   timestamp, ascending/descending), Window copy/MRU no-ops and unbound Settings no-ops.
   Modal Settings/Run dialog commands (`IDM_SETTING_PREFERENCE`, shortcut mappers,
   `IDM_EXECUTE`) and `NPPM_LAUNCHFINDINFILESDLG` are oracle-compared through auto-closed
-  dialogs; plugin-admin/import file-copy dialogs (`IDM_SETTING_IMPORTPLUGIN`,
-  `IDM_SETTING_IMPORTSTYLETHEMES`) and `IDM_SETTING_OPENPLUGINSDIR` remain untested, and the
+  dialogs; plugin/theme import file dialogs (`IDM_SETTING_IMPORTPLUGIN`,
+  `IDM_SETTING_IMPORTSTYLETHEMES`) now match the cancel return/byte-preservation contract in run
+  [53216133300](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53216133300).
+  `IDM_SETTING_OPENPLUGINSDIR` and `IDM_SETTING_EDITCONTEXTMENU` remain untested, and the
   actual dialog contents/state opened by `NPPM_LAUNCHFINDINFILESDLG` are not compared.
   `NPPM_CREATESCINTILLAHANDLE` exposes a detached control over the bridge's Scintilla message
   subset (not a real Lexilla-configured Scintilla lexer control). Successful
