@@ -1209,7 +1209,7 @@ fn report_diff(actual: &[u8], official: &[u8]) -> String {
 fn notepadpp_plugin_commands_parity() {
     use rnotepad_plus_plus::{
         editor::EditorState,
-        notepadpp_plugin::run_command_with_documents,
+        notepadpp_plugin::{run_command_with_documents, run_command_with_documents_mode},
     };
 
     let oracle =
@@ -1387,7 +1387,7 @@ fn notepadpp_plugin_commands_parity() {
     let multitab_official = std::fs::read(oracle.join("commands-multitab.bin")).unwrap();
     let mut multitab_documents = [encoding_actual.clone(), String::new()];
     unsafe {
-        run_command_with_documents(
+        run_command_with_documents_mode(
             &dll,
             "Report parity multi-tab",
             &mut multitab_documents,
@@ -1395,6 +1395,8 @@ fn notepadpp_plugin_commands_parity() {
             0..0,
             [Some(&encoding_path_text), None],
             Some(0),
+            1,
+            0,
         )
     }
     .unwrap();

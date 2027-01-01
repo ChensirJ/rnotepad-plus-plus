@@ -8486,6 +8486,34 @@ pub unsafe fn run_command_with_documents(
     document_paths: [Option<&str>; 2],
     language: Option<i32>,
 ) -> Result<(), String> {
+    run_command_with_documents_mode(
+        path,
+        name,
+        documents,
+        active,
+        selection,
+        document_paths,
+        language,
+        4,
+        2,
+    )
+}
+
+/// Like `run_command_with_documents`, with an explicit initial Unicode mode and
+/// EOL format so sequential host-command fixtures can model inherited document
+/// state from a preceding command.
+#[allow(clippy::too_many_arguments)]
+pub unsafe fn run_command_with_documents_mode(
+    path: impl AsRef<Path>,
+    name: &str,
+    documents: &mut [String; 2],
+    active: usize,
+    selection: Range<usize>,
+    document_paths: [Option<&str>; 2],
+    language: Option<i32>,
+    encoding: i32,
+    format: i32,
+) -> Result<(), String> {
     if active >= 2 {
         return Err("Active Scintilla view must be 0 or 1".into());
     }
@@ -8504,8 +8532,8 @@ pub unsafe fn run_command_with_documents(
         selection,
         paths,
         language.unwrap_or(0),
-        4,
-        2,
+        encoding,
+        format,
     )?;
     *documents = [
         primary.ok_or("Primary plugin document missing")?,
