@@ -1300,7 +1300,7 @@ static std::string tabContextMenuReport(const std::wstring &originalPath) {
     const auto restore = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
     return "\n<tabmenu result=" + std::to_string(result) +
-        " index=" + std::to_string(index) +
+        " index=" + index +
         " active=" + active +
         " restore=" + std::to_string(restore) + ">";
 }
