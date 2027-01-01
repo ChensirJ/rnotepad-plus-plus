@@ -358,6 +358,8 @@ const NPPM_CREATELEXER: u32 = 2134;
 const NPPM_MAKECURRENTBUFFERDIRTY: u32 = 2068;
 const NPPM_SAVECURRENTFILEAS: u32 = 2102;
 const NPPM_SAVEFILE: u32 = 2118;
+const NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED: u32 = 2069;
+const NPPM_DARKMODESUBCLASSANDTHEME: u32 = 2136;
 const NPPM_DOOPEN: u32 = 2101;
 const NPPM_RELOADBUFFERID: u32 = 2085;
 const NPPM_GETCURRENTCMDLINE: u32 = 2133;
@@ -7292,6 +7294,18 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         });
     }
     if msg == NPPM_CREATELEXER {
+        return 0;
+    }
+    if msg == NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED {
+        unsafe extern "system" fn enable_theme_dialog_texture(_hwnd: isize, _flags: u32) -> isize {
+            0
+        }
+        return enable_theme_dialog_texture as usize as isize;
+    }
+    if msg == NPPM_DARKMODESUBCLASSANDTHEME {
+        if lp == 0 || (wp as u32 & 0x1F) == 0 {
+            return 0;
+        }
         return 0;
     }
     if msg == NPPM_SETUNTITLEDNAME {

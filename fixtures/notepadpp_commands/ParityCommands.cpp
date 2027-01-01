@@ -113,6 +113,12 @@
 #ifndef NPPM_DECODESCI
 #define NPPM_DECODESCI (NPPMSG + 27)
 #endif
+#ifndef NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED
+#define NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED (NPPMSG + 45)
+#endif
+#ifndef NPPM_DARKMODESUBCLASSANDTHEME
+#define NPPM_DARKMODESUBCLASSANDTHEME (NPPMSG + 112)
+#endif
 
 static NppData host;
 
@@ -1082,6 +1088,10 @@ static std::string miscHostReport() {
     wchar_t newName[] = L"renamed-untitled.txt";
     const auto setUntitled = SendMessageW(frame, NPPM_SETUNTITLEDNAME,
         static_cast<WPARAM>(currentId), reinterpret_cast<LPARAM>(newName));
+    const auto themeFunc = SendMessageW(frame,
+        NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED, 0, 0);
+    const auto darkNull = SendMessageW(frame,
+        NPPM_DARKMODESUBCLASSANDTHEME, 0x0B, 0);
     out += "\n<mischi host destroyScintilla=" + std::to_string(destroyScintilla) +
         " addIcon=" + std::to_string(addIcon) +
         " addIconDark=" + std::to_string(addIconDark) +
@@ -1089,7 +1099,9 @@ static std::string miscHostReport() {
         " saveAsNull=" + std::to_string(saveAsNull) +
         " saveMissing=" + std::to_string(saveMissing) +
         " lexerNull=" + std::to_string(lexer == 0 ? 1 : 0) +
-        " setUntitled=" + std::to_string(setUntitled) + ">";
+        " setUntitled=" + std::to_string(setUntitled) +
+        " themeFunc=" + std::to_string(themeFunc == 0 ? 0 : 1) +
+        " darkNull=" + std::to_string(darkNull) + ">";
     return out;
 }
 
