@@ -2537,6 +2537,18 @@ def main():
                         progress = Path(str(document) + ".progress")
                         if progress.exists():
                             print("PROGRESS:\n" + progress.read_text(encoding="utf-8", errors="replace"), flush=True)
+                        @callback
+                        def report_window(handle, _):
+                            owner = w.DWORD()
+                            user.GetWindowThreadProcessId(handle, c.byref(owner))
+                            if owner.value == process.pid:
+                                caption = c.create_unicode_buffer(256)
+                                user.GetWindowTextW(handle, caption, len(caption))
+                                kind = c.create_unicode_buffer(128)
+                                user.GetClassNameW(handle, kind, len(kind))
+                                print(f"WINDOW class={kind.value!r} title={caption.value!r} enabled={user.IsWindowEnabled(handle)}", flush=True)
+                            return True
+                        user.EnumWindows(report_window, 0)
                         raise
                     time.sleep(0.5)
                     encoding_bytes = contents()
