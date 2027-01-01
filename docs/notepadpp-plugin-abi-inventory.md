@@ -42,6 +42,11 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `SCI_GETTABWIDTH` / `SCI_GETUSETABS` / `SCI_GETINDENT` | 2121/2125/2123 | Return Notepad++ defaults 4 / 1 / 0 | Host metadata fixture |
 | `SCI_GETCODEPAGE` / `SCI_GETWRAPMODE` / `SCI_GETFIRSTVISIBLELINE` | 2137/2269/2152 | Return 65001 / 0 / 0 | Host metadata fixture |
 | `SCI_LINEFROMPOSITION` / `SCI_POSITIONFROMLINE` / `SCI_GETCHARAT` | 2166/2167/2007 | Position/line/chars mapping | Host metadata fixture |
+| `SCI_GET/SETWRAPMODE`, `SCI_SETWRAPVISUALFLAGS`, `SCI_SETWRAPVISUALFLAGSLOCATION` | 2268/2269/2460/2462 | Word-wrap toggle and wrap visual flags state | View/Format menu fixture (`NPPM_MENUCOMMAND`) |
+| `SCI_ZOOMIN`/`SCI_ZOOMOUT`/`SCI_SETZOOM`/`SCI_GETZOOM` | 2333/2334/2373/2374 | Zoom state with Scintilla bounds `-10..60` | View/Format menu fixture |
+| `SCI_GET/SETVIEWWS`, `SCI_SET/GETWHITESPACESIZE`, `SCI_GET/SETVIEWEOL` | 2020/2021/2086/2087/2355/2356 | Whitespace/EOL display state | View/Format menu fixture |
+| `SCI_GET/SETINDENTATIONGUIDES` | 2132/2133 | Indent guide mode; default `SC_IV_LOOKBOTH` (or `LOOKFORWARD` for Python-style languages) | View/Format menu fixture |
+| `SCI_GET/SETEOLMODE`, `SCI_CONVERTEOLS`, `SCI_GETLINEENDPOSITION` | 2030/2031/2029/2136 | EOL mode and conversion matching `IDM_FORMAT_TODOS/TOUNIX/TOMAC`; line end positions | View/Format menu fixture |
 
 ## Notepad++ host messages
 
@@ -128,6 +133,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_DMMGETPLUGINHWNDBYNAME` | 2067 | Return the registered panel HWND by module name (and optional panel name), or `NULL` | Host metadata fixture (`docking=...,1,1,0,...`) |
 | `NPPM_DMMSHOW` / `NPPM_DMMHIDE` / `NPPM_DMMUPDATEDISPINFO` | 2054/2055/2056 | Show, hide (`ShowWindow`) or update the registered dockable panel and return `TRUE` | Host metadata fixture (`docking=...,1,1,1,1`; `dockvis=...,1,1,0,1,0`) |
 | `NPPM_DMMVIEWOTHERTAB` | 2059 | Show the registered dockable panel by panel name (`ShowWindow`) and return `TRUE` | Host metadata fixture (`docking=...,1`, `dockvis=...,1,0`) |
+| `NPPM_MENUCOMMAND` | 2072 | Run a Notepad++ menu command ID; bridge models the unbound View and Format menu IDs (`IDM_VIEW_WRAP`, zooms, whitespace/EOL/all-characters, indent guides, wrap symbols, `IDM_FORMAT_TODOS/TOUNIX/TOMAC`) and returns `TRUE` | View/Format menu fixture ([Windows job 164311182977](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164311182977)) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see
