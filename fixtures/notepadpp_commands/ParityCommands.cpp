@@ -1120,6 +1120,14 @@ static std::string miscHostReport() {
         0x8, reinterpret_cast<LPARAM>(plainWindow));
     if (captionWindow) DestroyWindow(captionWindow);
     if (plainWindow) DestroyWindow(plainWindow);
+    HWND scratch = reinterpret_cast<HWND>(SendMessageW(frame, NPPM_CREATESCINTILLAHANDLE, 0, 0));
+    const auto scratchBefore = scratch ? SendMessageW(scratch, SCI_GETLENGTH, 0, 0) : -1;
+    const char scratchText[] = "scratch";
+    if (scratch) SendMessageW(scratch, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(scratchText));
+    const auto scratchLen = scratch ? SendMessageW(scratch, SCI_GETLENGTH, 0, 0) : -1;
+    char scratchBuf[32] = {};
+    if (scratch) SendMessageW(scratch, SCI_GETTEXT, sizeof(scratchBuf),
+        reinterpret_cast<LPARAM>(scratchBuf));
     out += "\n<mischi host destroyScintilla=" + std::to_string(destroyScintilla) +
         " addIcon=" + std::to_string(addIcon) +
         " addIconDark=" + std::to_string(addIconDark) +
@@ -1132,7 +1140,11 @@ static std::string miscHostReport() {
         " darkNull=" + std::to_string(darkNull) +
         " darkCap=" + cap1 + "," + cap2 + "," + cap4 + "," + cap8 + "," +
         cap16 + "," + capAll +
-        " darkNoCap8=" + std::to_string(noCap8) + ">";
+        " darkNoCap8=" + std::to_string(noCap8) +
+        " scratch=" + std::to_string(scratch ? 1 : 0) +
+        " scratchBefore=" + std::to_string(scratchBefore) +
+        " scratchLen=" + std::to_string(scratchLen) +
+        " scratchText=" + scratchBuf + ">";
     return out;
 }
 
@@ -1248,19 +1260,19 @@ static std::string dialogCommandsReport() {
     row("execute", IDM_EXECUTE);
     wchar_t searchDir[] = L"rnp-missing-folder";
     wchar_t searchFilter[] = L"*.txt";
-    const auto lengthBefore = SendMessageW(view, SCI_GETLENGTH, 0, 0);
-    const auto modifyBefore = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+    const auto findLengthBefore = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto findModifyBefore = SendMessageW(view, SCI_GETMODIFY, 0, 0);
     const auto findResult = SendMessageW(frame, NPPM_LAUNCHFINDINFILESDLG,
         reinterpret_cast<WPARAM>(searchDir), reinterpret_cast<LPARAM>(searchFilter));
     Sleep(400);
     const auto findNull = SendMessageW(frame, NPPM_LAUNCHFINDINFILESDLG, 0, 0);
     Sleep(400);
-    const auto lengthAfter = SendMessageW(view, SCI_GETLENGTH, 0, 0);
-    const auto modifyAfter = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+    const auto findLengthAfter = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    const auto findModifyAfter = SendMessageW(view, SCI_GETMODIFY, 0, 0);
     out += "\n<findinfiles result=" + std::to_string(findResult) +
         " nullResult=" + std::to_string(findNull) +
-        " lenSame=" + std::to_string(lengthBefore == lengthAfter ? 1 : 0) +
-        " modifySame=" + std::to_string(modifyBefore == modifyAfter ? 1 : 0) + ">";
+        " lenSame=" + std::to_string(findLengthBefore == findLengthAfter ? 1 : 0) +
+        " modifySame=" + std::to_string(findModifyBefore == findModifyAfter ? 1 : 0) + ">";
     return out;
 }
 

@@ -350,6 +350,7 @@ const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
 const NPPM_ACTIVATEDOC: u32 = 2052;
 const NPPM_TRIGGERTABBARCONTEXTMENU: u32 = 2073;
 const NPPM_LAUNCHFINDINFILESDLG: u32 = 2053;
+const NPPM_CREATESCINTILLAHANDLE: u32 = 2044;
 const NPPM_ENCODESCI: u32 = 2050;
 const NPPM_DECODESCI: u32 = 2051;
 const NPPM_DESTROYSCINTILLAHANDLE_DEPRECATED: u32 = 2045;
@@ -4667,6 +4668,7 @@ thread_local! {
     static DOCK_PANELS: RefCell<Vec<(isize, String, String)>> = const { RefCell::new(Vec::new()) };
     static DOCK_VISIBLE: RefCell<Vec<(isize, bool)>> = const { RefCell::new(Vec::new()) };
     static HOST_WINDOW: RefCell<Option<Window>> = const { RefCell::new(None) };
+    static SCRATCH_DOCS: RefCell<Vec<(isize, PluginDocument)>> = const { RefCell::new(Vec::new()) };
     // Default Notepad++ v8.8.8 SCN_MODIFIED mask:
     // INSERTTEXT | DELETETEXT | PERFORMED_UNDO | PERFORMED_REDO | CHANGEINDICATOR.
     static SCN_MODIFIED_FLAGS: RefCell<u32> = const { RefCell::new(0x4063) };
@@ -4692,6 +4694,12 @@ impl Drop for ViewContextGuard {
         DOCK_PANELS.with(|slot| slot.borrow_mut().clear());
         DOCK_VISIBLE.with(|slot| slot.borrow_mut().clear());
         HOST_WINDOW.with(|slot| slot.borrow_mut().take());
+        SCRATCH_DOCS.with(|slot| {
+            let mut docs = slot.borrow_mut();
+            for (handle, _) in docs.drain(..) {
+                unsafe { DestroyWindow(handle as Window) };
+            }
+        });
     }
 }
 
@@ -4865,16 +4873,33 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
     return VIEWS.with(|slot| {
         let mut slot = slot.borrow_mut();
         let Some(views) = slot.as_mut() else { return 0 };
-        let Some(index) = views
+        if let Some(index) = views
             .windows
             .iter()
             .position(|&candidate| candidate == window)
-        else {
-            return 0;
-        };
-        let Some(doc) = views.views[index].current_mut() else {
-            return 0;
-        };
+        {
+            return match views.views[index].current_mut() {
+                Some(doc) => handle_editor_message(doc, msg, wp, lp),
+                None => 0,
+            };
+        }
+        drop(slot);
+        SCRATCH_DOCS.with(|slot| {
+            let mut docs = slot.borrow_mut();
+            match docs.iter_mut().find(|(handle, _)| *handle as Window == window) {
+                Some((_, doc)) => handle_editor_message(doc, msg, wp, lp),
+                None => 0,
+            }
+        })
+    });
+}
+
+unsafe fn handle_editor_message(
+    doc: &mut PluginDocument,
+    msg: u32,
+    wp: usize,
+    lp: isize,
+) -> isize {
         let bytes_result = |lp: isize, data: &[u8]| -> isize {
             if lp != 0 {
                 let output = lp as *mut u8;
@@ -6389,8 +6414,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
             }
             SCI_CONTRACTEDFOLDNEXT => doc.contracted_fold_next(wp as isize),
             _ => 0,
-        }
-    });
+    }
 }
 
 struct EditorWindow(Window);
@@ -7158,6 +7182,19 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
             }
             1
         });
+    }
+    if msg == NPPM_CREATESCINTILLAHANDLE {
+        // Official host returns a new detached Scintilla control parented to
+        // the given window (or the main frame when null).
+        let Ok(window) = create_message_window(editor_window) else {
+            return 0;
+        };
+        let handle = window.0 as isize;
+        SCRATCH_DOCS.with(|slot| {
+            slot.borrow_mut()
+                .push((handle, PluginDocument::new(Vec::new(), 0, None, 4, 2, 2)));
+        });
+        return handle;
     }
     if msg == NPPM_LAUNCHFINDINFILESDLG {
         // Official host opens (or updates) its modeless Find in Files dialog
