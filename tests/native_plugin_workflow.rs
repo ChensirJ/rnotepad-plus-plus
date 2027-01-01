@@ -1485,6 +1485,12 @@ fn notepadpp_plugin_commands_parity() {
         "<windowsort fdDsc restore=1 result=1",
         "<setting trayIcon result=1",
         "<setting rememberSession result=1",
+        "<openfiles all5 result=5 names=main,mtab-2.py,mtab-1.txt,mtab-10.json,mtab-3.c>",
+        "<openfiles all0 result=0 names=>",
+        "<openfiles all3 result=3 names=main,mtab-2.py,mtab-1.txt>",
+        "<openfiles primary8 result=5 names=main,mtab-2.py,mtab-1.txt,mtab-10.json,mtab-3.c>",
+        "<openfiles null result=0 names=>",
+        "<lexer getMode=0 setMode=0 allocateSupported=1>",
         "<mtab restored result=1 index=0 active=main",
     ] {
         assert!(

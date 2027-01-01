@@ -57,6 +57,24 @@
 #ifndef NPPM_DOOPEN
 #define NPPM_DOOPEN (NPPMSG + 77)
 #endif
+#ifndef NPPM_GETOPENFILENAMES_DEPRECATED
+#define NPPM_GETOPENFILENAMES_DEPRECATED (NPPMSG + 8)
+#endif
+#ifndef NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED
+#define NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED (NPPMSG + 17)
+#endif
+#ifndef NPPM_GETOPENFILENAMESSECOND_DEPRECATED
+#define NPPM_GETOPENFILENAMESSECOND_DEPRECATED (NPPMSG + 18)
+#endif
+#ifndef NPPM_ALLOCATESUPPORTED_DEPRECATED
+#define NPPM_ALLOCATESUPPORTED_DEPRECATED (NPPMSG + 80)
+#endif
+#ifndef NPPM_GETEXTERNALLEXERAUTOINDENTMODE
+#define NPPM_GETEXTERNALLEXERAUTOINDENTMODE (NPPMSG + 103)
+#endif
+#ifndef NPPM_SETEXTERNALLEXERAUTOINDENTMODE
+#define NPPM_SETEXTERNALLEXERAUTOINDENTMODE (NPPMSG + 104)
+#endif
 
 static NppData host;
 
@@ -924,6 +942,44 @@ static std::string primaryCount() {
     return std::to_string(SendMessageW(host._nppHandle, NPPM_GETNBOPENFILES, 0, 1));
 }
 
+static std::string openFileNamesReport(const wchar_t &originalPath) {
+    const auto frame = host._nppHandle;
+    std::string out;
+    wchar_t storage[8][2048];
+    wchar_t *names[8];
+    auto row = [&](const char *label, int message, int bufferCount, bool nullNames) {
+        for (auto &buffer : storage) buffer[0] = L'\0';
+        for (int i = 0; i < 8; ++i) names[i] = storage[i];
+        const auto result = SendMessageW(frame, message,
+            nullNames ? 0 : reinterpret_cast<WPARAM>(names),
+            static_cast<LPARAM>(bufferCount));
+        out += std::string("\n<openfiles ") + label +
+            " result=" + std::to_string(result) + " names=";
+        for (int i = 0; i < result && i < 8; ++i) {
+            if (i > 0) out += ",";
+            out += tabLabel(storage[i], originalPath);
+        }
+        out += ">";
+    };
+    row("all5", NPPM_GETOPENFILENAMES_DEPRECATED, 5, false);
+    row("all0", NPPM_GETOPENFILENAMES_DEPRECATED, 0, false);
+    row("all3", NPPM_GETOPENFILENAMES_DEPRECATED, 3, false);
+    row("primary8", NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED, 8, false);
+    row("null", NPPM_GETOPENFILENAMES_DEPRECATED, 8, true);
+    wchar_t nameBuffer[] = L"missing.lexer";
+    int autoIndent = 0;
+    const auto getMode = SendMessageW(frame, NPPM_GETEXTERNALLEXERAUTOINDENTMODE,
+        reinterpret_cast<WPARAM>(nameBuffer), reinterpret_cast<LPARAM>(&autoIndent));
+    const auto setMode = SendMessageW(frame, NPPM_SETEXTERNALLEXERAUTOINDENTMODE,
+        reinterpret_cast<WPARAM>(nameBuffer), reinterpret_cast<LPARAM>(&autoIndent));
+    const auto allocateSupported = SendMessageW(frame,
+        NPPM_ALLOCATESUPPORTED_DEPRECATED, 0, 0);
+    out += "\n<lexer getMode=" + std::to_string(getMode) +
+        " setMode=" + std::to_string(setMode) +
+        " allocateSupported=" + std::to_string(allocateSupported) + ">";
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1034,6 +1090,7 @@ static void reportMultiTab() {
             " index=" + tabIndex() + " active=" + activeTabName(originalPath) +
             " order=" + tabOrderPrimary(originalPath) + ">";
     }
+    report += openFileNamesReport(originalPath);
     const auto restored = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
     report += "\n<mtab restored result=" + std::to_string(restored) +

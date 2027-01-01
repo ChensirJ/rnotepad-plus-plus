@@ -337,6 +337,12 @@ const NPPM_GETCURRENTSCINTILLA: u32 = 2028;
 const NPPM_GETCURRENTLANGTYPE: u32 = 2029;
 const NPPM_SETCURRENTLANGTYPE: u32 = 2030;
 const NPPM_GETNBOPENFILES: u32 = 2031;
+const NPPM_GETOPENFILENAMES_DEPRECATED: u32 = 2032;
+const NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED: u32 = 2041;
+const NPPM_GETOPENFILENAMESSECOND_DEPRECATED: u32 = 2042;
+const NPPM_ALLOCATESUPPORTED_DEPRECATED: u32 = 2104;
+const NPPM_GETEXTERNALLEXERAUTOINDENTMODE: u32 = 2127;
+const NPPM_SETEXTERNALLEXERAUTOINDENTMODE: u32 = 2128;
 const NPPM_GETCURRENTDOCINDEX: u32 = 2047;
 const NPPM_ACTIVATEDOC: u32 = 2052;
 const NPPM_DOOPEN: u32 = 2101;
@@ -7130,6 +7136,54 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
     }
     if msg == NPPM_GETCURRENTVIEW {
         return VIEWS.with(|slot| slot.borrow().as_ref().map_or(0, |views| views.active as isize));
+    }
+    if msg == NPPM_GETOPENFILENAMES_DEPRECATED
+        || msg == NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED
+        || msg == NPPM_GETOPENFILENAMESSECOND_DEPRECATED
+    {
+        if wp == 0 {
+            return 0;
+        }
+        let limit = lp.max(0) as usize;
+        let paths = VIEWS.with(|slot| {
+            let borrow = slot.borrow();
+            let Some(views) = borrow.as_ref() else { return Vec::new() };
+            let mut paths = Vec::new();
+            if msg != NPPM_GETOPENFILENAMESSECOND_DEPRECATED {
+                for doc in &views.views[0].tabs {
+                    paths.push(doc.path.clone().unwrap_or_default());
+                }
+            }
+            if msg != NPPM_GETOPENFILENAMESPRIMARY_DEPRECATED {
+                for doc in &views.views[1].tabs {
+                    paths.push(doc.path.clone().unwrap_or_default());
+                }
+            }
+            paths
+        });
+        let mut written = 0usize;
+        for path in paths {
+            if written >= limit {
+                break;
+            }
+            let slot = wp as *mut *mut u16;
+            let target = *slot.add(written);
+            if !target.is_null() {
+                let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+                ptr::copy_nonoverlapping(wide.as_ptr(), target, wide.len());
+            }
+            written += 1;
+        }
+        return written as isize;
+    }
+    if msg == NPPM_ALLOCATESUPPORTED_DEPRECATED {
+        return 1;
+    }
+    if msg == NPPM_GETEXTERNALLEXERAUTOINDENTMODE
+        || msg == NPPM_SETEXTERNALLEXERAUTOINDENTMODE
+    {
+        // The default portable configuration registers no external lexers.
+        return 0;
     }
     if msg == NPPM_GETNBOPENFILES {
         return VIEWS.with(|slot| {
