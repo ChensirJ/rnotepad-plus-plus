@@ -1036,7 +1036,7 @@ impl TextStyle {
             visible: true,
             changeable: true,
             hotspot: false,
-            check_monospaced: false,
+            check_monospaced: true,
             font: "Courier New".into(),
             size: 1000,
             invisible_representation: String::new(),
@@ -1778,11 +1778,11 @@ fn init_styles() -> Vec<TextStyle> {
     styles[37].bold = false;
     styles[37].italic = false;
     styles[37].underline = false;
-    styles[34].fore = 0xFFFF0000;
+    styles[34].fore = 0xFF0000FF;
     styles[34].back = 0xFFFFFFFF;
     styles[34].weight = 700;
     styles[34].bold = true;
-    styles[35].fore = 0xFF800000;
+    styles[35].fore = 0xFF000080;
     styles[35].back = 0xFFFFFFFF;
     styles[35].weight = 400;
     styles[35].bold = false;
@@ -5969,7 +5969,7 @@ unsafe extern "system" fn editor_window(window: Window, msg: u32, wp: usize, lp:
                 doc.ensure_style(wp);
                 string_result(lp, doc.styles[wp].invisible_representation.as_bytes())
             }
-            SCI_GETSTYLEBITSNEEDED => 8,
+            SCI_GETSTYLEBITSNEEDED => 0,
             // Markers
             SCI_MARKERLINEFROMHANDLE => doc.marker_line_from_handle(wp as i32),
             SCI_MARKERDELETEHANDLE => {
