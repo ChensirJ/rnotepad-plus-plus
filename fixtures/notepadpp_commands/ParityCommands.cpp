@@ -102,6 +102,11 @@
 #ifndef NPPM_SETUNTITLEDNAME
 #define NPPM_SETUNTITLEDNAME (NPPMSG + 115)
 #endif
+#ifndef IDM_FILE
+#define IDM_FILE (IDM + 1000)
+#define IDM_FILE_NEW (IDM_FILE + 1)
+#define IDM_FILE_CLOSE (IDM_FILE + 3)
+#endif
 
 static NppData host;
 
@@ -1082,6 +1087,40 @@ static std::string miscHostReport() {
     return out;
 }
 
+static std::string untitledReport() {
+    const auto frame = host._nppHandle;
+    std::string out;
+    const auto before = primaryCount();
+    const auto newResult = SendMessageW(frame, NPPM_MENUCOMMAND, 0, IDM_FILE_NEW);
+    const auto id = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
+    const auto afterNew = primaryCount();
+    const auto indexNew = SendMessageW(frame, NPPM_GETCURRENTDOCINDEX, 0, 0);
+    wchar_t emptyName[] = L"   ";
+    const auto emptyRename = SendMessageW(frame, NPPM_SETUNTITLEDNAME,
+        static_cast<WPARAM>(id), reinterpret_cast<LPARAM>(emptyName));
+    const auto nullRename = SendMessageW(frame, NPPM_SETUNTITLEDNAME,
+        static_cast<WPARAM>(id), 0);
+    wchar_t newName[] = L"  renamed-untitled.txt  ";
+    const auto rename = SendMessageW(frame, NPPM_SETUNTITLEDNAME,
+        static_cast<WPARAM>(id), reinterpret_cast<LPARAM>(newName));
+    wchar_t path[2048] = {};
+    SendMessageW(frame, NPPM_GETFULLPATHFROMBUFFERID, id,
+        reinterpret_cast<LPARAM>(path));
+    const auto closeResult = SendMessageW(frame, NPPM_MENUCOMMAND, 0, IDM_FILE_CLOSE);
+    const auto afterClose = primaryCount();
+    out += "\n<untitled before=" + std::to_string(before) +
+        " newResult=" + std::to_string(newResult) +
+        " afterNew=" + std::to_string(afterNew) +
+        " indexNew=" + std::to_string(indexNew) +
+        " emptyRename=" + std::to_string(emptyRename) +
+        " nullRename=" + std::to_string(nullRename) +
+        " rename=" + std::to_string(rename) +
+        " name=" + utf8(path) +
+        " closeResult=" + std::to_string(closeResult) +
+        " afterClose=" + std::to_string(afterClose) + ">";
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1195,6 +1234,7 @@ static void reportMultiTab() {
     report += openFileNamesReport(originalPath);
     report += bufferInfoReport();
     report += miscHostReport();
+    report += untitledReport();
     const auto restored = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
     report += "\n<mtab restored result=" + std::to_string(restored) +

@@ -1699,6 +1699,7 @@ struct PluginDocument {
     target: Range<usize>,
     lang: i32,
     path: Option<String>,
+    untitled: bool,
     encoding: i32,
     format: i32,
     modified: bool,
@@ -3237,6 +3238,7 @@ impl PluginDocument {
             target: 0..0,
             lang,
             path,
+            untitled: false,
             encoding,
             format,
             modified: false,
@@ -6833,6 +6835,29 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
                     // dialog context menu, not by Notepad_plus::command().
                     return;
                 }
+                41001 => {
+                    // IDM_FILE_NEW creates an empty untitled document in the
+                    // active view and activates it.
+                    let mut doc = PluginDocument::new(Vec::new(), 0, None, 4, 2, 2);
+                    doc.untitled = true;
+                    views.add_document(views.active, doc);
+                    return;
+                }
+                41003 => {
+                    // IDM_FILE_CLOSE closes the active tab without a prompt for
+                    // an unmodified document.
+                    let view = &mut views.views[views.active];
+                    if view.tabs.is_empty() {
+                        return;
+                    }
+                    view.tabs.remove(view.active);
+                    if view.tabs.is_empty() {
+                        view.active = 0;
+                    } else if view.active >= view.tabs.len() {
+                        view.active = view.tabs.len() - 1;
+                    }
+                    return;
+                }
                 _ => {}
             }
             let Some(doc) = views.active_doc_mut() else { return };
@@ -7248,12 +7273,39 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return 0;
     }
     if msg == NPPM_SETUNTITLEDNAME {
+        if lp == 0 {
+            return 0;
+        }
+        let raw = wide_string(lp as *const u16);
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.chars().count() > 63 {
+            return 0;
+        }
+        if trimmed
+            .chars()
+            .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' | '\t'))
+        {
+            return 0;
+        }
+        let id = wp as isize;
         return VIEWS.with(|slot| {
-            let borrow = slot.borrow();
-            let Some(views) = borrow.as_ref() else { return 0 };
-            let id = wp as isize;
-            let Some(doc) = views.document_by_id(id) else { return 0 };
-            if doc.path.is_none() { 0 } else { 0 }
+            let mut borrow = slot.borrow_mut();
+            let Some(views) = borrow.as_mut() else { return 0 };
+            let target = if id == 0 {
+                views.views[views.active].active
+            } else {
+                match views.locate_id(id) {
+                    Some((view, index)) if view == views.active => index,
+                    _ => return 0,
+                }
+            };
+            let Some(doc) = views.views[views.active].tabs.get_mut(target) else { return 0 };
+            if !doc.untitled {
+                return 0;
+            }
+            doc.path = Some(trimmed.to_string());
+            doc.lang = language_for_path(trimmed);
+            1
         });
     }
     if msg == NPPM_GETEXTERNALLEXERAUTOINDENTMODE

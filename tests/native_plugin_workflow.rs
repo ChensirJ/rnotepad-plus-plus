@@ -1499,6 +1499,7 @@ fn notepadpp_plugin_commands_parity() {
         "<bufferinfo invalid badPos=0 badView=0 unknownPosMain=-1 unknownPosSub=-1 unknownLang=-1 unknownPath=-1 sentinel=sentinel>",
         "<scnmodified initial=16483 addFirst=1 afterFirst=18531 addAgain=1 afterAgain=18531>",
         "<mischi host destroyScintilla=1 addIcon=1 addIconDark=1 makeDirty=1 saveAsNull=0 saveMissing=0 lexerNull=1 setUntitled=0>",
+        "<untitled before=5 newResult=1 afterNew=6 indexNew=5 emptyRename=0 nullRename=0 rename=1 name=renamed-untitled.txt closeResult=1 afterClose=5>",
         "<mtab restored result=1 index=0 active=main",
     ] {
         assert!(
