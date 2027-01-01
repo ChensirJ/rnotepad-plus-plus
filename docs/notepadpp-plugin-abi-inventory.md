@@ -83,6 +83,9 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_MAKECURRENTBUFFERDIRTY` | 2068 | Mark the active buffer dirty and return `TRUE` | Multi-tab fixture (`makeDirty=1`) |
 | `NPPM_SAVECURRENTFILEAS` / `NPPM_SAVEFILE` | 2102/2118 | Save the active buffer to a new path / save an open buffer by path; null and missing-path inputs return `FALSE` | Multi-tab fixture (`saveAsNull=0`, `saveMissing=0`; full successful save-as/save-by-path remain to be oracle-tested) |
 | `NPPM_CREATELEXER` | 2134 | Create a Lexilla lexer by name; unknown lexer returns `NULL` | Multi-tab fixture (`lexerNull=1`) |
+| `NPPM_ENCODESCI` / `NPPM_DECODESCI` | 2050/2051 | Legacy text conversion by view: `ENCODESCI` detects/strips UTF-16/UTF-8 BOM or classifies ASCII/UTF-8 bytes and updates mode; `DECODESCI` writes bytes per current mode; both clear undo/caret and return mode, `-1` for invalid view | Multi-tab fixture (`beforeMode=1`, `encode=5`, `afterEncodeMode=5`, `decode=5`; run [53200911379](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53200911379)) |
+| `NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED` | 2069 | Return a non-null `EnableThemeDialogTexture`-compatible callback pointer | Multi-tab fixture (`themeFunc=1`) |
+| `NPPM_DARKMODESUBCLASSANDTHEME` | 2136 | Apply generic dark-mode subclass/theme to a plugin dialog; returns successful flag combination; null HWND or invalid flags return `0` | Multi-tab fixture (`darkNull=0`; real plugin HWND subclassing remains to be compared) |
 | `NPPM_DOOPEN` | 2101 | Open a file into the active view with extension-derived language and file timestamp, reusing and activating an existing case-insensitive path without duplicating tabs; returns `TRUE`/`FALSE` | Multi-tab fixture |
 | `NPPM_GETCURRENTBUFFERID` | 2084 | Return active buffer ID | Host metadata fixture |
 | `NPPM_GETPLUGINSCONFIGDIR` | 2070 | Write UTF-16 configuration directory into caller buffer | Bridge configuration tests |
@@ -225,10 +228,11 @@ box + list box) and a modeless dialog registered through
   timestamp, ascending/descending), Window copy/MRU no-ops and unbound Settings no-ops.
   Dialog-opening Settings commands (preference, shortcut mappers, plugin admin/import) and the
   Run dialog command remain untested against the oracle because they require modal handling.
-  Successful `NPPM_SAVECURRENTFILEAS`/`NPPM_SAVEFILE` writes with real destination paths,
-  `NPPM_DARKMODESUBCLASSANDTHEME` on real plugin dialog HWNDs (only the null-HWND/invalid-flag
-  rejection and theme-texture callback non-null exposure are covered), and
-  `NPPM_TRIGGERTABBARCONTEXTMENU` remain to be compared.
+  Successful `NPPM_SAVECURRENTFILEAS`/`NPPM_SAVEFILE` writes with real destination paths are
+  covered by the pending save-path probe; `NPPM_DARKMODESUBCLASSANDTHEME` on real plugin dialog
+  HWNDs (only the null-HWND/invalid-flag rejection and theme-texture callback non-null exposure
+  are oracle-compared), `NPPM_TRIGGERTABBARCONTEXTMENU`, and non-ASCII/UTF-16 paths for
+  `ENCODESCI`/`DECODESCI` remain to be compared.
 - The Scintilla document-model report (`commands-model.bin`) and the encoding reload/save report
   (`commands-encoding.bin`) matched official v8.8.8 byte-for-byte in [Windows job 164680075733](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53179592801/job/164680075733)
   (`test notepadpp_plugin_commands_parity ... ok`); the report covers style/theme defaults,
