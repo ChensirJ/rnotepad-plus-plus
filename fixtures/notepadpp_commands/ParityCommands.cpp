@@ -842,6 +842,16 @@ static void reportEncodingReload() {
     wchar_t pathW[2048] = {};
     SendMessageW(frame, NPPM_GETFULLCURRENTPATH, ARRAYSIZE(pathW), reinterpret_cast<LPARAM>(pathW));
     const std::wstring path(pathW);
+    const std::wstring progressPath = path + L".progress";
+    auto mark = [&](const char *step) {
+        FILE *file = _wfopen(progressPath.c_str(), L"ab");
+        if (file) {
+            fputs(step, file);
+            fputc('\n', file);
+            fclose(file);
+        }
+    };
+    mark("encoding:start");
     std::string report;
     auto reload = [&](const std::string &bytes) {
         writeBytes(path, bytes);
@@ -850,11 +860,13 @@ static void reportEncodingReload() {
         return result;
     };
     auto reportReload = [&](const char *label, const std::string &bytes) {
+        mark(label);
         const auto result = reload(bytes);
         report += "\n<reload " + std::string(label) +
             " result=" + std::to_string(result) + ">\n" + docState(label);
     };
     auto reportSave = [&](const char *label) {
+        mark(label);
         const auto result = SendMessageW(frame, NPPM_SAVECURRENTFILE, 0, 0);
         report += std::string("\n<save ") + label +
             " result=" + std::to_string(result) +
@@ -880,6 +892,7 @@ static void reportEncodingReload() {
     // explicit Windows-1252 command then re-reads the same raw bytes through
     // codepage 1252 and saving converts the document back to 1252 bytes.
     reportReload("utf8_nobom_reload", "caf\xC3\xA9\r\ntail\r\n");
+    mark("menu:1:45022");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45022); // IDM_FORMAT_WIN_1252
     report += "\n" + docState("win1252_encode") +
         " file=" + hexBytes(readBytes(path));
@@ -889,11 +902,13 @@ static void reportEncodingReload() {
     // Reload still carries the legacy encoding (1252). A clean base format
     // command on the document clears it and re-detects UTF-8 from the file.
     reportReload("legacy_carry_reload", "caf\xC3\xA9\r\ntail\r\n");
+    mark("menu:2:45005");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45005); // IDM_FORMAT_UTF_8
     report += "\n" + docState("legacy_reset_utf8");
 
     // CONV2 to UTF-8 with BOM only switches the buffer mode (setDirty),
     // leaves bytes untouched, clears undo and leaves the buffer savable.
+    mark("menu:3:45011");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45011); // CONV2_UTF_8
     report += "\n" + docState("conv2_utf8");
     reportSave("savedUtf8");
@@ -905,6 +920,7 @@ static void reportEncodingReload() {
 
     // UTF-8 -> ANSI clipboard roundtrip converts document bytes to CP_ACP.
     reportReload("utf8_before_ansi", "caf\xC3\xA9\r\n");
+    mark("menu:4:45009");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45009); // CONV2_ANSI
     report += "\n" + docState("conv2_ansi");
     reportSave("savedAnsi");
@@ -914,10 +930,12 @@ static void reportEncodingReload() {
             std::to_string(result) + " file=" + hexBytes(readBytes(path)) + ">";
     }
     // ANSI -> UTF-8 with BOM clipboard roundtrip converts back to UTF-8.
+    mark("menu:5:45011");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45011); // CONV2_UTF_8
     report += "\n" + docState("conv2_utf8_back");
 
     // UTF-16LE with BOM mode switch then save writes BOM + UTF-16LE.
+    mark("menu:6:45007");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45007); // IDM_FORMAT_UTF_16LE
     report += "\n" + docState("utf16le_mode");
     reportSave("savedUtf16le");
@@ -939,25 +957,32 @@ static void reportEncodingReload() {
     SendMessageW(view, SCI_SETEOLMODE, 2, 0);
     SendMessageW(view, SCI_CONVERTEOLS, 2, 0);
     report += "\n" + docState("unix_eol");
+    mark("menu:7:45006");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45006); // UTF_16BE mode switch
     report += "\n" + docState("utf16be_mode");
 
     // EOL menu commands update format and convert document bytes.
     reportReload("reset_before_conv", "reset\r\n");
+    mark("menu:8:45001");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45001); // IDM_FORMAT_TODOS
     report += "\n" + docState("dos_eol");
+    mark("menu:9:45002");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45002); // IDM_FORMAT_TOUNIX
     report += "\n" + docState("unix_eol2");
+    mark("menu:10:45003");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45003); // IDM_FORMAT_TOMAC
     report += "\n" + docState("mac_eol");
 
     // Mode switches with no legacy encoding do not prompt; AS_UTF_8 and ANSI
     // dirty rules depend on the previous mode.
     reportReload("plain_reload", "plain\r\n");
+    mark("menu:11:45004");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45004); // IDM_FORMAT_ANSI
     report += "\n" + docState("ansi_mode_clean");
+    mark("menu:12:45008");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45008); // IDM_FORMAT_AS_UTF_8
     report += "\n" + docState("as_utf8_clean");
+    mark("menu:13:45005");
     SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45005); // IDM_FORMAT_UTF_8
     report += "\n" + docState("utf8_mode_dirty");
     reportSave("savedModeSwitch");
@@ -966,6 +991,7 @@ static void reportEncodingReload() {
         report += "\n<save savedModeSwitchAgain result=" +
             std::to_string(result) + " file=" + hexBytes(readBytes(path)) + ">";
     }
+    mark("encoding:done");
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(), reinterpret_cast<LPARAM>(report.data()));
 }

@@ -2531,7 +2531,13 @@ def main():
                     model_bytes = contents()
 
                     (root / "commands-model.bin").write_bytes(model_bytes)
-                    send(frame, 0x0111, encoding_command, timeout=30000)
+                    try:
+                        send(frame, 0x0111, encoding_command, timeout=30000)
+                    except OSError:
+                        progress = Path(str(document) + ".progress")
+                        if progress.exists():
+                            print("PROGRESS:\n" + progress.read_text(encoding="utf-8", errors="replace"), flush=True)
+                        raise
                     time.sleep(0.5)
                     encoding_bytes = contents()
 
