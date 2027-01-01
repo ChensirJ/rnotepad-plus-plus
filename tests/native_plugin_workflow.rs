@@ -1271,6 +1271,138 @@ fn notepadpp_plugin_commands_parity() {
             "missing scintilla option row: {expected}\n{options_actual}"
         );
     }
+    let model_official = std::fs::read(oracle.join("commands-model.bin")).unwrap();
+    let mut model_editor = EditorState::new();
+    model_editor.active_document_mut().text = fixture.into();
+    let mut model_documents = [fixture.to_string(), String::new()];
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity scintilla model",
+            &mut model_documents,
+            0,
+            0..0,
+            [None, None],
+            Some(0),
+        )
+    }
+    .unwrap();
+    model_editor.active_document_mut().text = model_documents[0].clone();
+    assert_eq!(
+        model_editor.active_document().text.as_bytes(),
+        model_official.as_slice(),
+        "scintilla model report differs\nbranch: {}",
+        &model_editor.active_document().text[model_editor
+            .active_document()
+            .text
+            .find("<style ")
+            .unwrap_or(0)..]
+    );
+    let model_actual = model_editor.active_document().text.clone();
+    for expected in [
+        "<style style32",
+        "<style set40",
+        "<style style300",
+        "<styled ",
+        "<markers def=",
+        "<markeradd ",
+        "<markerlines ",
+        "<markermerge ",
+        "<markerdel ",
+        "<indics ",
+        "<indicinsert ",
+        "<indicdelete ",
+        "<linestate ",
+        "<fold ",
+        "<foldedit ",
+        "<sel two",
+        "<sel serialized",
+        "<sel setsel",
+        "<sel swap",
+        "<target ",
+        "<search ",
+        "<replace ",
+        "<replaceminimal ",
+        "<targetdefault=",
+    ] {
+        assert!(
+            model_actual.contains(expected),
+            "missing scintilla model row: {expected}\n{model_actual}"
+        );
+    }
+
+    let encoding_official = std::fs::read(oracle.join("commands-encoding.bin")).unwrap();
+    let encoding_path = std::env::temp_dir().join(format!(
+        "rnp-commands-encoding-{}.txt",
+        std::process::id()
+    ));
+    std::fs::write(&encoding_path, b"").unwrap();
+    let encoding_path_text = encoding_path.to_str().unwrap().to_string();
+    let mut encoding_editor = EditorState::new();
+    encoding_editor.active_document_mut().text = fixture.into();
+    let mut encoding_documents = [fixture.to_string(), String::new()];
+    unsafe {
+        run_command_with_documents(
+            &dll,
+            "Report parity encoding reload",
+            &mut encoding_documents,
+            0,
+            0..0,
+            [Some(&encoding_path_text), None],
+            Some(0),
+        )
+    }
+    .unwrap();
+    encoding_editor.active_document_mut().text = encoding_documents[0].clone();
+    let _ = std::fs::remove_file(&encoding_path);
+    assert_eq!(
+        encoding_editor.active_document().text.as_bytes(),
+        encoding_official.as_slice(),
+        "encoding reload report differs\nbranch: {}",
+        &encoding_editor.active_document().text[encoding_editor
+            .active_document()
+            .text
+            .find("<reload")
+            .unwrap_or(0)..]
+    );
+    let encoding_actual = encoding_editor.active_document().text.clone();
+    for expected in [
+        "<reload reset result=1>",
+        "<doc utf8bom mode=1",
+        "<doc utf16le_bom mode=3",
+        "<doc utf16be_bom mode=2",
+        "<doc utf16le_nobom mode=7",
+        "<doc win1252_encode mode=4",
+        "<save saved1252 result=1",
+        "<doc legacy_carry_reload mode=4",
+        "<doc legacy_reset_utf8 mode=4",
+        "<doc conv2_utf8 mode=1",
+        "<save savedUtf8 result=1",
+        "<save savedUtf8Again result=0",
+        "<doc conv2_ansi mode=0",
+        "<save savedAnsi result=1",
+        "<save savedAnsiAgain result=0",
+        "<doc conv2_utf8_back mode=1",
+        "<doc utf16le_mode mode=3",
+        "<save savedUtf16le result=1",
+        "<save savedUtf16leAgain result=0",
+        "<doc savedUtf16leNobom mode=7",
+        "<doc unix_eol mode=1",
+        "<doc utf16be_mode mode=2",
+        "<doc dos_eol mode=4",
+        "<doc unix_eol2 mode=4",
+        "<doc mac_eol mode=4",
+        "<doc ansi_mode_clean mode=0",
+        "<doc as_utf8_clean mode=4",
+        "<doc utf8_mode_dirty mode=1",
+        "<save savedModeSwitch result=1",
+        "<save savedModeSwitchAgain result=0",
+    ] {
+        assert!(
+            encoding_actual.contains(expected),
+            "missing encoding reload row: {expected}\n{encoding_actual}"
+        );
+    }
     println!("Notepad++ v8.8.8 unbound tool/window/encoding commands and Scintilla option messages match in both hosts");
 }
 #[cfg(all(windows, target_pointer_width = "64"))]

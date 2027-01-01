@@ -2509,7 +2509,12 @@ def main():
                                                    "Report parity unbound commands")
                     options_command = find_command(user.GetMenu(frame),
                                                    "Report parity scintilla options")
-                    if unbound_command is None or options_command is None:
+                    model_command = find_command(user.GetMenu(frame),
+                                                 "Report parity scintilla model")
+                    encoding_command = find_command(user.GetMenu(frame),
+                                                    "Report parity encoding reload")
+                    if (unbound_command is None or options_command is None or
+                            model_command is None or encoding_command is None):
                         raise RuntimeError("Notepad++ did not register the command probe commands")
                     send(frame, 0x0111, unbound_command)
                     time.sleep(0.2)
@@ -2521,6 +2526,16 @@ def main():
                     options_bytes = contents()
 
                     (root / "commands-options.bin").write_bytes(options_bytes)
+                    send(frame, 0x0111, model_command)
+                    time.sleep(0.2)
+                    model_bytes = contents()
+
+                    (root / "commands-model.bin").write_bytes(model_bytes)
+                    send(frame, 0x0111, encoding_command)
+                    time.sleep(0.5)
+                    encoding_bytes = contents()
+
+                    (root / "commands-encoding.bin").write_bytes(encoding_bytes)
                     print("Notepad++ v8.8.8 unbound command fixtures captured", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",

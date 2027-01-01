@@ -1,5 +1,8 @@
 #include <windows.h>
 #include <string>
+#include <vector>
+#include <cstdio>
+#include <cstring>
 #include "PluginInterface.h"
 #include "Notepad_plus_msgs.h"
 #include "Scintilla.h"
@@ -334,12 +337,643 @@ static void reportScintillaOptions() {
                  reinterpret_cast<LPARAM>(report.data()));
 }
 
+
+static std::string hexBytes(const std::string &bytes) {
+    std::string out;
+    for (unsigned char byte : bytes) {
+        char pair[3];
+        wsprintfA(pair, "%02x", byte);
+        out += pair;
+    }
+    return out;
+}
+
+static std::string styleRow(const char *label, WPARAM style) {
+    const auto view = host._scintillaMainHandle;
+    char font[256] = {};
+    char rep[64] = {};
+    const auto fontLen = SendMessageW(view, SCI_STYLEGETFONT, style, reinterpret_cast<LPARAM>(font));
+    const auto repLen = SendMessageW(view, SCI_STYLEGETINVISIBLEREPRESENTATION, style,
+        reinterpret_cast<LPARAM>(rep));
+    return std::string("<style ") + label +
+        " fore=" + std::to_string(SendMessageW(view, SCI_STYLEGETFORE, style, 0)) +
+        " back=" + std::to_string(SendMessageW(view, SCI_STYLEGETBACK, style, 0)) +
+        " size=" + std::to_string(SendMessageW(view, SCI_STYLEGETSIZE, style, 0)) +
+        " sizeF=" + std::to_string(SendMessageW(view, SCI_STYLEGETSIZEFRACTIONAL, style, 0)) +
+        " bold=" + std::to_string(SendMessageW(view, SCI_STYLEGETBOLD, style, 0)) +
+        " weight=" + std::to_string(SendMessageW(view, SCI_STYLEGETWEIGHT, style, 0)) +
+        " italic=" + std::to_string(SendMessageW(view, SCI_STYLEGETITALIC, style, 0)) +
+        " underline=" + std::to_string(SendMessageW(view, SCI_STYLEGETUNDERLINE, style, 0)) +
+        " eolfilled=" + std::to_string(SendMessageW(view, SCI_STYLEGETEOLFILLED, style, 0)) +
+        " case=" + std::to_string(SendMessageW(view, SCI_STYLEGETCASE, style, 0)) +
+        " charset=" + std::to_string(SendMessageW(view, SCI_STYLEGETCHARACTERSET, style, 0)) +
+        " visible=" + std::to_string(SendMessageW(view, SCI_STYLEGETVISIBLE, style, 0)) +
+        " changeable=" + std::to_string(SendMessageW(view, SCI_STYLEGETCHANGEABLE, style, 0)) +
+        " hotspot=" + std::to_string(SendMessageW(view, SCI_STYLEGETHOTSPOT, style, 0)) +
+        " mono=" + std::to_string(SendMessageW(view, SCI_STYLEGETCHECKMONOSPACED, style, 0)) +
+        " stretch=" + std::to_string(SendMessageW(view, SCI_STYLEGETSTRETCH, style, 0)) +
+        " fontlen=" + std::to_string(fontLen) + ":" + std::string(font, fontLen > 0 ? fontLen : 0) +
+        " replen=" + std::to_string(repLen) + ":" + hexBytes(std::string(rep, repLen > 0 ? repLen : 0)) + ">";
+}
+
+static std::string selectionSummary(const char *label) {
+    const auto view = host._scintillaMainHandle;
+    std::string row = std::string("<sel ") + label +
+        " count=" + std::to_string(SendMessageW(view, SCI_GETSELECTIONS, 0, 0)) +
+        " main=" + std::to_string(SendMessageW(view, SCI_GETMAINSELECTION, 0, 0)) +
+        " empty=" + std::to_string(SendMessageW(view, SCI_GETSELECTIONEMPTY, 0, 0)) +
+        " anchor=" + std::to_string(SendMessageW(view, SCI_GETANCHOR, 0, 0)) +
+        " caret=" + std::to_string(SendMessageW(view, SCI_GETCURRENTPOS, 0, 0)) +
+        " start=" + std::to_string(SendMessageW(view, SCI_GETSELECTIONSTART, 0, 0)) +
+        " end=" + std::to_string(SendMessageW(view, SCI_GETSELECTIONEND, 0, 0)) +
+        " mode=" + std::to_string(SendMessageW(view, SCI_GETSELECTIONMODE, 0, 0)) +
+        " moveExt=" + std::to_string(SendMessageW(view, SCI_GETMOVEEXTENDSSELECTION, 0, 0));
+    char serialized[1024] = {};
+    const auto length = SendMessageW(view, SCI_GETSELECTIONSERIALIZED, 0,
+        reinterpret_cast<LPARAM>(serialized));
+    row += " serialized=" + std::to_string(length) + ":" + std::string(serialized, length > 0 ? length : 0);
+    const auto count = SendMessageW(view, SCI_GETSELECTIONS, 0, 0);
+    for (int index = 0; index < count && index < 6; index++) {
+        row += " r" + std::to_string(index) +
+            "=" + std::to_string(SendMessageW(view, SCI_GETSELECTIONNANCHOR, index, 0)) +
+            "-" + std::to_string(SendMessageW(view, SCI_GETSELECTIONNCARET, index, 0)) +
+            "/" + std::to_string(SendMessageW(view, SCI_GETSELECTIONNSTART, index, 0)) +
+            "-" + std::to_string(SendMessageW(view, SCI_GETSELECTIONNEND, index, 0));
+    }
+    row += ">";
+    return row;
+}
+
+static void reportScintillaModel() {
+    const auto view = host._scintillaMainHandle;
+    const auto frame = host._nppHandle;
+    SendMessageW(view, SCI_SETREADONLY, 0, 0);
+    SendMessageW(view, SCI_SETCHANGEHISTORY, 0, 0);
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("alpha\r\nbeta\r\ngamma\r\ndelta\r\n"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
+    SendMessageW(view, SCI_SETSEL, 0, 0);
+    std::string report;
+
+    for (const char *label : {"style32", "style33", "style34", "style35", "style37", "style38", "style40"}) {
+        int id = label[5] == '3' && label[6] == '2' ? 32 :
+            label[5] == '3' && label[6] == '3' ? 33 :
+            label[5] == '3' && label[6] == '4' ? 34 :
+            label[5] == '3' && label[6] == '5' ? 35 :
+            label[5] == '3' && label[6] == '7' ? 37 :
+            label[5] == '3' && label[6] == '8' ? 38 : 40;
+        report += "\n" + styleRow(label, id);
+    }
+    SendMessageW(view, SCI_STYLESETFORE, 40, 0x123456);
+    SendMessageW(view, SCI_STYLESETBACK, 40, 0xABCDEF);
+    SendMessageW(view, SCI_STYLESETBOLD, 40, 1);
+    SendMessageW(view, SCI_STYLESETITALIC, 40, 1);
+    SendMessageW(view, SCI_STYLESETUNDERLINE, 40, 1);
+    SendMessageW(view, SCI_STYLESETEOLFILLED, 40, 1);
+    SendMessageW(view, SCI_STYLESETSIZE, 40, 14);
+    SendMessageW(view, SCI_STYLESETFONT, 40, reinterpret_cast<LPARAM>("Consolas"));
+    SendMessageW(view, SCI_STYLESETCASE, 40, 2);
+    SendMessageW(view, SCI_STYLESETCHARACTERSET, 40, 1);
+    SendMessageW(view, SCI_STYLESETVISIBLE, 40, 1);
+    SendMessageW(view, SCI_STYLESETCHANGEABLE, 40, 1);
+    SendMessageW(view, SCI_STYLESETHOTSPOT, 40, 1);
+    SendMessageW(view, SCI_STYLESETCHECKMONOSPACED, 40, 1);
+    SendMessageW(view, SCI_STYLESETSTRETCH, 40, 7);
+    SendMessageW(view, SCI_STYLESETINVISIBLEREPRESENTATION, 40,
+        reinterpret_cast<LPARAM>("\xE2\x86\x92xyz"));
+    report += "\n" + styleRow("set40", 40);
+    SendMessageW(view, SCI_STYLESETWEIGHT, 40, 600);
+    SendMessageW(view, SCI_STYLESETINVISIBLEREPRESENTATION, 40,
+        reinterpret_cast<LPARAM>("\xFFbad"));
+    SendMessageW(view, SCI_STYLESETSIZEFRACTIONAL, 40, 1550);
+    report += "\n" + styleRow("set40b", 40);
+    // EnsureStyle growth beyond 256.
+    SendMessageW(view, SCI_STYLESETFORE, 300, 0x010203);
+    SendMessageW(view, SCI_STYLESETSIZE, 300, 9);
+    SendMessageW(view, SCI_STYLESETFONT, 300, reinterpret_cast<LPARAM>("Lucida Console"));
+    report += "\n" + styleRow("style300", 300);
+    SendMessageW(view, SCI_STYLERESETDEFAULT, 0, 0);
+    report += "\n" + styleRow("default_reset32", 32);
+    SendMessageW(view, SCI_STYLECLEARALL, 0, 0);
+    report += "\n" + styleRow("clear32", 32) + "\n" + styleRow("clear33", 33) +
+        "\n" + styleRow("clear38", 38) + "\n" + styleRow("clear300", 300);
+
+    // Styling bytes.
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("abcde"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
+    SendMessageW(view, SCI_SETCHANGEHISTORY, 0, 0);
+    report += "\n<styled endStyled0=" + std::to_string(SendMessageW(view, SCI_GETENDSTYLED, 0, 0));
+    SendMessageW(view, SCI_STARTSTYLING, 0, 0);
+    SendMessageW(view, SCI_SETSTYLING, 2, 5);
+    SendMessageW(view, SCI_SETSTYLINGEX, 2, reinterpret_cast<LPARAM>("\x07\x09"));
+    report += " endStyled1=" + std::to_string(SendMessageW(view, SCI_GETENDSTYLED, 0, 0));
+    {
+        char buffer[128] = {};
+        // TextRange layout: cpMin (intptr), cpMax, lpstrText
+        struct Range { ptrdiff_t start; ptrdiff_t end; char *out; } r{0, 5, buffer};
+        const auto got = SendMessageW(view, SCI_GETSTYLEDTEXTFULL, 0, reinterpret_cast<LPARAM>(&r));
+        report += " styled=" + std::to_string(got) + ":" +
+            hexBytes(std::string(buffer, 12));
+    }
+    report += " style=";
+    for (int i = 0; i < 5; i++) {
+        report += std::to_string(SendMessageW(view, SCI_GETSTYLEAT, i, 0)) + "," +
+            std::to_string(SendMessageW(view, SCI_GETSTYLEINDEXAT, i, 0)) + ";";
+    }
+    SendMessageW(view, SCI_INSERTTEXT, 1, reinterpret_cast<LPARAM>("XY"));
+    report += " afterInsert=";
+    for (int i = 0; i < 7; i++) {
+        report += std::to_string(SendMessageW(view, SCI_GETSTYLEINDEXAT, i, 0)) + ",";
+    }
+    report += " endStyled2=" + std::to_string(SendMessageW(view, SCI_GETENDSTYLED, 0, 0));
+    SendMessageW(view, SCI_DELETERANGE, 2, 3);
+    report += " afterDelete=";
+    for (int i = 0; i < 4; i++) {
+        report += std::to_string(SendMessageW(view, SCI_GETSTYLEINDEXAT, i, 0)) + ",";
+    }
+    report += " endStyled3=" + std::to_string(SendMessageW(view, SCI_GETENDSTYLED, 0, 0)) + ">";
+    SendMessageW(view, SCI_STARTSTYLING, 1, 0);
+    SendMessageW(view, SCI_SETSTYLING, 3, 11);
+    SendMessageW(view, SCI_CLEARDOCUMENTSTYLE, 0, 0);
+    report += "\n<cldoc style=";
+    for (int i = 0; i < 4; i++) report += std::to_string(SendMessageW(view, SCI_GETSTYLEINDEXAT, i, 0)) + ",";
+    report += " endStyled=" + std::to_string(SendMessageW(view, SCI_GETENDSTYLED, 0, 0)) +
+        " bits=" + std::to_string(SendMessageW(view, SCI_GETSTYLEBITSNEEDED, 0, 0)) + ">";
+
+    // Markers.
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("l0\r\nl1\r\nl2\r\nl3\r\n"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
+    SendMessageW(view, SCI_SETCHANGEHISTORY, 0, 0);
+    SendMessageW(view, SCI_MARKERDELETEALL, -1, 0);
+    report += "\n<markers def=";
+    for (int id : {0, 1, 18, 19, 20, 21, 23, 25, 29, 31, 40}) {
+        report += std::to_string(id) + ":" +
+            std::to_string(SendMessageW(view, SCI_MARKERSYMBOLDEFINED, id, 0)) + "," +
+            std::to_string(SendMessageW(view, SCI_MARKERGETLAYER, id, 0)) + ";";
+    }
+    report += ">";
+    SendMessageW(view, SCI_MARKERDEFINE, 2, 4);
+    SendMessageW(view, SCI_MARKERSETFORE, 2, 0x112233);
+    SendMessageW(view, SCI_MARKERSETBACK, 2, 0x445566);
+    SendMessageW(view, SCI_MARKERSETBACKSELECTED, 2, 0x778899);
+    SendMessageW(view, SCI_MARKERSETFORETRANSLUCENT, 3, 0x80402010);
+    SendMessageW(view, SCI_MARKERSETBACKTRANSLUCENT, 3, 0x55667788);
+    SendMessageW(view, SCI_MARKERSETBACKSELECTEDTRANSLUCENT, 3, 0x99AABBCC);
+    SendMessageW(view, SCI_MARKERSETALPHA, 2, 70);
+    SendMessageW(view, SCI_MARKERSETLAYER, 2, 1);
+    SendMessageW(view, SCI_MARKERSETALPHA, 3, 256);
+    SendMessageW(view, SCI_MARKERSETSTROKEWIDTH, 2, 250);
+    unsigned char rgbaPixels[14 * 14 * 4] = {};
+    for (size_t i = 0; i < sizeof(rgbaPixels); i++) rgbaPixels[i] = static_cast<unsigned char>(i);
+    SendMessageW(view, SCI_RGBAIMAGESETWIDTH, 14, 0);
+    SendMessageW(view, SCI_RGBAIMAGESETHEIGHT, 14, 0);
+    SendMessageW(view, SCI_RGBAIMAGESETSCALE, 100, 0);
+    SendMessageW(view, SCI_MARKERDEFINERGBAIMAGE, 4, reinterpret_cast<LPARAM>(rgbaPixels));
+    SendMessageW(view, SCI_RGBAIMAGESETWIDTH, 18, 0);
+    SendMessageW(view, SCI_RGBAIMAGESETHEIGHT, 18, 0);
+    SendMessageW(view, SCI_RGBAIMAGESETSCALE, 150, 0);
+    static const char xpm[] =
+        "/* XPM */\nstatic char *x[] = {\n"
+        "\"1 1 1 1\",\n"
+        "\"a c #000000\",\n"
+        "\"a\"\n"
+        "};\nX";
+    SendMessageW(view, SCI_MARKERDEFINEPIXMAP, 5, reinterpret_cast<LPARAM>(xpm));
+    report += "\n<markerdefs "
+        "s2=" + std::to_string(SendMessageW(view, SCI_MARKERSYMBOLDEFINED, 2, 0)) +
+        " l2=" + std::to_string(SendMessageW(view, SCI_MARKERGETLAYER, 2, 0)) +
+        " a2=" + std::to_string(SendMessageW(view, SCI_MARKERSYMBOLDEFINED, 2, 0)) +
+        " s3=" + std::to_string(SendMessageW(view, SCI_MARKERSYMBOLDEFINED, 3, 0)) +
+        " l3=" + std::to_string(SendMessageW(view, SCI_MARKERGETLAYER, 3, 0)) +
+        " s4=" + std::to_string(SendMessageW(view, SCI_MARKERSYMBOLDEFINED, 4, 0)) +
+        " s5=" + std::to_string(SendMessageW(view, SCI_MARKERSYMBOLDEFINED, 5, 0)) + ">";
+    const auto h1 = SendMessageW(view, SCI_MARKERADD, 1, 3);
+    const auto h2 = SendMessageW(view, SCI_MARKERADDSET, 2, (1 << 2) | (1 << 5));
+    const auto bad = SendMessageW(view, SCI_MARKERADD, 99, 3);
+    const auto h3 = SendMessageW(view, SCI_MARKERADD, 1, 7);
+    report += "\n<markeradd h1=" + std::to_string(h1) + " set=" + std::to_string(h2) +
+        " bad=" + std::to_string(bad) + " h3=" + std::to_string(h3) + ">";
+    report += "\n<markerlines get1=" + std::to_string(SendMessageW(view, SCI_MARKERGET, 1, 0)) +
+        " get2=" + std::to_string(SendMessageW(view, SCI_MARKERGET, 2, 0)) +
+        " next=" + std::to_string(SendMessageW(view, SCI_MARKERNEXT, 0, (1 << 2) | (1 << 7))) +
+        " prev=" + std::to_string(SendMessageW(view, SCI_MARKERPREVIOUS, 3, (1 << 7))) +
+        " lineH1=" + std::to_string(SendMessageW(view, SCI_MARKERLINEFROMHANDLE, h1, 0)) +
+        " lineH3=" + std::to_string(SendMessageW(view, SCI_MARKERLINEFROMHANDLE, h3, 0)) +
+        " n0=" + std::to_string(SendMessageW(view, SCI_MARKERNUMBERFROMLINE, 1, 0)) +
+        " n1=" + std::to_string(SendMessageW(view, SCI_MARKERNUMBERFROMLINE, 1, 1)) +
+        " hFromL1=" + std::to_string(SendMessageW(view, SCI_MARKERHANDLEFROMLINE, 1, 0)) + ">";
+    // Delete line 1 (remove CRLF before line 1) merges markers into line 0.
+    SendMessageW(view, SCI_MARKERADD, 0, 9);
+    SendMessageW(view, SCI_DELETERANGE, 2, 2);
+    report += "\n<markermerge get0=" + std::to_string(SendMessageW(view, SCI_MARKERGET, 0, 0)) +
+        " h0=" + std::to_string(SendMessageW(view, SCI_MARKERHANDLEFROMLINE, 0, 0)) +
+        " h1=" + std::to_string(SendMessageW(view, SCI_MARKERHANDLEFROMLINE, 0, 1)) +
+        " n0=" + std::to_string(SendMessageW(view, SCI_MARKERNUMBERFROMLINE, 0, 0)) +
+        " n1=" + std::to_string(SendMessageW(view, SCI_MARKERNUMBERFROMLINE, 0, 1)) + ">";
+    SendMessageW(view, SCI_MARKERDELETEHANDLE, h2, 0);
+    report += "\n<markerdel get0=" + std::to_string(SendMessageW(view, SCI_MARKERGET, 0, 0)) +
+        " get1=" + std::to_string(SendMessageW(view, SCI_MARKERGET, 1, 0)) + ">";
+    SendMessageW(view, SCI_MARKERDELETE, 0, 7);
+    report += " afterDeleteOne=" + std::to_string(SendMessageW(view, SCI_MARKERGET, 0, 0));
+    SendMessageW(view, SCI_MARKERDELETEALL, 3, 0);
+    report += " afterDeleteType=" + std::to_string(SendMessageW(view, SCI_MARKERGET, 0, 0)) + ">";
+
+    // Indicators and decorations.
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("0123456789\r\nabcdefghij\r\n"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
+    SendMessageW(view, SCI_CLEARDOCUMENTSTYLE, 0, 0);
+    SendMessageW(view, SCI_SETINDICATORCURRENT, 0, 0);
+    SendMessageW(view, SCI_SETINDICATORVALUE, 7, 0);
+    SendMessageW(view, SCI_INDICATORFILLRANGE, 2, 4);
+    SendMessageW(view, SCI_SETINDICATORCURRENT, 5, 0);
+    report += "\n<indics currentResets=" + std::to_string(SendMessageW(view, SCI_GETINDICATORVALUE, 0, 0));
+    SendMessageW(view, SCI_SETINDICATORVALUE, 0, 0);
+    report += " zeroValue=" + std::to_string(SendMessageW(view, SCI_GETINDICATORVALUE, 0, 0));
+    SendMessageW(view, SCI_INDICATORFILLRANGE, 5, 4);
+    SendMessageW(view, SCI_SETINDICATORCURRENT, 10, 0);
+    SendMessageW(view, SCI_INDICATORFILLRANGE, 1, 2);
+    report += " all3=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 3, 0)) +
+        " all5=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 6, 0)) +
+        " all13=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 13, 0)) +
+        " v0=" + std::to_string(SendMessageW(view, SCI_INDICATORVALUEAT, 0, 3)) +
+        " v5=" + std::to_string(SendMessageW(view, SCI_INDICATORVALUEAT, 5, 6)) +
+        " v10=" + std::to_string(SendMessageW(view, SCI_INDICATORVALUEAT, 10, 2)) +
+        " s0=" + std::to_string(SendMessageW(view, SCI_INDICATORSTART, 0, 4)) +
+        " e0=" + std::to_string(SendMessageW(view, SCI_INDICATOREND, 0, 4)) +
+        " s5=" + std::to_string(SendMessageW(view, SCI_INDICATORSTART, 5, 7)) +
+        " e5=" + std::to_string(SendMessageW(view, SCI_INDICATOREND, 5, 7)) +
+        " none=" + std::to_string(SendMessageW(view, SCI_INDICATORSTART, 30, 4)) + ">";
+    SendMessageW(view, SCI_INSERTTEXT, 3, reinterpret_cast<LPARAM>("ZZ"));
+    report += "\n<indicinsert all4=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 4, 0)) +
+        " all6=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 6, 0)) +
+        " e0=" + std::to_string(SendMessageW(view, SCI_INDICATOREND, 0, 2)) +
+        " s0=" + std::to_string(SendMessageW(view, SCI_INDICATORSTART, 0, 9)) +
+        " allEnd=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 26, 0)) + ">";
+    SendMessageW(view, SCI_DELETERANGE, 1, 4);
+    report += "\n<indicdelete all=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 2, 0)) +
+        " v5=" + std::to_string(SendMessageW(view, SCI_INDICATORVALUEAT, 5, 3)) +
+        " len=" + std::to_string(SendMessageW(view, SCI_GETLENGTH, 0, 0)) + ">";
+    SendMessageW(view, SCI_CLEARDOCUMENTSTYLE, 0, 0);
+    report += "\n<indicclear all0=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 2, 0)) +
+        " all10=" + std::to_string(SendMessageW(view, SCI_INDICATORALLONFOR, 2, 0)) + ">";
+    // line state and folds.
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("a\r\nb\r\nc\r\nd\r\ne\r\n"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
+    SendMessageW(view, SCI_CLEARDOCUMENTSTYLE, 0, 0);
+    report += "\n<linestate old1=" + std::to_string(SendMessageW(view, SCI_SETLINESTATE, 1, 42)) +
+        " get1=" + std::to_string(SendMessageW(view, SCI_GETLINESTATE, 1, 0)) +
+        " old1b=" + std::to_string(SendMessageW(view, SCI_SETLINESTATE, 1, 43)) +
+        " max=" + std::to_string(SendMessageW(view, SCI_GETMAXLINESTATE, 0, 0)) +
+        " bad=" + std::to_string(SendMessageW(view, SCI_SETLINESTATE, 99, 9)) +
+        " neg=" + std::to_string(SendMessageW(view, SCI_GETLINESTATE, -1, 0)) + ">";
+    report += "\n<fold set=";
+    const int level0 = SendMessageW(view, SCI_SETFOLDLEVEL, 0, 0x2001);
+    const int level1 = SendMessageW(view, SCI_SETFOLDLEVEL, 1, 2);
+    const int level2 = SendMessageW(view, SCI_SETFOLDLEVEL, 2, 0x2002);
+    const int level3 = SendMessageW(view, SCI_SETFOLDLEVEL, 3, 3);
+    report += std::to_string(level0) + "," + std::to_string(level1) + "," +
+        std::to_string(level2) + "," + std::to_string(level3) +
+        " levels=" + std::to_string(SendMessageW(view, SCI_GETFOLDLEVEL, 0, 0)) + "," +
+        std::to_string(SendMessageW(view, SCI_GETFOLDLEVEL, 1, 0)) + "," +
+        std::to_string(SendMessageW(view, SCI_GETFOLDLEVEL, 2, 0)) + "," +
+        std::to_string(SendMessageW(view, SCI_GETFOLDLEVEL, 3, 0)) + "," +
+        std::to_string(SendMessageW(view, SCI_GETFOLDLEVEL, 4, 0)) +
+        " last0=" + std::to_string(SendMessageW(view, SCI_GETLASTCHILD, 0, -1)) +
+        " last0L=" + std::to_string(SendMessageW(view, SCI_GETLASTCHILD, 0, 2)) +
+        " last2=" + std::to_string(SendMessageW(view, SCI_GETLASTCHILD, 2, -1)) +
+        " parent2=" + std::to_string(SendMessageW(view, SCI_GETFOLDPARENT, 2, 0)) +
+        " parent1=" + std::to_string(SendMessageW(view, SCI_GETFOLDPARENT, 1, 0)) + ">";
+    SendMessageW(view, SCI_FOLDLINE, 0, 0);
+    report += "\n<foldcontract vis=" +
+        std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 1, 0)) + "," +
+        std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 2, 0)) + "," +
+        std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 3, 0)) +
+        " allvis=" + std::to_string(SendMessageW(view, SCI_GETALLLINESVISIBLE, 0, 0)) +
+        " exp=" + std::to_string(SendMessageW(view, SCI_GETFOLDEXPANDED, 0, 0)) +
+        " contractedNext=" + std::to_string(SendMessageW(view, SCI_CONTRACTEDFOLDNEXT, 0, 0)) + ">";
+    SendMessageW(view, SCI_FOLDLINE, 1, 1);
+    report += " expand=" + std::to_string(SendMessageW(view, SCI_GETFOLDEXPANDED, 0, 0)) +
+        " vis=" + std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 1, 0)) + "," +
+        std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 3, 0)) + ">";
+    SendMessageW(view, SCI_HIDELINES, 1, 2);
+    report += " hidden=" + std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 1, 0)) +
+        "," + std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 3, 0));
+    SendMessageW(view, SCI_SHOWLINES, 1, 2);
+    report += " shown=" + std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 1, 0));
+    SendMessageW(view, SCI_FOLDALL, 1, 0);
+    report += " expandAll=" + std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 3, 0));
+    SendMessageW(view, SCI_FOLDALL, 4, 0);
+    report += " contractAll=" + std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 3, 0)) +
+        " expanded0=" + std::to_string(SendMessageW(view, SCI_GETFOLDEXPANDED, 0, 0)) + ">";
+    SendMessageW(view, SCI_FOLDLINE, 0, 2);
+    report += " toggle=" + std::to_string(SendMessageW(view, SCI_GETLINEVISIBLE, 1, 0)) + ">";
+    // Insert line inside fold and delete line updates levels.
+    SendMessageW(view, SCI_FOLDALL, 1, 0);
+    SendMessageW(view, SCI_INSERTTEXT, 0, reinterpret_cast<LPARAM>("X\r\n"));
+    report += "\n<foldedit count=" + std::to_string(SendMessageW(view, SCI_GETLINECOUNT, 0, 0)) +
+        " lv=";
+    for (int i = 0; i < 5; i++) report += std::to_string(SendMessageW(view, SCI_GETFOLDLEVEL, i, 0)) + ",";
+    report += ">";
+    // Multi-selection.
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("Alpha alpha ALPHA\r\nbeta Alpha\r\n"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
+    SendMessageW(view, SCI_SETCHANGEHISTORY, 0, 0);
+    SendMessageW(view, SCI_SETMOVEEXTENDSSELECTION, 1, 0);
+    SendMessageW(view, SCI_SETSELECTION, 5, 0);
+    SendMessageW(view, SCI_ADDSELECTION, 17, 6);
+    report += "\n" + selectionSummary("two");
+    SendMessageW(view, SCI_SETSELECTION, 8, 0);
+    SendMessageW(view, SCI_ADDSELECTION, 11, 6);
+    report += "\n" + selectionSummary("trim");
+    SendMessageW(view, SCI_SETMAINSELECTION, 0, 0);
+    report += "\n" + selectionSummary("main0");
+    SendMessageW(view, SCI_DROPSELECTIONN, 0, 0);
+    report += "\n" + selectionSummary("drop0");
+    SendMessageW(view, SCI_SETSELECTIONSERIALIZED, 0, reinterpret_cast<LPARAM>("1-4,6-10,20-25#1"));
+    report += "\n" + selectionSummary("serialized");
+    SendMessageW(view, SCI_SETSELECTIONMODE, 2, 0);
+    report += "\n" + selectionSummary("linesmode");
+    SendMessageW(view, SCI_SETSELECTIONMODE, 0, 0);
+    SendMessageW(view, SCI_CLEARSELECTIONS, 0, 0);
+    report += "\n" + selectionSummary("cleared");
+    SendMessageW(view, SCI_SETSELECTION, 4, 1);
+    SendMessageW(view, SCI_SETSEL, 1, 4);
+    report += "\n" + selectionSummary("setsel");
+    SendMessageW(view, SCI_SETSELECTIONNANCHOR, 0, 9);
+    SendMessageW(view, SCI_SETSELECTIONNCARET, 0, 3);
+    SendMessageW(view, SCI_SETSELECTIONNANCHORVIRTUALSPACE, 0, 2);
+    SendMessageW(view, SCI_SETSELECTIONNCARETVIRTUALSPACE, 0, 4);
+    report += "\n" + selectionSummary("rectspace");
+    SendMessageW(view, SCI_SETVIRTUALSPACEOPTIONS, 1, 0);
+    SendMessageW(view, SCI_SETSELECTIONNCARETVIRTUALSPACE, 0, 0);
+    SendMessageW(view, SCI_SETSELECTIONNANCHORVIRTUALSPACE, 0, 0);
+    SendMessageW(view, SCI_SWAPMAINANCHORCARET, 0, 0);
+    report += "\n" + selectionSummary("swap");
+
+    // Target, search and replace.
+    SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("Alpha alpha ALPHA\r\nbeta Alpha tail\r\n"));
+    SendMessageW(view, SCI_EMPTYUNDOBUFFER, 0, 0);
+    SendMessageW(view, SCI_SETCHANGEHISTORY, 0, 0);
+    SendMessageW(view, SCI_SETSELECTION, 7, 3);
+    SendMessageW(view, SCI_TARGETFROMSELECTION, 0, 0);
+    report += "\n<target sel=" + std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0)) +
+        "-" + std::to_string(SendMessageW(view, SCI_GETTARGETEND, 0, 0));
+    SendMessageW(view, SCI_TARGETWHOLEDOCUMENT, 0, 0);
+    SendMessageW(view, SCI_SETSEARCHFLAGS, 0, 0);
+    report += " whole=" + std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0)) +
+        "-" + std::to_string(SendMessageW(view, SCI_GETTARGETEND, 0, 0)) +
+        " find=" + std::to_string(SendMessageW(view, SCI_SEARCHINTARGET, 5, reinterpret_cast<LPARAM>("alpha"))) +
+        " range=" + std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0)) +
+        "-" + std::to_string(SendMessageW(view, SCI_GETTARGETEND, 0, 0));
+    {
+        char target[128] = {};
+        const auto got = SendMessageW(view, SCI_GETTARGETTEXT, 0, reinterpret_cast<LPARAM>(target));
+        report += " text=" + std::to_string(got) + ":" + std::string(target, got);
+    }
+    SendMessageW(view, SCI_SETTARGETRANGE, 0, 30);
+    SendMessageW(view, SCI_SETSEARCHFLAGS, 4, 0);
+    report += "\n<search case=" +
+        std::to_string(SendMessageW(view, SCI_SEARCHINTARGET, 5, reinterpret_cast<LPARAM>("Alpha"))) +
+        "-" + std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0));
+    SendMessageW(view, SCI_SETSEARCHFLAGS, 4 | 2, 0);
+    SendMessageW(view, SCI_SETTARGETRANGE, 0, 30);
+    report += " wholeWord=" +
+        std::to_string(SendMessageW(view, SCI_SEARCHINTARGET, 5, reinterpret_cast<LPARAM>("alpha"))) +
+        " backward=";
+    SendMessageW(view, SCI_SETSEARCHFLAGS, 0, 0);
+    SendMessageW(view, SCI_SETTARGETRANGE, 30, 0);
+    report += std::to_string(SendMessageW(view, SCI_SEARCHINTARGET, 5, reinterpret_cast<LPARAM>("alpha"))) +
+        "-" + std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0)) + ">";
+    report += "\n<searchanchor ";
+    SendMessageW(view, SCI_SETSEL, 0, 5);
+    SendMessageW(view, SCI_SEARCHANCHOR, 0, 0);
+    const auto next1 = SendMessageW(view, SCI_SEARCHNEXT, 0, reinterpret_cast<LPARAM>("Alpha"));
+    report += "next=" + std::to_string(next1) + "," +
+        std::to_string(SendMessageW(view, SCI_GETSELECTIONSTART, 0, 0)) + "-" +
+        std::to_string(SendMessageW(view, SCI_GETSELECTIONEND, 0, 0));
+    const auto next2 = SendMessageW(view, SCI_SEARCHNEXT, 0, reinterpret_cast<LPARAM>("alpha"));
+    report += " next2=" + std::to_string(next2) + "," +
+        std::to_string(SendMessageW(view, SCI_GETSELECTIONSTART, 0, 0)) + "-" +
+        std::to_string(SendMessageW(view, SCI_GETSELECTIONEND, 0, 0));
+    SendMessageW(view, SCI_SETSEL, 20, 20);
+    SendMessageW(view, SCI_SEARCHANCHOR, 0, 0);
+    const auto prev = SendMessageW(view, SCI_SEARCHPREV, 0, reinterpret_cast<LPARAM>("alpha"));
+    report += " prev=" + std::to_string(prev) + "," +
+        std::to_string(SendMessageW(view, SCI_GETSELECTIONSTART, 0, 0)) + "-" +
+        std::to_string(SendMessageW(view, SCI_GETSELECTIONEND, 0, 0)) + ">";
+    SendMessageW(view, SCI_SETTARGETRANGE, 0, 30);
+    SendMessageW(view, SCI_SETSEARCHFLAGS, 0, 0);
+    SendMessageW(view, SCI_SEARCHINTARGET, 5, reinterpret_cast<LPARAM>("alpha"));
+    const auto repl = SendMessageW(view, SCI_REPLACETARGET, 5, reinterpret_cast<LPARAM>("OMEGA"));
+    report += "\n<replace result=" + std::to_string(repl) + " target=" +
+        std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0)) + "-" +
+        std::to_string(SendMessageW(view, SCI_GETTARGETEND, 0, 0)) +
+        " text=" + hexBytes(getText()) + ">";
+    SendMessageW(view, SCI_SETTARGETRANGE, 4, 9);
+    SendMessageW(view, SCI_SETTARGETRANGE, 4, 14);
+    const auto minimal = SendMessageW(view, SCI_REPLACETARGETMINIMAL, 2, reinterpret_cast<LPARAM>("XY"));
+    report += "\n<replaceminimal result=" + std::to_string(minimal) + " target=" +
+        std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0)) + "-" +
+        std::to_string(SendMessageW(view, SCI_GETTARGETEND, 0, 0)) +
+        " text=" + hexBytes(getText()) + ">";
+    SendMessageW(view, SCI_SETTARGETRANGE, -1, 0);
+    report += "\n<targetdefault=" + std::to_string(SendMessageW(view, SCI_GETTARGETSTART, 0, 0)) +
+        "-" + std::to_string(SendMessageW(view, SCI_GETTARGETEND, 0, 0)) + ">";
+    SendMessageW(view, SCI_SETCHANGEHISTORY, 3, 0);
+    SendMessageW(view, SCI_SETMOVEEXTENDSSELECTION, 0, 0);
+    report += "\n";
+    SendMessageW(view, SCI_APPENDTEXT, report.size(), reinterpret_cast<LPARAM>(report.data()));
+}
+
+static bool writeBytes(const std::wstring &path, const std::string &bytes) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    const bool ok = bytes.empty() ||
+        (WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) &&
+         written == bytes.size());
+    CloseHandle(file);
+    return ok;
+}
+
+static std::string readBytes(const std::wstring &path) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return {};
+    std::string out;
+    char buffer[4096];
+    DWORD got = 0;
+    while (ReadFile(file, buffer, sizeof(buffer), &got, nullptr) && got > 0) {
+        out.append(buffer, got);
+    }
+    CloseHandle(file);
+    return out;
+}
+
+static std::string docState(const char *label) {
+    const auto view = host._scintillaMainHandle;
+    const auto frame = host._nppHandle;
+    const auto buffer = SendMessageW(frame, NPPM_GETCURRENTBUFFERID, 0, 0);
+    const auto len = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+    std::string text(static_cast<size_t>(len > 0 ? len : 0), '\0');
+    if (len > 0) {
+        SendMessageW(view, SCI_GETTEXT, static_cast<WPARAM>(len + 1),
+            reinterpret_cast<LPARAM>(text.data()));
+    }
+    wchar_t path[2048] = {};
+    SendMessageW(frame, NPPM_GETFULLCURRENTPATH, ARRAYSIZE(path), reinterpret_cast<LPARAM>(path));
+    return std::string("<doc ") + label +
+        " mode=" + std::to_string(SendMessageW(frame, NPPM_GETBUFFERENCODING, buffer, 0)) +
+        " format=" + std::to_string(SendMessageW(frame, NPPM_GETBUFFERFORMAT, buffer, 0)) +
+        " eol=" + std::to_string(SendMessageW(view, SCI_GETEOLMODE, 0, 0)) +
+        " len=" + std::to_string(len) +
+        " modify=" + std::to_string(SendMessageW(view, SCI_GETMODIFY, 0, 0)) +
+        " canundo=" + std::to_string(SendMessageW(view, SCI_CANUNDO, 0, 0)) +
+        " hex=" + hexBytes(text) + ">";
+}
+
+static void reportEncodingReload() {
+    const auto view = host._scintillaMainHandle;
+    const auto frame = host._nppHandle;
+    SendMessageW(view, SCI_SETREADONLY, 0, 0);
+    wchar_t pathW[2048] = {};
+    SendMessageW(frame, NPPM_GETFULLCURRENTPATH, ARRAYSIZE(pathW), reinterpret_cast<LPARAM>(pathW));
+    const std::wstring path(pathW);
+    std::string report;
+    auto reload = [&](const std::string &bytes) {
+        writeBytes(path, bytes);
+        const auto result = SendMessageW(frame, NPPM_RELOADFILE, 0,
+            reinterpret_cast<LPARAM>(pathW));
+        return result;
+    };
+    auto reportReload = [&](const char *label, const std::string &bytes) {
+        const auto result = reload(bytes);
+        report += "\n<reload " + std::string(label) +
+            " result=" + std::to_string(result) + ">\n" + docState(label);
+    };
+    auto reportSave = [&](const char *label) {
+        const auto result = SendMessageW(frame, NPPM_SAVECURRENTFILE, 0, 0);
+        report += std::string("\n<save ") + label +
+            " result=" + std::to_string(result) +
+            " file=" + hexBytes(readBytes(path)) + ">\n" + docState(label);
+    };
+
+    // Start from a clean ASCII/UTF-8 no-BOM document so later reloads are
+    // independent of the probes executed before this command.
+    reportReload("reset", "reset\r\n");
+
+    std::string bomUtf8("\xEF\xBB\xBF", 3);
+    bomUtf8 += "caf\xC3\xA9\r\nline2";
+    reportReload("utf8bom", bomUtf8);
+    std::string leBom("\xFF\xFEh\0i\0\r\0\n\0", 10);
+    reportReload("utf16le_bom", leBom);
+    std::string beBom("\xFE\xFF\0h\0i\0\r\0\n", 10);
+    reportReload("utf16be_bom", beBom);
+    std::string leNoBom("H\0e\0l\0l\0o\0\r\0\n\0", 14);
+    reportReload("utf16le_nobom", leNoBom);
+    reportReload("ascii", "ascii\r\n");
+
+    // UTF-8 without BOM reloads as mode 4 with no legacy codepage. The
+    // explicit Windows-1252 command then re-reads the same raw bytes through
+    // codepage 1252 and saving converts the document back to 1252 bytes.
+    reportReload("utf8_nobom_reload", "caf\xC3\xA9\r\ntail\r\n");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45022); // IDM_FORMAT_WIN_1252
+    report += "\n" + docState("win1252_encode") +
+        " file=" + hexBytes(readBytes(path));
+    SendMessageW(view, SCI_APPENDTEXT, 1, reinterpret_cast<LPARAM>("!"));
+    reportSave("saved1252");
+
+    // Reload still carries the legacy encoding (1252). A clean base format
+    // command on the document clears it and re-detects UTF-8 from the file.
+    reportReload("legacy_carry_reload", "caf\xC3\xA9\r\ntail\r\n");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45005); // IDM_FORMAT_UTF_8
+    report += "\n" + docState("legacy_reset_utf8");
+
+    // CONV2 to UTF-8 with BOM only switches the buffer mode (setDirty),
+    // leaves bytes untouched, clears undo and leaves the buffer savable.
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45011); // CONV2_UTF_8
+    report += "\n" + docState("conv2_utf8");
+    reportSave("savedUtf8");
+    {
+        const auto result = SendMessageW(frame, NPPM_SAVECURRENTFILE, 0, 0);
+        report += "\n<save savedUtf8Again result=" +
+            std::to_string(result) + " file=" + hexBytes(readBytes(path)) + ">";
+    }
+
+    // UTF-8 -> ANSI clipboard roundtrip converts document bytes to CP_ACP.
+    reportReload("utf8_before_ansi", "caf\xC3\xA9\r\n");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45009); // CONV2_ANSI
+    report += "\n" + docState("conv2_ansi");
+    reportSave("savedAnsi");
+    {
+        const auto result = SendMessageW(frame, NPPM_SAVECURRENTFILE, 0, 0);
+        report += "\n<save savedAnsiAgain result=" +
+            std::to_string(result) + " file=" + hexBytes(readBytes(path)) + ">";
+    }
+    // ANSI -> UTF-8 with BOM clipboard roundtrip converts back to UTF-8.
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45011); // CONV2_UTF_8
+    report += "\n" + docState("conv2_utf8_back");
+
+    // UTF-16LE with BOM mode switch then save writes BOM + UTF-16LE.
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45007); // IDM_FORMAT_UTF_16LE
+    report += "\n" + docState("utf16le_mode");
+    reportSave("savedUtf16le");
+    {
+        const auto result = SendMessageW(frame, NPPM_SAVECURRENTFILE, 0, 0);
+        report += "\n<save savedUtf16leAgain result=" +
+            std::to_string(result) + " file=" + hexBytes(readBytes(path)) + ">";
+    }
+
+    // UTF-16LE without BOM detected on reload saves without a BOM.
+    reportReload("utf16le_nobom_save", leNoBom);
+    SendMessageW(view, SCI_APPENDTEXT, 1, reinterpret_cast<LPARAM>("!"));
+    reportSave("savedUtf16leNobom");
+
+    // UTF-8 BOM reload, direct Scintilla EOL conversion, then mode switches.
+    std::string bom("\xEF\xBB\xBF", 3);
+    bom += "bom\r\n";
+    reportReload("utf8bom_before_unix", bom);
+    SendMessageW(view, SCI_SETEOLMODE, 2, 0);
+    SendMessageW(view, SCI_CONVERTEOLS, 2, 0);
+    report += "\n" + docState("unix_eol");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45006); // UTF_16BE mode switch
+    report += "\n" + docState("utf16be_mode");
+
+    // EOL menu commands update format and convert document bytes.
+    reportReload("reset_before_conv", "reset\r\n");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45001); // IDM_FORMAT_TODOS
+    report += "\n" + docState("dos_eol");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45002); // IDM_FORMAT_TOUNIX
+    report += "\n" + docState("unix_eol2");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45003); // IDM_FORMAT_TOMAC
+    report += "\n" + docState("mac_eol");
+
+    // Mode switches with no legacy encoding do not prompt; AS_UTF_8 and ANSI
+    // dirty rules depend on the previous mode.
+    reportReload("plain_reload", "plain\r\n");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45004); // IDM_FORMAT_ANSI
+    report += "\n" + docState("ansi_mode_clean");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45008); // IDM_FORMAT_AS_UTF_8
+    report += "\n" + docState("as_utf8_clean");
+    SendMessageW(frame, NPPM_MENUCOMMAND, 0, 45005); // IDM_FORMAT_UTF_8
+    report += "\n" + docState("utf8_mode_dirty");
+    reportSave("savedModeSwitch");
+    {
+        const auto result = SendMessageW(frame, NPPM_SAVECURRENTFILE, 0, 0);
+        report += "\n<save savedModeSwitchAgain result=" +
+            std::to_string(result) + " file=" + hexBytes(readBytes(path)) + ">";
+    }
+    report += "\n";
+    SendMessageW(view, SCI_APPENDTEXT, report.size(), reinterpret_cast<LPARAM>(report.data()));
+}
 void setInfo(NppData data) { host = data; }
 const wchar_t *getName() { return L"Parity Commands"; }
 FuncItem *getFuncsArray(int *count) {
     static FuncItem commands[] = {
         {L"Report parity unbound commands", reportUnboundCommands},
         {L"Report parity scintilla options", reportScintillaOptions},
+        {L"Report parity scintilla model", reportScintillaModel},
+        {L"Report parity encoding reload", reportEncodingReload},
     };
     *count = sizeof(commands) / sizeof(commands[0]);
     return commands;
