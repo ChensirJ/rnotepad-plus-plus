@@ -1102,6 +1102,24 @@ static std::string miscHostReport() {
         NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED, 0, 0);
     const auto darkNull = SendMessageW(frame,
         NPPM_DARKMODESUBCLASSANDTHEME, 0x0B, 0);
+    HWND captionWindow = CreateWindowExW(0, L"STATIC", L"rnp-dark-caption",
+        WS_POPUP | WS_CAPTION | WS_VISIBLE, 0, 0, 80, 40, nullptr, nullptr, nullptr, nullptr);
+    HWND plainWindow = CreateWindowExW(0, L"STATIC", L"rnp-dark-plain",
+        WS_POPUP | WS_VISIBLE, 0, 0, 80, 40, nullptr, nullptr, nullptr, nullptr);
+    const auto darkCaptioned = [&](ULONG flags) -> std::string {
+        return std::to_string(SendMessageW(frame, NPPM_DARKMODESUBCLASSANDTHEME,
+            flags, reinterpret_cast<LPARAM>(captionWindow)));
+    };
+    const auto cap1 = darkCaptioned(0x1);
+    const auto cap2 = darkCaptioned(0x2);
+    const auto cap4 = darkCaptioned(0x4);
+    const auto cap8 = darkCaptioned(0x8);
+    const auto cap16 = darkCaptioned(0x10);
+    const auto capAll = darkCaptioned(0x1F);
+    const auto noCap8 = SendMessageW(frame, NPPM_DARKMODESUBCLASSANDTHEME,
+        0x8, reinterpret_cast<LPARAM>(plainWindow));
+    if (captionWindow) DestroyWindow(captionWindow);
+    if (plainWindow) DestroyWindow(plainWindow);
     out += "\n<mischi host destroyScintilla=" + std::to_string(destroyScintilla) +
         " addIcon=" + std::to_string(addIcon) +
         " addIconDark=" + std::to_string(addIconDark) +
@@ -1111,7 +1129,10 @@ static std::string miscHostReport() {
         " lexerNull=" + std::to_string(lexer == 0 ? 1 : 0) +
         " setUntitled=" + std::to_string(setUntitled) +
         " themeFunc=" + std::to_string(themeFunc == 0 ? 0 : 1) +
-        " darkNull=" + std::to_string(darkNull) + ">";
+        " darkNull=" + std::to_string(darkNull) +
+        " darkCap=" + cap1 + "," + cap2 + "," + cap4 + "," + cap8 + "," +
+        cap16 + "," + capAll +
+        " darkNoCap8=" + std::to_string(noCap8) + ">";
     return out;
 }
 
@@ -1228,18 +1249,36 @@ static std::string dialogCommandsReport() {
     return out;
 }
 
+static void enc16Mark(const std::wstring &path, const char *stage) {
+    const std::wstring file = path + L".enc16";
+    FILE *fp = _wfopen(file.c_str(), L"ab");
+    if (fp) {
+        fputs(stage, fp);
+        fputc('\n', fp);
+        fclose(fp);
+    }
+}
+
 static std::string encodingSciUtf16Report(const std::wstring &originalPath) {
     const auto frame = host._nppHandle;
     const auto view = host._scintillaMainHandle;
+    enc16Mark(originalPath, "new");
     const auto newResult = SendMessageW(frame, NPPM_MENUCOMMAND, 0, IDM_FILE_NEW);
+    enc16Mark(originalPath, "settext");
     const char rawUtf16[] = "\xFF\xFE\x68\x01";
     SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(rawUtf16));
+    enc16Mark(originalPath, "encode");
     const auto encodeResult = SendMessageW(frame, NPPM_ENCODESCI, 0, 0);
+    enc16Mark(originalPath, "gettext1");
     const std::string encodedText = getText();
+    enc16Mark(originalPath, "decode");
     const auto decodeResult = SendMessageW(frame, NPPM_DECODESCI, 0, 0);
+    enc16Mark(originalPath, "gettext2");
     const std::string decodedRaw = getText();
+    enc16Mark(originalPath, "restore");
     const auto restoreResult = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
+    enc16Mark(originalPath, "done");
     std::string out = "\n<encodesci16 newResult=" + std::to_string(newResult) +
         " encode=" + std::to_string(encodeResult) +
         " encoded=" + hexBytes(encodedText) + ":" + std::to_string(encodedText.size()) +

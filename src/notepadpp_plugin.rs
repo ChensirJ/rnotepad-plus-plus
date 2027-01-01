@@ -3876,6 +3876,7 @@ extern "system" {
     fn ShowWindow(window: Window, command: i32) -> i32;
     fn IsWindowVisible(window: Window) -> i32;
     fn SetWindowLongPtrW(window: Window, index: i32, value: isize) -> isize;
+    fn GetWindowLongPtrW(window: Window, index: i32) -> isize;
     fn DefWindowProcW(window: Window, message: u32, wp: usize, lp: isize) -> isize;
     fn PeekMessageW(
         message: *mut WinMessage,
@@ -7324,10 +7325,34 @@ unsafe extern "system" fn host_window(window: Window, msg: u32, wp: usize, lp: i
         return enable_theme_dialog_texture as usize as isize;
     }
     if msg == NPPM_DARKMODESUBCLASSANDTHEME {
-        if lp == 0 || (wp as u32 & 0x1F) == 0 {
+        let flags = wp as u32;
+        if lp == 0 || (flags & 0x1F) == 0 {
             return 0;
         }
-        return 0;
+        // Mirrors NppDarkMode::autoSubclassAndThemePlugin on Windows 10+:
+        // subclassing the parent always succeeds, child subclass/theme flags
+        // report both bits, dark title bar requires WS_CAPTION and the
+        // explorer theme is applied directly.
+        let mut result = 0u32;
+        if flags & 0x1 != 0 {
+            result |= 0x1;
+        }
+        if flags & 0x2 != 0 || flags & 0x4 != 0 {
+            result |= 0x4;
+        }
+        if flags & 0x2 != 0 {
+            result |= 0x2;
+        }
+        if flags & 0x8 != 0 {
+            let style = GetWindowLongPtrW(lp as Window, -16) as u32;
+            if style & 0x00C0_0000 == 0x00C0_0000 {
+                result |= 0x8;
+            }
+        }
+        if flags & 0x10 != 0 {
+            result |= 0x10;
+        }
+        return result as isize;
     }
     if msg == NPPM_SETUNTITLEDNAME {
         if lp == 0 {

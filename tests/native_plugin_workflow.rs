@@ -1500,7 +1500,7 @@ fn notepadpp_plugin_commands_parity() {
         "<bufferinfo index=4 posMain=4 posSub=4>",
         "<bufferinfo invalid badPos=0 badView=0 unknownPosMain=-1 unknownPosSub=-1 unknownLang=-1 unknownPath=-1 sentinel=sentinel>",
         "<scnmodified initial=16483 addFirst=1 afterFirst=18531 addAgain=1 afterAgain=18531>",
-        "<mischi host destroyScintilla=1 addIcon=1 addIconDark=1 makeDirty=1 saveAsNull=0 saveMissing=0 lexerNull=1 setUntitled=0 themeFunc=1 darkNull=0>",
+        "<mischi host destroyScintilla=1 addIcon=1 addIconDark=1 makeDirty=1 saveAsNull=0 saveMissing=0 lexerNull=1 setUntitled=0 themeFunc=1 darkNull=0 darkCap=1,6,4,8,16,31 darkNoCap8=0>",
         "<savepath copyResult=1 copyDelta=3 copyPrefix=efbbbf pathSame=1 saveResult=1 savedDelta=3 savedPrefix=efbbbf modifyAfterSave=0>",
         "<dialogs preference result=1 lenSame=1 modifySame=1>",
         "<dialogs shortcutMapper result=1 lenSame=1 modifySame=1>",

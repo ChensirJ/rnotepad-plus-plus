@@ -2609,6 +2609,12 @@ def main():
                         common_dialog_responder.join(timeout=2)
                     time.sleep(0.3)
                     multitab_bytes = contents()
+                    if not multitab_bytes:
+                        print(f"multitab capture empty; process_poll={process.poll()}", flush=True)
+                        progress = Path(str(document) + ".enc16")
+                        if progress.exists():
+                            print("ENC16 PROGRESS:\n" + progress.read_text(
+                                encoding="utf-8", errors="replace"), flush=True)
 
                     (root / "commands-multitab.bin").write_bytes(multitab_bytes)
                     print("Notepad++ v8.8.8 unbound command fixtures captured", flush=True)
