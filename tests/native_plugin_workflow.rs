@@ -1153,7 +1153,7 @@ fn notepadpp_view_menu_parity() {
         "state wrapsymbol_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
         "state tounix wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=2 format=2 len=36 ends=0:0,1:7,2:17,3:26,4:27,5:30,6:36 bytes=0a20206b6565700a09ceb16c70686120090a20206265746120200a0a20090a096c617374",
         "state todos wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=42 ends=0:0,1:8,2:19,3:29,4:31,5:35,6:42 bytes=0d0a20206b6565700d0a09ceb16c70686120090d0a20206265746120200d0a0d0a20090d0a096c617374",
-        "state tomac wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=1 format=1 len=36 ends=0:0,1:7,2:17,3:26,4:27,5:30,6:36 bytes=0d20206b6565700d09ceb16c706861200d20206265746120200d0d20090d096c617374",
+        "state tomac wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=1 format=1 len=36 ends=0:0,1:7,2:17,3:26,4:27,5:30,6:36 bytes=0d20206b6565700d09ceb16c70686120090d20206265746120200d0d20090d096c617374",
         "state todos_restored wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=42 ends=0:0,1:8,2:19,3:29,4:31,5:35,6:42 bytes=0d0a20206b6565700d0a09ceb16c70686120090d0a20206265746120200d0a0d0a20090d0a096c617374",
     ];
     for state in states {
