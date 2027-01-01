@@ -282,6 +282,14 @@ def main():
             user.EnumChildWindows(parent, visit, 0)
         return matches
 
+    def answer_common_dialogs(stop):
+        while not stop.is_set():
+            for dialog in windows(None, "#32770", process.pid):
+                if user.IsWindowVisible(dialog):
+                    user.PostMessageW(dialog, 0x0010, 0, 0)  # WM_CLOSE
+                    user.PostMessageW(dialog, 0x0111, 2, 0)  # WM_COMMAND IDCANCEL
+            stop.wait(0.05)
+
     def answer_reload_dialogs(stop):
         seen = set()
         while not stop.is_set():
@@ -2590,7 +2598,15 @@ def main():
                     encoding_bytes = contents()
 
                     (root / "commands-encoding.bin").write_bytes(encoding_bytes)
-                    send(frame, 0x0111, multitab_command, timeout=30000)
+                    stop_common_dialogs = threading.Event()
+                    common_dialog_responder = threading.Thread(
+                        target=answer_common_dialogs, args=(stop_common_dialogs,), daemon=True)
+                    common_dialog_responder.start()
+                    try:
+                        send(frame, 0x0111, multitab_command, timeout=30000)
+                    finally:
+                        stop_common_dialogs.set()
+                        common_dialog_responder.join(timeout=2)
                     time.sleep(0.3)
                     multitab_bytes = contents()
 

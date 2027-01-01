@@ -119,6 +119,16 @@
 #ifndef NPPM_DARKMODESUBCLASSANDTHEME
 #define NPPM_DARKMODESUBCLASSANDTHEME (NPPMSG + 112)
 #endif
+#ifndef IDM_SETTING_SHORTCUT_MAPPER
+#define IDM_SETTING (IDM + 8000)
+#define IDM_SETTING_SHORTCUT_MAPPER (IDM_SETTING + 9)
+#define IDM_SETTING_PREFERENCE (IDM_SETTING + 11)
+#define IDM_SETTING_SHORTCUT_MAPPER_MACRO (IDM_SETTING + 16)
+#define IDM_SETTING_SHORTCUT_MAPPER_RUN (IDM_SETTING + 17)
+#endif
+#ifndef IDM_EXECUTE
+#define IDM_EXECUTE (IDM + 9000)
+#endif
 
 static NppData host;
 
@@ -1194,6 +1204,30 @@ static std::string savePathReport(const std::wstring &originalPath) {
     return out;
 }
 
+static std::string dialogCommandsReport() {
+    const auto frame = host._nppHandle;
+    const auto view = host._scintillaMainHandle;
+    const auto modifyBefore = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+    std::string out;
+    auto row = [&](const char *label, int command) {
+        const auto lengthBefore = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+        const auto result = SendMessageW(frame, NPPM_MENUCOMMAND, 0, command);
+        Sleep(400);
+        const auto lengthAfter = SendMessageW(view, SCI_GETLENGTH, 0, 0);
+        const auto modifyAfter = SendMessageW(view, SCI_GETMODIFY, 0, 0);
+        out += std::string("\n<dialogs ") + label +
+            " result=" + std::to_string(result) +
+            " lenSame=" + std::to_string(lengthBefore == lengthAfter ? 1 : 0) +
+            " modifySame=" + std::to_string(modifyBefore == modifyAfter ? 1 : 0) + ">";
+    };
+    row("preference", IDM_SETTING_PREFERENCE);
+    row("shortcutMapper", IDM_SETTING_SHORTCUT_MAPPER);
+    row("shortcutMacro", IDM_SETTING_SHORTCUT_MAPPER_MACRO);
+    row("shortcutRun", IDM_SETTING_SHORTCUT_MAPPER_RUN);
+    row("execute", IDM_EXECUTE);
+    return out;
+}
+
 static void reportMultiTab() {
     const auto view = host._scintillaMainHandle;
     const auto frame = host._nppHandle;
@@ -1308,6 +1342,7 @@ static void reportMultiTab() {
     report += bufferInfoReport();
     report += miscHostReport();
     report += savePathReport(originalPath);
+    report += dialogCommandsReport();
     report += untitledReport();
     const auto restored = SendMessageW(frame, NPPM_SWITCHTOFILE, 0,
         reinterpret_cast<LPARAM>(originalPath.c_str()));
