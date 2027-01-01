@@ -26,6 +26,13 @@
 
 static NppData host;
 
+static HWND currentView() {
+    int active = 0;
+    SendMessageW(host._nppHandle, NPPM_GETCURRENTSCINTILLA, 0,
+                 reinterpret_cast<LPARAM>(&active));
+    return active == 1 ? host._scintillaSecondHandle : host._scintillaMainHandle;
+}
+
 static std::string utf8(const std::wstring &wide) {
     if (wide.empty()) return {};
     const int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(),
@@ -84,7 +91,7 @@ static void seedClipboard(const wchar_t *text) {
 }
 
 static std::string getText() {
-    const auto view = host._scintillaMainHandle;
+    const auto view = currentView();
     const auto len = SendMessageW(view, SCI_GETLENGTH, 0, 0);
     std::string text(static_cast<size_t>(len) + 1, '\0');
     const auto got = SendMessageW(view, SCI_GETTEXT, static_cast<WPARAM>(len + 1),
@@ -94,7 +101,7 @@ static std::string getText() {
 }
 
 static void reportUnboundCommands() {
-    const auto view = host._scintillaMainHandle;
+    const auto view = currentView();
     const auto frame = host._nppHandle;
     std::string report;
     SendMessageW(view, SCI_SETREADONLY, 0, 0);
@@ -170,7 +177,7 @@ static void reportUnboundCommands() {
 }
 
 static std::string state(const char *label) {
-    const auto view = host._scintillaMainHandle;
+    const auto view = currentView();
     return std::string("<options ") + label +
         " anchor=" + std::to_string(SendMessageW(view, SCI_GETANCHOR, 0, 0)) +
         " caret=" + std::to_string(SendMessageW(view, SCI_GETCURRENTPOS, 0, 0)) +
@@ -214,7 +221,7 @@ static std::string state(const char *label) {
 }
 
 static void reportScintillaOptions() {
-    const auto view = host._scintillaMainHandle;
+    const auto view = currentView();
     SendMessageW(view, SCI_SETREADONLY, 0, 0);
     std::string report;
     report += "\n" + state("defaults");

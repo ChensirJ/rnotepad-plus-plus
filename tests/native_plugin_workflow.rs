@@ -1181,9 +1181,16 @@ fn notepadpp_plugin_commands_parity() {
     let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
 
     let unbound_official = std::fs::read(oracle.join("commands-unbound.bin")).unwrap();
+    let marker = b"\n<hash ";
+    let split = unbound_official
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .expect("unbound command marker");
+    let expected_fixture = String::from_utf8(unbound_official[..split].to_vec()).unwrap();
+    assert_eq!(expected_fixture, fixture);
     let mut editor = EditorState::new();
-    editor.active_document_mut().text = fixture.into();
-    let mut documents = [fixture.to_string(), String::new()];
+    editor.active_document_mut().text = expected_fixture.clone().into();
+    let mut documents = [expected_fixture.clone(), String::new()];
     unsafe {
         run_command_with_documents(
             &dll,
@@ -1198,23 +1205,37 @@ fn notepadpp_plugin_commands_parity() {
     .unwrap();
     editor.active_document_mut().text = documents[0].clone();
     let actual_unbound = editor.active_document().text.clone();
-    if actual_unbound.as_bytes() != unbound_official.as_slice() {
-        let start = actual_unbound.find("<hash").unwrap_or(0);
-        let expected = unbound_official
-            .windows(5)
-            .position(|w| w == b"<hash")
-            .unwrap_or(0);
-        panic!(
-            "unbound command report differs\nbranch: {}\nofficial: {}",
-            &actual_unbound[start..],
-            String::from_utf8_lossy(&unbound_official[expected..])
-        );
-    }
+    assert_eq!(
+        actual_unbound.as_bytes(),
+        &unbound_official[split..],
+        "unbound command report differs\nbranch: {}",
+        &actual_unbound[actual_unbound.find("<hash").unwrap_or(0)..]
+    );
+    assert!(
+        actual_unbound.contains("<hash md5 result=1 clipboard=8f67e92a136852033497b28b88afa477>"),
+        "missing md5 hash row: {actual_unbound}"
+    );
+    assert!(
+        actual_unbound.contains("<encoding initial=4 len=40>"),
+        "missing encoding mode row: {actual_unbound}"
+    );
+    assert!(
+        actual_unbound.contains("<window copy_path result=1 bufferSame=1 len=40>"),
+        "missing window menu row: {actual_unbound}"
+    );
 
     let options_official = std::fs::read(oracle.join("commands-options.bin")).unwrap();
+    let marker = b"\n<options defaults ";
+    let split = options_official
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .expect("options marker");
+    let expected_options_fixture =
+        String::from_utf8(options_official[..split].to_vec()).unwrap();
+    assert_eq!(expected_options_fixture, fixture);
     let mut editor = EditorState::new();
-    editor.active_document_mut().text = fixture.into();
-    let mut documents = [fixture.to_string(), String::new()];
+    editor.active_document_mut().text = expected_options_fixture.clone().into();
+    let mut documents = [expected_options_fixture, String::new()];
     unsafe {
         run_command_with_documents(
             &dll,
@@ -1229,13 +1250,12 @@ fn notepadpp_plugin_commands_parity() {
     .unwrap();
     editor.active_document_mut().text = documents[0].clone();
     let options_actual = editor.active_document().text.clone();
-    if options_actual.as_bytes() != options_official.as_slice() {
-        panic!(
-            "scintilla option report differs\nbranch: {}\nofficial: {}",
-            options_actual,
-            String::from_utf8_lossy(&options_official)
-        );
-    }
+    assert_eq!(
+        options_actual.as_bytes(),
+        &options_official[split..],
+        "scintilla option report differs\nbranch: {}",
+        &options_actual[options_actual.find("<options").unwrap_or(0)..]
+    );
     for expected in [
         "options defaults anchor=0 caret=0 start=0 end=0 tabwidth=4 usetabs=1 indent=0 tabindents=1",
         "options anchor1_caret3 anchor=1 caret=3 start=1 end=3",
