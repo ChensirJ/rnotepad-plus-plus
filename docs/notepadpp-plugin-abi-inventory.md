@@ -47,6 +47,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `SCI_GET/SETVIEWWS`, `SCI_SET/GETWHITESPACESIZE`, `SCI_GET/SETVIEWEOL` | 2020/2021/2086/2087/2355/2356 | Whitespace/EOL display state | View/Format menu fixture |
 | `SCI_GET/SETINDENTATIONGUIDES` | 2132/2133 | Indent guide mode; default `SC_IV_LOOKBOTH` (or `LOOKFORWARD` for Python-style languages) | View/Format menu fixture |
 | `SCI_GET/SETEOLMODE`, `SCI_CONVERTEOLS`, `SCI_GETLINEENDPOSITION` | 2030/2031/2029/2136 | EOL mode and conversion matching `IDM_FORMAT_TODOS/TOUNIX/TOMAC`; line end positions | View/Format menu fixture |
+| `SCI_SETTEXT`/`SCI_GETTEXT`/`SCI_GETTEXTLENGTH`/`SCI_GETCURLINE` | 2181/2182/2183/2027 | Document text replacement/readback, current-line text and caret-line offset | State fixture (`plugin-state-*`) |
+| `SCI_SETSAVEPOINT`/`SCI_EMPTYUNDOBUFFER`/`SCI_CANUNDO`/`SCI_CANREDO`/`SCI_UNDO`/`SCI_REDO` | 2014/2175/2174/2016/2176/2011 | Savepoint `SCI_GETMODIFY` tracking, undo/redo history with selection restoration | State fixture |
+| `SCI_SETREADONLY`/`SCI_GETREADONLY`/`SCI_GETSELECTIONEMPTY`/`SCI_GETSTYLEAT` | 2171/2140/2650/2010 | Read-only guarding (edits no-op, selections still collapse), selection emptiness, style query (`0` for plain text) | State fixture |
+| `SCI_SETTABWIDTH` | 2036 | Tab width setter paired with `SCI_GETTABWIDTH`; language changes apply `langs.model.xml` tab settings (Python/YAML replace tabs with spaces) | State fixture |
 
 ## Notepad++ host messages
 
@@ -133,7 +137,7 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_DMMGETPLUGINHWNDBYNAME` | 2067 | Return the registered panel HWND by module name (and optional panel name), or `NULL` | Host metadata fixture (`docking=...,1,1,0,...`) |
 | `NPPM_DMMSHOW` / `NPPM_DMMHIDE` / `NPPM_DMMUPDATEDISPINFO` | 2054/2055/2056 | Show, hide (`ShowWindow`) or update the registered dockable panel and return `TRUE` | Host metadata fixture (`docking=...,1,1,1,1`; `dockvis=...,1,1,0,1,0`) |
 | `NPPM_DMMVIEWOTHERTAB` | 2059 | Show the registered dockable panel by panel name (`ShowWindow`) and return `TRUE` | Host metadata fixture (`docking=...,1`, `dockvis=...,1,0`) |
-| `NPPM_MENUCOMMAND` | 2072 | Run a Notepad++ menu command ID; bridge models the unbound View and Format menu IDs (`IDM_VIEW_WRAP`, zooms, whitespace/EOL/all-characters, indent guides, wrap symbols, `IDM_FORMAT_TODOS/TOUNIX/TOMAC`) and returns `TRUE` | View/Format menu fixture ([Windows job 164311182977](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164311182977)) |
+| `NPPM_MENUCOMMAND` | 2072 | Run a Notepad++ menu command ID; bridge models the unbound View and Format IDs (`IDM_VIEW_WRAP`, zooms, whitespace/EOL/all-characters, indent guides, wrap symbols, `IDM_FORMAT_TODOS/TOUNIX/TOMAC`) and Language IDs (`IDM_LANG_C/CPP/JAVA/HTML/XML/JS/PHP/CSS/PYTHON/TEXT/SQL/YAML/JSON/RUST/TYPESCRIPT/TOML`) and returns `TRUE` | View/Format fixture ([Windows job 164311182977](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164311182977)), Language fixture ([Windows job 164363651632](https://github.com/ChensirJ/rnotepad-plus-plus/actions/jobs/164363651632)) |
 
 Split-view notifications are now compared frame-by-frame (tokenized sender/buffer
 sequence) and match the official 12-row trace exactly; see
