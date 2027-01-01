@@ -83,9 +83,10 @@ exercises the path. Absence from this list means unimplemented or unverified, no
 | `NPPM_MAKECURRENTBUFFERDIRTY` | 2068 | Mark the active buffer dirty and return `TRUE` | Multi-tab fixture (`makeDirty=1`) |
 | `NPPM_SAVECURRENTFILEAS` / `NPPM_SAVEFILE` | 2102/2118 | Save the active buffer to a new path (or copy without changing current path) / save an open buffer by path; null and missing-path inputs return `FALSE` | Multi-tab fixture (`saveAsNull=0`, `saveMissing=0`, `savepath` copy/save rows with real destination paths; run [53202786572](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53202786572)) |
 | `NPPM_CREATELEXER` | 2134 | Create a Lexilla lexer by name; unknown lexer returns `NULL` | Multi-tab fixture (`lexerNull=1`) |
-| `NPPM_ENCODESCI` / `NPPM_DECODESCI` | 2050/2051 | Legacy text conversion by view: `ENCODESCI` detects/strips UTF-16/UTF-8 BOM or classifies ASCII/UTF-8 bytes and updates mode; `DECODESCI` writes bytes per current mode; both clear undo/caret and return mode, `-1` for invalid view | Multi-tab fixture (`beforeMode=1`, `encode=5`, `afterEncodeMode=5`, `decode=5`; run [53200911379](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53200911379)) |
+| `NPPM_ENCODESCI` / `NPPM_DECODESCI` | 2050/2051 | Legacy text conversion by view: `ENCODESCI` detects/strips UTF-16/UTF-8 BOM or classifies ASCII/UTF-8 bytes and updates mode; `DECODESCI` writes bytes per current mode; both clear undo/caret and return mode, `-1` for invalid view | Multi-tab fixture (`beforeMode=1`, `encode=5`, `afterEncodeMode=5`, `decode=5`; run [53200911379](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53200911379); UTF-16LE BOM `encode=3`, `encoded=680d0a:3` in run [53209996530](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53209996530)). UTF-16 `DECODESCI` is not oracle-compared because official v8.8.8 `Utf8_16_Write::convert` reads past its input end (heap corruption). |
 | `NPPM_GETENABLETHEMETEXTUREFUNC_DEPRECATED` | 2069 | Return a non-null `EnableThemeDialogTexture`-compatible callback pointer | Multi-tab fixture (`themeFunc=1`) |
-| `NPPM_DARKMODESUBCLASSANDTHEME` | 2136 | Apply generic dark-mode subclass/theme to a plugin dialog; returns successful flag combination; null HWND or invalid flags return `0` | Multi-tab fixture (`darkNull=0`; real plugin HWND subclassing remains to be compared) |
+| `NPPM_DARKMODESUBCLASSANDTHEME` | 2136 | Apply generic dark-mode subclass/theme to a plugin dialog; returns successful flag combination; null HWND or invalid flags return `0` | Multi-tab fixture (`darkNull=0`; real captioned/plain HWND flags `1,6,4,8,16,31` and no-caption `0` in run [53209996530](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53209996530); actual plugin-dialog subclassing side effects remain outside the bridge model) |
+| `NPPM_TRIGGERTABBARCONTEXTMENU` | 2073 | Switch to the requested view, activate the requested tab, then show the tab context menu and return `TRUE` | Multi-tab fixture (`tabmenu result=1 index=2 active=mtab-1.txt`; run [53209996530](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53209996530)); official popup menu is auto-dismissed by the harness, the bridge models view/tab activation and return value |
 | `NPPM_DOOPEN` | 2101 | Open a file into the active view with extension-derived language and file timestamp, reusing and activating an existing case-insensitive path without duplicating tabs; returns `TRUE`/`FALSE` | Multi-tab fixture |
 | `NPPM_GETCURRENTBUFFERID` | 2084 | Return active buffer ID | Host metadata fixture |
 | `NPPM_GETPLUGINSCONFIGDIR` | 2070 | Write UTF-16 configuration directory into caller buffer | Bridge configuration tests |
@@ -227,12 +228,16 @@ box + list box) and a modeless dialog registered through
   start/end/goto, all ten natural numeric Window sorts (filename, path, language, size,
   timestamp, ascending/descending), Window copy/MRU no-ops and unbound Settings no-ops.
   Modal Settings/Run dialog commands (`IDM_SETTING_PREFERENCE`, shortcut mappers,
-  `IDM_EXECUTE`) are now oracle-compared through auto-closed dialogs; plugin-admin/import
-  file-copy dialogs remain untested. Successful `NPPM_SAVECURRENTFILEAS` copy and
-  `NPPM_SAVEFILE` writes are oracle-compared; `NPPM_DARKMODESUBCLASSANDTHEME` on real plugin
-  dialog HWNDs (only the null-HWND/invalid-flag rejection and theme-texture callback non-null
-  exposure are oracle-compared) and `NPPM_TRIGGERTABBARCONTEXTMENU` remain to be compared, and
-  the UTF-16 `ENCODESCI`/`DECODESCI` probe is pending CI.
+  `IDM_EXECUTE`) are oracle-compared through auto-closed dialogs; plugin-admin/import
+  file-copy dialogs and `NPPM_LAUNCHFINDINFILESDLG` remain untested. `NPPM_CREATESCINTILLAHANDLE`
+  (2044) is not implemented as a real detached Scintilla control. Successful
+  `NPPM_SAVECURRENTFILEAS` copy and `NPPM_SAVEFILE` writes are oracle-compared;
+  `NPPM_DARKMODESUBCLASSANDTHEME` flag returns on real captioned/plain HWNDs are compared while
+  actual subclass/theme side effects on plugin dialog controls are not;
+  `NPPM_TRIGGERTABBARCONTEXTMENU` view/tab activation and return value are compared.
+  `NPPM_ENCODESCI` covers UTF-16LE BOM detection and 7-bit/UTF-8 detection; UTF-16 `DECODESCI`
+  is avoided because official v8.8.8 reads past the conversion input (heap corruption), and
+  non-ASCII/UTF-16BE/lone-surrogate conversions remain uncompared.
 - The Scintilla document-model report (`commands-model.bin`) and the encoding reload/save report
   (`commands-encoding.bin`) matched official v8.8.8 byte-for-byte in [Windows job 164680075733](https://github.com/ChensirJ/rnotepad-plus-plus/actions/runs/53179592801/job/164680075733)
   (`test notepadpp_plugin_commands_parity ... ok`); the report covers style/theme defaults,
