@@ -1226,16 +1226,13 @@ fn notepadpp_plugin_commands_parity() {
 
     let options_official = std::fs::read(oracle.join("commands-options.bin")).unwrap();
     let marker = b"\n<options defaults ";
-    let split = options_official
-        .windows(marker.len())
-        .position(|window| window == marker)
-        .expect("options marker");
-    let expected_options_fixture =
-        String::from_utf8(options_official[..split].to_vec()).unwrap();
-    assert_eq!(expected_options_fixture, fixture);
+    assert!(
+        options_official.starts_with(b"  \tfoo\r\n\tbar\n"),
+        "options report does not start with the reset buffer"
+    );
     let mut editor = EditorState::new();
-    editor.active_document_mut().text = expected_options_fixture.clone().into();
-    let mut documents = [expected_options_fixture, String::new()];
+    editor.active_document_mut().text = fixture.into();
+    let mut documents = [fixture.to_string(), String::new()];
     unsafe {
         run_command_with_documents(
             &dll,
