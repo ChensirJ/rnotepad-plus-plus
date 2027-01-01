@@ -2513,10 +2513,14 @@ def main():
                         raise RuntimeError("Notepad++ did not register the command probe commands")
                     send(frame, 0x0111, unbound_command)
                     time.sleep(0.2)
-                    (root / "commands-unbound.bin").write_bytes(contents())
+                    unbound_bytes = contents()
+                    print(f"unbound command capture len={len(unbound_bytes)} tail={unbound_bytes[40:160]!r}", flush=True)
+                    (root / "commands-unbound.bin").write_bytes(unbound_bytes)
                     send(frame, 0x0111, options_command)
                     time.sleep(0.2)
-                    (root / "commands-options.bin").write_bytes(contents())
+                    options_bytes = contents()
+                    print(f"scintilla options capture len={len(options_bytes)} tail={options_bytes[40:160]!r}", flush=True)
+                    (root / "commands-options.bin").write_bytes(options_bytes)
                     print("Notepad++ v8.8.8 unbound command fixtures captured", flush=True)
                     subprocess.run([
                         "cargo", "test", "--test", "native_plugin_workflow",
