@@ -1086,7 +1086,26 @@ fn notepadpp_view_menu_parity() {
     let dll = std::path::PathBuf::from(std::env::var_os("RNP_VIEW_MENU_DLL").unwrap());
     let official = std::fs::read(oracle.join("view-menus-edited.bin")).unwrap();
     let fixture = "\r\n  keep\r\n\tαlpha \t\n  beta  \r\n\r\n \t\n\tlast";
-    assert!(official.starts_with(fixture.as_bytes()));
+    // The final IDM_FORMAT_TODOS conversion restores CRLF across the whole
+    // buffer, including the appended report lines.
+    let mut crlf = String::new();
+    let mut chars = fixture.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                crlf.push_str("\r\n");
+            }
+            '\n' => crlf.push_str("\r\n"),
+            other => crlf.push(other),
+        }
+    }
+    assert!(
+        official.starts_with(crlf.as_bytes()),
+        "official report does not start with the CRLF fixture"
+    );
     let mut editor = EditorState::new();
     editor.active_document_mut().text = fixture.into();
     unsafe {
@@ -1150,21 +1169,7 @@ fn notepadpp_view_menu_parity() {
         actual.contains("state todos_restored wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0"),
         "missing restored EOL state: {actual}"
     );
-    let mut normalized = String::new();
-    let mut chars = fixture.chars().peekable();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '\r' => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                normalized.push_str("\r\n");
-            }
-            '\n' => normalized.push_str("\r\n"),
-            other => normalized.push(other),
-        }
-    }
-    let normalized_hex = normalized
+    let normalized_hex = crlf
         .as_bytes()
         .iter()
         .map(|b| format!("{b:02x}"))
