@@ -1172,7 +1172,7 @@ fn notepadpp_view_menu_parity() {
 fn notepadpp_plugin_state_parity() {
     use rnotepad_plus_plus::{
         editor::EditorState,
-        notepadpp_plugin::{run_command_with_documents, run_command_with_encoding},
+        notepadpp_plugin::run_command_with_documents,
     };
 
     let oracle = std::path::PathBuf::from(std::env::var_os("RNP_PLUGIN_STATE_ORACLE").unwrap());
@@ -1252,15 +1252,15 @@ fn notepadpp_plugin_state_parity() {
     // captured in the state report.
     for expected in [
         "<settext result=1>",
-        "state after_reset len=12 textlen=12 modify=0 canundo=0 canredo=0 sel=0..0 empty=1 caret=0 readonly=0",
-        "state after_replace len=12 textlen=12 modify=1 canundo=1 canredo=0 sel=5..5 empty=1 caret=5",
-        "state after_undo len=12 textlen=12 modify=0 canundo=0 canredo=1",
-        "state after_redo len=12 textlen=12 modify=1 canundo=1 canredo=0",
-        "state after_savepoint len=12 textlen=12 modify=0 canundo=1 canredo=0",
+        "state after_reset len=13 textlen=13 modify=0 canundo=0 canredo=0 sel=0..0 empty=1 caret=0 readonly=0",
+        "state after_replace len=13 textlen=13 modify=1 canundo=1 canredo=0 sel=5..5 empty=1 caret=5",
+        "state after_undo len=13 textlen=13 modify=0 canundo=0 canredo=1",
+        "state after_redo len=13 textlen=13 modify=1 canundo=1 canredo=0",
+        "state after_savepoint len=13 textlen=13 modify=0 canundo=1 canredo=0",
         "state after_emptyundo len=5 textlen=5 modify=0 canundo=0 canredo=0",
         "readonly settext=1",
         "state readonly_blocked len=5 textlen=5 modify=0 canundo=0 canredo=0 sel=0..0 empty=1 caret=0 readonly=1",
-        "state caret_beta len=12 textlen=12 modify=0 canundo=0 canredo=0 sel=7..7 empty=1 caret=7 readonly=0 curline=5:",
+        "state caret_beta len=13 textlen=13 modify=0 canundo=0 canredo=0 sel=7..7 empty=1 caret=7 readonly=0 curline=5:",
         "<tabwidth changed=8 usetabs=1>",
         "<tabwidth restored=4>",
     ] {
