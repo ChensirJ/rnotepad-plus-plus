@@ -1131,52 +1131,37 @@ fn notepadpp_view_menu_parity() {
                 .unwrap_or(0)..])
         );
     }
-    // Toggle rows: wrap on/off, zoom in/out/restore, whitespace/eol/all-chars,
-    // indent guides, wrap symbols and all three EOL format conversions.
-    for expected in [
-        "state initial wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0",
-        "state wrap_on wrap=1",
-        "state wrap_off wrap=0",
-        "state zoom_in2 zoom=2",
-        "state zoom_out zoom=1",
-        "state zoom_restore zoom=0",
-        "state tabspace_on wrap=0 zoom=0 viewws=1 wssize=2 vieweol=0",
-        "state tabspace_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0",
-        "state eol_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=1",
-        "state eol_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0",
-        "state allchars_on wrap=0 zoom=0 viewws=1 wssize=2 vieweol=1",
-        "state allchars_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0",
-        "state indent_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=0",
-        "state indent_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3",
-        "state wrapsymbol_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=1 wfloc=0",
-        "state wrapsymbol_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0",
-    ] {
-        assert!(actual.contains(expected), "missing view menu state: {expected}\n{actual}");
+    // Toggle rows captured from the official v8.8.8 executable: wrap on/off,
+    // zoom in/out/restore, whitespace/EOL/all-characters, indent guides, wrap
+    // symbols and all three EOL format conversions.
+    let states = [
+        "state initial wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state wrap_on wrap=1 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state wrap_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state zoom_in2 wrap=0 zoom=2 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state zoom_out wrap=0 zoom=1 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state zoom_restore wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state tabspace_on wrap=0 zoom=0 viewws=1 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state tabspace_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state eol_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=1 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state eol_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state allchars_on wrap=0 zoom=0 viewws=1 wssize=2 vieweol=1 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state allchars_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state indent_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=0 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state indent_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state wrapsymbol_on wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=1 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state wrapsymbol_off wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=40 ends=0:0,1:8,2:19,3:28,4:30,5:34,6:40 bytes=0d0a20206b6565700d0a09ceb16c70686120090a20206265746120200d0a0d0a20090a096c617374",
+        "state tounix wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=2 format=2 len=36 ends=0:0,1:7,2:17,3:26,4:27,5:30,6:36 bytes=0a20206b6565700a09ceb16c70686120090a20206265746120200a0a20090a096c617374",
+        "state todos wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=42 ends=0:0,1:8,2:19,3:29,4:31,5:35,6:42 bytes=0d0a20206b6565700d0a09ceb16c70686120090d0a20206265746120200d0a0d0a20090d0a096c617374",
+        "state tomac wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=1 format=1 len=36 ends=0:0,1:7,2:17,3:26,4:27,5:30,6:36 bytes=0d20206b6565700d09ceb16c706861200d20206265746120200d0d20090d096c617374",
+        "state todos_restored wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0 len=42 ends=0:0,1:8,2:19,3:29,4:31,5:35,6:42 bytes=0d0a20206b6565700d0a09ceb16c70686120090d0a20206265746120200d0a0d0a20090d0a096c617374",
+    ];
+    for state in states {
+        assert!(actual.contains(&format!("<{state}>")), "missing view menu state: {state}\n{actual}");
     }
     assert!(
-        actual.contains("state tounix wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=2 format=2"),
-        "missing Unix EOL conversion state: {actual}"
-    );
-    assert!(
-        actual.contains("state todos wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0"),
-        "missing Windows EOL conversion state: {actual}"
-    );
-    assert!(
-        actual.contains("state tomac wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=1 format=1"),
-        "missing Macintosh EOL conversion state: {actual}"
-    );
-    assert!(
-        actual.contains("state todos_restored wrap=0 zoom=0 viewws=0 wssize=2 vieweol=0 indent=3 wflags=0 wfloc=0 eolmode=0 format=0"),
-        "missing restored EOL state: {actual}"
-    );
-    let normalized_hex = crlf
-        .as_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
-    assert!(
-        actual.ends_with(&format!("bytes={normalized_hex}>\n")),
-        "restored bytes do not match the CRLF-normalized fixture: {actual}"
+        actual.contains("ends=0:0,1:7,2:17,3:26,4:27,5:30,6:36"),
+        "Unix EOL conversion line-end positions missing: {actual}"
     );
     println!("Notepad++ v8.8.8 unbound View and Format menu commands match in both hosts");
 }
