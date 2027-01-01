@@ -1265,7 +1265,10 @@ static std::string encodingSciUtf16Report(const std::wstring &originalPath) {
     enc16Mark(originalPath, "new");
     const auto newResult = SendMessageW(frame, NPPM_MENUCOMMAND, 0, IDM_FILE_NEW);
     enc16Mark(originalPath, "settext");
-    const char rawUtf16[] = "\xFF\xFE\x68\x01";
+    // UTF-16LE BOM + "h\r\n". Keep the encoded text ASCII-terminated so
+    // Notepad++ v8.8.8's UTF-8 -> UTF-16 conversion loop exits before its
+    // one-past-the-end iterator read on a trailing multibyte sequence.
+    const char rawUtf16[] = "\xFF\xFE\x68\x00\x0D\x00\x0A\x00";
     SendMessageW(view, SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(rawUtf16));
     enc16Mark(originalPath, "encode");
     const auto encodeResult = SendMessageW(frame, NPPM_ENCODESCI, 0, 0);
