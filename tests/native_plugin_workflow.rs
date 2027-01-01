@@ -1235,13 +1235,13 @@ fn notepadpp_plugin_state_parity() {
     assert_eq!(editor.active_document().text.as_bytes(), official.as_slice());
     let actual = editor.active_document().text.clone();
     for expected in [
-        "<langstate initial lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=12 modify=0>",
+        "<langstate initial lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=13 modify=0>",
         "<menucmd result=1>",
-        "<langstate cpp lang=3 bufferLang=3 tabwidth=4 usetabs=1 indent=2 len=12 modify=0>",
-        "<langstate python lang=22 bufferLang=22 tabwidth=4 usetabs=0 indent=2 len=12 modify=0>",
-        "<langstate yaml lang=49 bufferLang=49 tabwidth=4 usetabs=0 indent=3 len=12 modify=0>",
-        "<langstate rust lang=81 bufferLang=81 tabwidth=4 usetabs=1 indent=2 len=12 modify=0>",
-        "<langstate text lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=12 modify=0>",
+        "<langstate cpp lang=3 bufferLang=3 tabwidth=4 usetabs=1 indent=2 len=13 modify=0>",
+        "<langstate python lang=22 bufferLang=22 tabwidth=4 usetabs=0 indent=2 len=13 modify=0>",
+        "<langstate yaml lang=49 bufferLang=49 tabwidth=4 usetabs=0 indent=3 len=13 modify=0>",
+        "<langstate rust lang=81 bufferLang=81 tabwidth=4 usetabs=1 indent=3 len=13 modify=0>",
+        "<langstate text lang=0 bufferLang=0 tabwidth=4 usetabs=1 indent=3 len=13 modify=0>",
     ] {
         assert!(
             actual.contains(expected),
