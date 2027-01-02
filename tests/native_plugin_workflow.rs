@@ -1457,6 +1457,10 @@ fn notepadpp_plugin_commands_parity() {
         "<doc utf8_mode_dirty mode=1",
         "<save savedModeSwitch result=1",
         "<save savedModeSwitchAgain result=0",
+        "<doc enc45020_state mode=4",
+        "<save enc45020 result=1",
+        "<doc enc45038_state mode=4",
+        "<doc enc45068_state mode=4",
     ] {
         assert!(
             encoding_actual.contains(expected),
