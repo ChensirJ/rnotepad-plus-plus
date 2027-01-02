@@ -1663,6 +1663,23 @@ static void reportEncodingReload() {
         report += "\n<save savedModeSwitchAgain result=" +
             std::to_string(result) + " file=" + hexBytes(readBytes(path)) + ">";
     }
+
+    // Exhaustive legacy-encoding menu table: IDs 45020..45068 cover the 49
+    // EncodingMapper slots (including the four omitted slots). Reload a UTF-8
+    // no-BOM document, select each encoding, then append and save to exercise
+    // both decode and encode paths for every codepage.
+    for (int index = 0; index < 49; ++index) {
+        const int command = 45020 + index;
+        const std::string label = "enc" + std::to_string(command);
+        reportReload((label + "_reload").c_str(), "caf\xC3\xA9\r\n");
+        mark((std::string("menu:enc:") + std::to_string(command)).c_str());
+        SendMessageW(frame, NPPM_MENUCOMMAND, 0, command);
+        report += "\n" + docState((label + "_state").c_str());
+        SendMessageW(view, SCI_APPENDTEXT, 1, reinterpret_cast<LPARAM>("!"));
+        const auto saveResult = SendMessageW(frame, NPPM_SAVECURRENTFILE, 0, 0);
+        report += "\n<save " + label + " result=" +
+            std::to_string(saveResult) + " file=" + hexBytes(readBytes(path)) + ">";
+    }
     mark("encoding:done");
     report += "\n";
     SendMessageW(view, SCI_APPENDTEXT, report.size(), reinterpret_cast<LPARAM>(report.data()));
